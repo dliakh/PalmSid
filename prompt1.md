@@ -15,7 +15,7 @@ Now implement the core note-taking and [[wikilink]] engine in PalmSid while stri
    - Filter/Find share one dialog with a text field and Clear / OK / Cancel. Apply applies a canonical substring match against both title and body; Find also opens the first match; Cancel leaves the active filter unchanged; Clear deactivates the filter and shows all notes. While a filter is active, the title-band trigger reads `Clear` and the count reads `matched/total`.
    - `NoteForm`: editable title at y=16, separator, multi-line body at y=32 with scrollbar, and bottom bar with Done, Link, Back. Use `FrmSetFocus`, not `FldGrabFocus`. Detach a field's text handle with `FldSetTextHandle(fieldP, NULL)` before resizing/writing it, then reattach and recalculate.
    - Wire the hardware Menu button through `MenuHandleEvent`. Provide a `Note` menu with `Delete Note` (confirmation, then remove the record and return to the list) and `About`.
-   - Modal dialogs created with `FrmInitForm` + `FrmDoDialog` do not receive `frmOpenEvent`: initialize controls and draw before `FrmDoDialog`, read the returned button ID, and delete the form afterward. Do not call `FrmReturnToForm()` from their handlers.
+   - Modal dialogs created with `FrmInitForm` + `FrmDoDialog` do not receive `frmOpenEvent`: initialize and set controls before `FrmDoDialog`, let `FrmDoDialog` draw and restore the screen, read the returned button ID, and delete the form afterward. Do not call `FrmDrawForm()` before `FrmDoDialog()` or `FrmReturnToForm()` from their handlers.
 
 3. **Wikilink Parsing & Navigation (`src/engine.c` + `src/main.c`):**
    - Keep 68k big-endian/ARM little-endian concerns explicit; avoid unaligned pointer casts in `src/engine.c`.
