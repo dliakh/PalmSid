@@ -7,7 +7,7 @@ OBJ_RES ?= m68k-palmos-obj-res
 BUILD_PRC ?= build-prc
 PYTHON ?= python3
 HOST_CC ?= cc
-EMULATOR ?= palm
+EMULATOR ?= pose64
 ROM_IMAGE ?=
 EMU_ARGS ?=
 PILOT_XFER ?= pilot-xfer
@@ -104,7 +104,7 @@ $(BUILD_DIR)/test_engine: tests/host/test_engine.c tests/host/PalmOS.h src/engin
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc $< src/engine.c -o $@
 
 emulate run: build check-emulator
-	"$(EMULATOR)" $(EMU_ARGS) $(if $(ROM_IMAGE),-rom "$(ROM_IMAGE)",) -prc "$(abspath $(PRC))"
+	"$(EMULATOR)" $(EMU_ARGS) $(if $(ROM_IMAGE),-rom "$(ROM_IMAGE)",) -load_apps "$(abspath $(PRC))" -run_app "$(APP_NAME)"
 
 clean:
 	rm -rf $(BUILD_DIR)

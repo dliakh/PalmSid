@@ -24,7 +24,7 @@ Now implement the core note-taking and [[wikilink]] engine in PalmSid while stri
    - Back re-resolves stored titles and skips entries whose notes no longer exist.
 
 4. **Build & Verification Contract (`Makefile`, `tools/check_layout.py`, `tests/host/`):**
-   - Provide configurable `PALMDEV`, `PILRC`, `BUILD_DIR`, `PILOT_XFER`, and `PILOT_PORT` variables, with explicit `build`, `resources`, `test`, `check`, `install`, and emulator targets.
+   - Provide configurable `PALMOS_SDK`, `PILRC`, `BUILD_DIR`, `PILOT_XFER`, `PILOT_PORT`, and `EMULATOR` variables (default emulator `pose64`), with explicit `build`, `resources`, `test`, `check`, `install`, and `emulate`/`run` targets. The emulator target loads the built PRC with `pose64 -load_apps ... -run_app PalmSid` and accepts `ROM_IMAGE` and `EMU_ARGS`.
    - Compile with `-Wall -Werror -Wstrict-prototypes -Wmissing-prototypes`; fail on any warning, any `pilrc` warning/error, and any resource overlap or out-of-bounds object. Enforce 160x160 layout in `tools/check_layout.py`.
    - Provide stdlib C host tests for the engine in `tests/host/test_engine.c` with a minimal `tests/host/PalmOS.h`; `make check` runs `build` and `test`.
    - Final verification is `make clean && make check`.
