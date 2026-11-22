@@ -1,0 +1,260 @@
+import json
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import palmsid_sync as sync
+
+
+class SyncTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.vault = self.root / "vault"
+        self.pdb = self.root / "PalmSidDB.pdb"
+        self.state = self.root / ".palmsid_state.json"
+        self.vault.mkdir()
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def note(self, title, body, category=sync.UNFILED):
+        return sync.Note(title, body, category)
+
+    def write_note_file(self, name, note):
+        path = self.vault / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(sync.render_note_text(note), encoding="utf-8", errors="surrogateescape")
+        return path
+
+    def write_pdb(self, notes, document=None):
+        sync.write_pdb(self.pdb, document or sync.PdbDocument(), notes)
+
+    def active_markdown(self):
+        paths = []
+        for path in sorted(self.vault.rglob("*.md")):
+            relative = path.relative_to(self.vault)
+            if any(part.startswith(".") for part in relative.parts[:-1]):
+                continue
+            paths.append(path)
+        return paths
+
+    def read_markdown(self, path):
+        front = sync.parse_front_matter(path.read_text(encoding="utf-8", errors="surrogateescape"))
+        return sync.Note(front.values.get(sync.FRONT_TITLE, path.stem),
+                         sync.normalize_newlines(front.body),
+                         front.values.get(sync.FRONT_CATEGORY, sync.UNFILED),
+                         truncated=front.values.get(sync.FRONT_TRUNCATED, "false").lower() == "true")
+
+    def find_note(self, title):
+        for path in self.active_markdown():
+            note = self.read_markdown(path)
+            if note.title == title:
+                return path, note
+        self.fail("note not found: " + title)
+
+    def pdb_notes(self):
+        document = sync.read_pdb(self.pdb)
+        return document, {note.key: note for note in document.notes}
+
+    def load_state(self):
+        return json.loads(self.state.read_text(encoding="utf-8"))
+
+    def test_round_trip_markdown_to_pdb_to_markdown(self):
+        original = self.note("Hello", "line one\nline two\n")
+        path = self.write_note_file("hello.md", original)
+        sync.sync(self.vault, self.pdb, self.state)
+        document, notes = self.pdb_notes()
+        self.assertEqual(document.version, sync.HEADER_CURRENT)
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[original.key].title, "Hello")
+        self.assertEqual(notes[original.key].body, original.body)
+        restored = self.read_markdown(path)
+        self.assertEqual(restored.title, original.title)
+        self.assertEqual(restored.body, original.body)
+        self.assertFalse(restored.truncated)
+
+    def test_category_frontmatter_round_trip(self):
+        original = self.note("Work Note", "details", "Work")
+        self.write_note_file("work.md", original)
+        sync.sync(self.vault, self.pdb, self.state)
+        document, notes = self.pdb_notes()
+        self.assertEqual(notes[original.key].category, "Work")
+        self.assertIn("Work", document.categories)
+        self.assertEqual(sync.build_app_info(document.categories)[276:280], b"PS01")
+
+        changed = notes[original.key].clone()
+        changed.category = "Personal"
+        self.write_pdb([changed], document)
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 0)
+        _, vault_note = self.find_note("Work Note")
+        self.assertEqual(vault_note.category, "Personal")
+
+    def test_legacy_database_is_migrated_in_memory(self):
+        note = self.note("Legacy", "old body")
+        raw = sync.pack_note(note)
+        entry_offset = 86
+        header = struct.pack(
+            ">32sHHIIIIII4s4sIIH",
+            b"PalmSidDB".ljust(32, b"\x00"),
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            b"DATA",
+            b"PlmS",
+            1,
+            0,
+            1,
+        )
+        entry = struct.pack(">IB3s", entry_offset, 0, (1).to_bytes(3, "big"))
+        self.pdb.write_bytes(header + entry + raw)
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 0)
+        document, notes = self.pdb_notes()
+        self.assertEqual(document.version, sync.HEADER_CURRENT)
+        self.assertEqual(notes[note.key].category, sync.UNFILED)
+        _, vault_note = self.find_note("Legacy")
+        self.assertEqual(vault_note.category, sync.UNFILED)
+
+    def test_both_changed_keeps_desktop_and_saves_palm_conflict(self):
+        note = self.note("Shared", "start")
+        path = self.write_note_file("shared.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+
+        document, notes = self.pdb_notes()
+        palm = notes[note.key].clone()
+        palm.body = "palm change"
+        self.write_pdb([palm], document)
+        path.write_text(sync.render_note_text(self.note("Shared", "desktop change")),
+                        encoding="utf-8", errors="surrogateescape")
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 1)
+        active = self.read_markdown(path)
+        self.assertEqual(active.body, "desktop change")
+        conflicts = [path for path in self.active_markdown() if "Palm Conflict" in path.name]
+        self.assertEqual(len(conflicts), 1)
+        self.assertEqual(self.read_markdown(conflicts[0]).body, "palm change")
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].body, "desktop change")
+
+    def test_palm_only_change_updates_vault(self):
+        note = self.note("Palm Edit", "before")
+        path = self.write_note_file("palm.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+
+        document, notes = self.pdb_notes()
+        changed = notes[note.key].clone()
+        changed.body = "after"
+        self.write_pdb([changed], document)
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 0)
+        self.assertEqual(self.read_markdown(path).body, "after")
+
+    def test_vault_only_change_updates_pdb(self):
+        note = self.note("Vault Edit", "before")
+        path = self.write_note_file("vault.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+
+        path.write_text(sync.render_note_text(self.note("Vault Edit", "after")),
+                        encoding="utf-8", errors="surrogateescape")
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 0)
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].body, "after")
+
+    def test_palm_delete_creates_tombstone_and_trash(self):
+        note = self.note("Deleted Palm", "body")
+        path = self.write_note_file("deleted.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+
+        document, _ = self.pdb_notes()
+        self.write_pdb([], document)
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.trash_writes, 1)
+        self.assertFalse(path.exists())
+        self.assertEqual(self.load_state()["notes"][note.key]["tombstone"], "palm")
+        _, notes = self.pdb_notes()
+        self.assertEqual(notes, {})
+
+    def test_vault_delete_creates_tombstone_and_trash(self):
+        note = self.note("Deleted Vault", "body")
+        path = self.write_note_file("deleted.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+
+        path.unlink()
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.trash_writes, 1)
+        self.assertEqual(self.load_state()["notes"][note.key]["tombstone"], "vault")
+        _, notes = self.pdb_notes()
+        self.assertEqual(notes, {})
+        trash = list((self.vault / ".trash" / "PalmSid").glob("*.md"))
+        self.assertEqual(len(trash), 1)
+
+    def test_oversized_vault_note_is_truncated_and_palm_edit_conflicts(self):
+        body = "x" * (sync.BODY_MAX + 100)
+        note = self.note("Large", body)
+        path = self.write_note_file("large.md", note)
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 0)
+        _, stored = self.pdb_notes()
+        self.assertEqual(len(sync.encode_text(stored[note.key].body)), sync.BODY_MAX)
+        self.assertEqual(len(sync.encode_text(self.read_markdown(path).body)), len(sync.encode_text(body)))
+        self.assertTrue(self.load_state()["notes"][note.key]["truncated"])
+
+        document, notes = self.pdb_notes()
+        edited = notes[note.key].clone()
+        edited.body = "palm preview edit"
+        self.write_pdb([edited], document)
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 1)
+        self.assertEqual(len(sync.encode_text(self.read_markdown(path).body)), len(sync.encode_text(body)))
+        conflicts = [path for path in self.active_markdown() if "Palm Conflict" in path.name]
+        self.assertEqual(len(conflicts), 1)
+
+    def test_unsupported_schema_refuses_before_writing(self):
+        note = self.note("Future", "body")
+        self.write_note_file("future.md", note)
+        self.write_pdb([note])
+        data = bytearray(self.pdb.read_bytes())
+        struct.pack_into(">H", data, 34, 2)
+        self.pdb.write_bytes(data)
+        before = bytes(data)
+        vault_before = (self.vault / "future.md").read_bytes()
+        with self.assertRaises(sync.SyncError):
+            sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(self.pdb.read_bytes(), before)
+        self.assertEqual((self.vault / "future.md").read_bytes(), vault_before)
+        self.assertFalse(self.state.exists())
+
+    def test_traversal_title_is_slugified_and_stays_in_vault(self):
+        note = self.note("../../escape", "body")
+        self.write_note_file("escape.md", note)
+        sync.sync(self.vault, self.pdb, self.state)
+        _, restored = self.find_note("../../escape")
+        self.assertEqual(restored.body, "body")
+        for path in self.active_markdown():
+            relative = path.relative_to(self.vault)
+            self.assertNotIn("..", relative.parts)
+            self.assertEqual(path.resolve().relative_to(self.vault.resolve()), relative)
+        with self.assertRaises(sync.SyncError):
+            sync.safe_vault_path(self.vault, "../../etc/passwd")
+
+
+if __name__ == "__main__":
+    unittest.main()

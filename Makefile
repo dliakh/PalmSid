@@ -44,7 +44,7 @@ CFLAGS := -O2 -m68000 -Wall -Werror -Wstrict-prototypes -Wmissing-prototypes \
 	$(SDK_INCLUDES) -I$(BUILD_DIR) $(CFLAGS_EXTRA)
 LDFLAGS := -palmos-none -L$(PALMOS_SDK)/lib/m68k-palmos-coff $(LDFLAGS_EXTRA)
 
-.PHONY: all build resources emulate run install check-layout check-tools check-emulator check-pilot-xfer test check clean
+.PHONY: all build resources emulate run install check-layout check-tools check-emulator check-pilot-xfer test sync-test check clean
 
 all: build
 
@@ -52,13 +52,16 @@ build: check-layout $(PRC)
 
 resources: check-layout $(RESOURCE_STAMP)
 
-check: build test
+check: build test sync-test
 
 install: build check-pilot-xfer
 	"$(PILOT_XFER)" -p "$(PILOT_PORT)" $(PILOT_INSTALL_ARGS) -i "$(abspath $(PRC))"
 
 test: $(BUILD_DIR)/test_engine
 	./$(BUILD_DIR)/test_engine
+
+sync-test:
+	$(PYTHON) -m unittest discover -s sync -p 'test_*.py'
 
 check-tools:
 	@test -f "$(PALMOS_SDK)/include/PalmOS.h" || { echo "missing Palm OS SDK headers: $(PALMOS_SDK)" >&2; exit 1; }
