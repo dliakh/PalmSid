@@ -196,15 +196,19 @@ def check_note(form, constants):
     category_trigger = find_object(form, "NoteCategoryTrigger")
     category_list = find_object(form, "NoteCategoryList")
     require(category_trigger["kind"] == "SELECTORTRIGGER"
-            and category_trigger["rect"] == (160, 1, 0, 15)
+            and category_trigger["rect"] == (159, 1, 0, 11)
             and "NoteCategoryTrigger" in form["rightanchored"],
             "NoteCategoryTrigger must be a 0-width right-anchored title-bar SELECTORTRIGGER")
     require(category_list["rect"] == (86, 1, 72, 1),
             "NoteCategoryList must be at 86,1,72,1")
     require("NoteCategoryList" in form["nonusable"],
             "NoteCategoryList must be NONUSABLE")
-    require(("NoteCategoryTrigger", "NoteCategoryList") in form["poplists"],
-            "NoteCategoryTrigger must use NoteCategoryList")
+    require(not any(trigger == "NoteCategoryTrigger"
+                    for trigger, _ in form["poplists"]),
+            "NoteCategoryTrigger must not use a POPUPLIST")
+    graffiti = find_object(form, "GraffitiIndicator@NoteForm")
+    require(graffiti["rect"] == (147, 147, 11, 11),
+            "NoteForm Graffiti indicator must be at 147,147,11,11")
     require(title["rect"][1] == 16 and title["rect"][3] == 14,
             "NoteTitleField must start at y=16 with height 14")
     require(body["rect"][1] == 32 and body["rect"][3] == 110,
@@ -220,9 +224,14 @@ def check_note(form, constants):
     require(constants["PS_SEPARATOR_X1"] == title["rect"][0]
             and constants["PS_SEPARATOR_X2"] == title["rect"][0] + title["rect"][2],
             "separator must span the note fields")
-    for name in ("NoteDoneCommand", "NoteLinkButton", "NoteBackButton"):
-        require(find_object(form, name)["rect"][1] >= BOTTOM_BAR_Y,
-                name + " must be in the bottom bar")
+    expected_buttons = {
+        "NoteDoneCommand": (2, 146, 42, 13),
+        "NoteLinkButton": (52, 146, 42, 13),
+        "NoteBackButton": (102, 146, 42, 13),
+    }
+    for name, rect in expected_buttons.items():
+        require(find_object(form, name)["rect"] == rect,
+                name + " must be at " + ",".join(str(part) for part in rect))
     bar_rect = find_object(form, "NoteBodyScrollBar")["rect"]
     require(bar_rect[1] == body["rect"][1] and bar_rect[3] == body["rect"][3],
             "NoteBodyScrollBar must match NoteBodyField vertically")

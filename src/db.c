@@ -219,14 +219,17 @@ static Err PSDBDatabaseInfo(UInt16 *cardNoP, LocalID *dbIDP, UInt16 *attributesP
         NULL, NULL, NULL, NULL, appInfoIDP, NULL, NULL, NULL);
 }
 
-static Err PSDBReadAppInfo(LocalID appInfoID, UInt16 *versionP)
+static Err PSDBReadAppInfo(UInt16 cardNo, LocalID appInfoID, UInt16 *versionP)
 {
     MemHandle appInfoH;
     void *appInfoP;
     UInt32 magic;
     UInt16 version;
 
-    appInfoH = (MemHandle)appInfoID;
+    if (MemLocalIDKind(appInfoID) != memIDHandle) {
+        return PS_ERR_CORRUPT_DATABASE;
+    }
+    appInfoH = (MemHandle)MemLocalIDToGlobal(appInfoID, cardNo);
     if (appInfoH == NULL || MemHandleSize(appInfoH) <
         (UInt32)(sizeof(AppInfoType) + PS_APP_INFO_EXT_SIZE)) {
         return PS_ERR_CORRUPT_DATABASE;
@@ -343,23 +346,24 @@ static Err PSDBCheckSchema(void)
         return PS_ERR_UNSUPPORTED_SCHEMA;
     }
     if (appInfoID == 0) {
-        if (headerVersion != PS_DB_VERSION_LEGACY) {
-            return PS_ERR_CORRUPT_DATABASE;
-        }
         err = PSDBMigrateRecordCategories();
         if (err != errNone) {
             return err;
         }
         return PSDBCreateCategoriesAppInfo(cardNo, dbID, attributes);
     }
-    err = PSDBReadAppInfo(appInfoID, &appInfoVersion);
+    err = PSDBReadAppInfo(cardNo, appInfoID, &appInfoVersion);
+    if (err == errNone && headerVersion == appInfoVersion) {
+        return errNone;
+    }
+    if (err == dmErrMemError) {
+        return err;
+    }
+    err = PSDBMigrateRecordCategories();
     if (err != errNone) {
         return err;
     }
-    if (headerVersion != appInfoVersion) {
-        return PS_ERR_CORRUPT_DATABASE;
-    }
-    return errNone;
+    return PSDBCreateCategoriesAppInfo(cardNo, dbID, attributes);
 }
 
 Err PSDBOpen(void)
