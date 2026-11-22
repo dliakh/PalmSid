@@ -22,6 +22,7 @@ OBJECT_RES = (
     ("GRAFFITI", re.compile(r"^GRAFFITISTATEINDICATOR\s+AT\s+\(([^)]*)\)")),
 )
 POPUPLIST_RE = re.compile(r"^POPUPLIST\s+ID\s+(\w+)\s+(\w+)\s*$")
+MENUITEM_RE = re.compile(r'^MENUITEM\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+"(.)"\s*$')
 
 
 def parse_constants(header_text):
@@ -83,6 +84,35 @@ def parse_forms(rcp_text):
             forms[current]["objects"].append({"name": name, "kind": kind, "rect": rect})
             break
     return forms
+
+
+def parse_menus(rcp_text):
+    menus = {}
+    current = None
+    for raw_line in rcp_text.splitlines():
+        line = raw_line.strip()
+        if line.startswith("PULLDOWN "):
+            current = line[len("PULLDOWN "):].strip().strip('"')
+            menus[current] = []
+            continue
+        if line == "END":
+            current = None
+            continue
+        if current is None:
+            continue
+        match = MENUITEM_RE.match(line)
+        if match:
+            menus[current].append(match.groups())
+    return menus
+
+
+def check_menus(menus):
+    note_items = menus.get("Note", [])
+    require(("MenuNewLinkPlaceholder", "L") in note_items,
+            "Note menu must have MenuNewLinkPlaceholder with shortcut L")
+    shortcuts = [shortcut for items in menus.values() for _, shortcut in items]
+    require(len(shortcuts) == len(set(shortcuts)),
+            "menu command shortcuts must be unique")
 
 
 def overlaps(first, second):
@@ -198,6 +228,8 @@ def main():
     header_text = (root / "src" / "app.h").read_text()
     constants = parse_constants(header_text)
     forms = parse_forms(rcp_text)
+    menus = parse_menus(rcp_text)
+    check_menus(menus)
     for name, form in forms.items():
         form["name"] = name
         check_form(name, form)

@@ -4,6 +4,7 @@ MENU ID AppMenu
 BEGIN
   PULLDOWN "Note"
   BEGIN
+    MENUITEM "New Link [[]]" ID MenuNewLinkPlaceholder "L"
     MENUITEM "Insert Link" ID MenuInsertLink "I"
     MENUITEM SEPARATOR
     MENUITEM "Delete Note" ID MenuDeleteNote "D"

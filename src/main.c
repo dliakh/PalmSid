@@ -668,6 +668,34 @@ static void PSApplyEditCommand(UInt16 command)
     }
 }
 
+static void PSInsertLinkPlaceholder(void)
+{
+    enum { linkCursorOffset = 2 };
+    static const Char placeholder[] = "[[]]";
+    FieldType *fieldP;
+    UInt16 fieldID;
+    UInt16 start;
+    UInt16 end;
+    UInt16 length;
+
+    if (!PSActiveField(&fieldP, &fieldID)) {
+        return;
+    }
+    length = (UInt16)(sizeof(placeholder) - 1);
+    FldGetSelection(fieldP, &start, &end);
+    if ((UInt16)(FldGetTextLength(fieldP) - (end - start) + length) >
+        FldGetMaxChars(fieldP)) {
+        FrmAlert(AlertInsertFailed);
+        return;
+    }
+    if (!FldInsert(fieldP, placeholder, length)) {
+        FrmAlert(AlertInsertFailed);
+        return;
+    }
+    FldSetInsPtPosition(fieldP, (UInt16)(start + linkCursorOffset));
+    PSSyncFieldAfterEdit(fieldP, fieldID);
+}
+
 static void PSInsertLinkMenu(void)
 {
     FieldType *fieldP;
@@ -1060,6 +1088,11 @@ static Boolean PSAppHandleEvent(EventType *eventP)
 
     if (eventP->eType == menuEvent) {
         switch (eventP->data.menu.itemID) {
+        case MenuNewLinkPlaceholder:
+            if (FrmGetActiveFormID() == NoteForm) {
+                PSInsertLinkPlaceholder();
+            }
+            return true;
         case MenuInsertLink:
             if (FrmGetActiveFormID() == NoteForm) {
                 PSInsertLinkMenu();
