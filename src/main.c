@@ -22,6 +22,7 @@ static Char **gListChoices;
 static Char *gListTitles;
 static UInt16 *gListIndices;
 static UInt16 gListCount;
+static Int16 gMainTopItem;
 
 static void *PSObject(FormType *formP, UInt16 objectID)
 {
@@ -164,14 +165,43 @@ static void PSPopulateNoteForm(FormType *formP)
 static void PSDrawMainList(FormType *formP, ListType *listP)
 {
     RectangleType oldClip;
+    RectangleType listBounds;
     RectangleType listClip;
 
-    FrmGetObjectBounds(formP, FrmGetObjectIndex(formP, MainNoteList), &listClip);
+    FrmGetObjectBounds(formP, FrmGetObjectIndex(formP, MainNoteList), &listBounds);
+    WinEraseRectangle(&listBounds, 0);
+    listClip = listBounds;
     listClip.extent.x -= 8;
     WinGetClip(&oldClip);
     WinSetClip(&listClip);
     LstDrawList(listP);
     WinSetClip(&oldClip);
+}
+
+static void PSScrollMainList(FormType *formP, ListType *listP, ScrollBarPtr barP,
+    Int16 newTop)
+{
+    Int16 visible;
+    Int16 maxValue;
+
+    visible = LstGetVisibleItems(listP);
+    maxValue = gListCount > (UInt16)visible ? (Int16)(gListCount - (UInt16)visible) : 0;
+    if (newTop < 0) {
+        newTop = 0;
+    }
+    if (newTop > maxValue) {
+        newTop = maxValue;
+    }
+    LstSetTopItem(listP, newTop);
+    gMainTopItem = newTop;
+    LstSetSelection(listP, newTop);
+    if (maxValue > 0) {
+        SclSetScrollBar(barP, newTop, 0, maxValue, visible);
+    }
+    PSDrawMainList(formP, listP);
+    if (maxValue > 0) {
+        SclDrawScrollBar(barP);
+    }
 }
 
 static void PSSetMainScrollBarVisible(FormType *formP, Boolean visible)
@@ -263,12 +293,12 @@ static void PSRefreshMain(void)
     LstSetListChoices(listP, gListChoices, (Int16)count);
     LstSetSelection(listP, count > 0 ? 0 : -1);
     LstSetTopItem(listP, 0);
+    gMainTopItem = 0;
     visible = LstGetVisibleItems(listP);
     maxValue = count > (UInt16)visible ? (Int16)(count - (UInt16)visible) : 0;
     PSSetMainScrollBarVisible(formP, maxValue > 0);
     if (maxValue > 0) {
         SclSetScrollBar(barP, 0, 0, maxValue, visible);
-        SclDrawScrollBar(barP);
     }
     if (gFilter[0] != '\0') {
         StrIToA(gCountText, (Int32)count);
@@ -283,6 +313,9 @@ static void PSRefreshMain(void)
     CtlSetLabel(filterCtl, gFilter[0] != '\0' ? "Clear" : "Filter");
     CtlDrawControl(filterCtl);
     PSDrawMainList(formP, listP);
+    if (maxValue > 0) {
+        SclDrawScrollBar(barP);
+    }
 }
 
 static Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)
@@ -408,6 +441,37 @@ static void PSDeleteCurrent(void)
     FrmGotoForm(MainForm);
 }
 
+static void PSDeleteListSelection(void)
+{
+    FormType *formP;
+    ListType *listP;
+    Int16 selection;
+    Err err;
+
+    if (gListCount == 0) {
+        return;
+    }
+    formP = FrmGetFormPtr(MainForm);
+    listP = (ListType *)PSObject(formP, MainNoteList);
+    selection = LstGetSelection(listP);
+    if (selection < 0 || selection >= (Int16)gListCount) {
+        return;
+    }
+    if (FrmAlert(AlertDeleteConfirm) != 0) {
+        return;
+    }
+    err = PSDBDeleteNote(gListIndices[selection]);
+    if (err != errNone) {
+        PSShowError(err);
+        return;
+    }
+    gCurrentValid = false;
+    gTitle[0] = '\0';
+    gBody[0] = '\0';
+    PSNavReset();
+    PSRefreshMain();
+}
+
 static Boolean PSEditFilter(Boolean findAndOpen)
 {
     FormType *formP;
@@ -515,6 +579,7 @@ static Boolean MainFormHandleEvent(EventType *eventP)
     ListType *listP;
     ScrollBarPtr barP;
     Int16 selection;
+    Int16 newTop;
 
     switch (eventP->eType) {
     case frmOpenEvent:
@@ -553,13 +618,29 @@ static Boolean MainFormHandleEvent(EventType *eventP)
             PSOpenNote(gListIndices[selection]);
         }
         return true;
+    case keyDownEvent:
+        if (eventP->data.keyDown.chr != vchrPageUp &&
+            eventP->data.keyDown.chr != vchrPageDown &&
+            eventP->data.keyDown.chr != chrUpArrow &&
+            eventP->data.keyDown.chr != chrDownArrow) {
+            break;
+        }
+        formP = FrmGetActiveForm();
+        listP = (ListType *)PSObject(formP, MainNoteList);
+        barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
+        if (eventP->data.keyDown.chr == vchrPageUp ||
+            eventP->data.keyDown.chr == chrUpArrow) {
+            newTop = gMainTopItem - 1;
+        } else {
+            newTop = gMainTopItem + 1;
+        }
+        PSScrollMainList(formP, listP, barP, newTop);
+        return true;
     case sclRepeatEvent:
         formP = FrmGetActiveForm();
         listP = (ListType *)PSObject(formP, MainNoteList);
         barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
-        LstSetTopItem(listP, eventP->data.sclRepeat.newValue);
-        PSDrawMainList(formP, listP);
-        SclDrawScrollBar(barP);
+        PSScrollMainList(formP, listP, barP, eventP->data.sclRepeat.newValue);
         return true;
     default:
         break;
@@ -632,6 +713,8 @@ static Boolean PSAppHandleEvent(EventType *eventP)
         case MenuDeleteNote:
             if (FrmGetActiveFormID() == NoteForm) {
                 PSDeleteCurrent();
+            } else if (FrmGetActiveFormID() == MainForm) {
+                PSDeleteListSelection();
             }
             return true;
         case MenuAbout:
