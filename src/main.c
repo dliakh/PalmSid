@@ -9,9 +9,6 @@ static Char gTitle[PS_TITLE_MAX + 2];
 static Char gBody[PS_BODY_MAX + 1];
 static Char gNewTitle[PS_TITLE_MAX + 2];
 static Char gNewBody[PS_BODY_MAX + 1];
-static Char gFilter[PS_FILTER_MAX + 1];
-static Char gSearchBody[PS_BODY_MAX + 1];
-static Char gSearchKey[PS_BODY_MAX + 1];
 static Char gCountText[24];
 static Char gLinkTargets[PS_MAX_LINKS][PS_TITLE_MAX + 1];
 static Char *gLinkChoices[PS_MAX_LINKS];
@@ -371,9 +368,7 @@ static void PSRefreshMain(void)
     ListType *listP;
     ScrollBarPtr barP;
     FieldType *countP;
-    Char filterKey[PS_FILTER_MAX + 1];
     Char title[PS_TITLE_MAX + 2];
-    Char titleKey[PS_TITLE_MAX + 1];
     UInt16 total;
     UInt16 category;
     UInt16 index;
@@ -381,7 +376,6 @@ static void PSRefreshMain(void)
     Int16 visible;
     Int16 maxValue;
     Int16 selectedRow;
-    Err err;
 
     formP = FrmGetFormPtr(MainForm);
     if (formP == NULL) {
@@ -391,10 +385,6 @@ static void PSRefreshMain(void)
     barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
     listP->attr.hasScrollBar = 1;
     countP = (FieldType *)PSObject(formP, MainCountField);
-    err = PSEngCanonicalize(gFilter, filterKey, sizeof(filterKey));
-    if (err != errNone) {
-        filterKey[0] = '\0';
-    }
     PSFreeList();
     total = PSDBCount();
     if (total > 0) {
@@ -416,25 +406,6 @@ static void PSRefreshMain(void)
         }
         if (PSDBGetTitle(index, title, sizeof(title)) != errNone) {
             continue;
-        }
-        if (filterKey[0] != '\0') {
-            Boolean matches;
-
-            matches = false;
-            if (PSEngCanonicalize(title, titleKey, sizeof(titleKey)) == errNone &&
-                StrStr(titleKey, filterKey) != NULL) {
-                matches = true;
-            }
-            if (!matches && PSDBLoadNote(index, title, sizeof(title), gSearchBody,
-                    sizeof(gSearchBody)) == errNone) {
-                if (PSEngCanonicalize(gSearchBody, gSearchKey, sizeof(gSearchKey)) == errNone &&
-                    StrStr(gSearchKey, filterKey) != NULL) {
-                    matches = true;
-                }
-            }
-            if (!matches) {
-                continue;
-            }
         }
         StrCopy(gListTitles + (UInt32)count * (PS_TITLE_MAX + 1), title);
         gListChoices[count] = gListTitles + (UInt32)count * (PS_TITLE_MAX + 1);
@@ -472,14 +443,8 @@ static void PSRefreshMain(void)
     if (maxValue > 0) {
         SclSetScrollBar(barP, gMainTopItem, 0, maxValue, visible);
     }
-    if (gFilter[0] != '\0') {
-        StrIToA(gCountText, (Int32)count);
-        StrCat(gCountText, "/");
-        StrIToA(gCountText + StrLen(gCountText), (Int32)total);
-    } else {
-        StrIToA(gCountText, (Int32)count);
-        StrCat(gCountText, " notes");
-    }
+    StrIToA(gCountText, (Int32)count);
+    StrCat(gCountText, " notes");
     PSSetField(countP, gCountText, sizeof(gCountText));
     FldDrawField(countP);
     PSSetCategoryTriggerLabel(formP, MainCategoryTrigger, gMainCategory, gMainCategoryName);
@@ -847,34 +812,6 @@ static void PSDeleteListSelection(void)
     PSRefreshMain();
 }
 
-static Boolean PSEditFilter(Boolean findAndOpen)
-{
-    FormType *formP;
-    FieldType *fieldP;
-    UInt16 button;
-
-    formP = FrmInitForm(FilterForm);
-    fieldP = (FieldType *)PSObject(formP, FilterField);
-    PSSetField(fieldP, gFilter, sizeof(gFilter));
-    FldSetMaxChars(fieldP, PS_FILTER_MAX);
-    button = FrmDoDialog(formP);
-    if (button == FilterOKButton) {
-        PSReadField(fieldP, gFilter, sizeof(gFilter));
-    } else if (button == FilterClearButton) {
-        gFilter[0] = '\0';
-    }
-    FrmDeleteForm(formP);
-    if (button != FilterOKButton && button != FilterClearButton) {
-        return false;
-    }
-    PSResetMainState();
-    PSRefreshMain();
-    if (findAndOpen && gListCount > 0) {
-        PSOpenNote(gListIndices[0]);
-    }
-    return true;
-}
-
 static void PSHandleLinkButton(void)
 {
     FormType *formP;
@@ -974,9 +911,6 @@ static Boolean MainFormHandleEvent(EventType *eventP)
         case MainNewButton:
             PSNewNote();
             return true;
-        case MainFindButton:
-            PSEditFilter(true);
-            return true;
         case MainCategoryTrigger:
             PSSelectMainCategory();
             return true;
@@ -1030,8 +964,14 @@ static Boolean MainFormHandleEvent(EventType *eventP)
 static Boolean NoteFormHandleEvent(EventType *eventP)
 {
     FormType *formP;
+    FieldType *fieldP;
     FieldType *bodyP;
     ScrollBarPtr barP;
+    UInt16 fieldID;
+    UInt16 matchPos;
+    UInt16 matchLen;
+    UInt16 matchEnd;
+    UInt16 textLen;
     UInt16 newIndex;
     Err err;
 
@@ -1040,6 +980,34 @@ static Boolean NoteFormHandleEvent(EventType *eventP)
         formP = FrmGetActiveForm();
         FrmDrawForm(formP);
         PSPopulateNoteForm(formP);
+        return true;
+    case frmGotoEvent:
+        formP = FrmGetActiveForm();
+        FrmDrawForm(formP);
+        if (!PSLoadNote(eventP->data.frmGoto.recordNum, true)) {
+            return true;
+        }
+        fieldID = eventP->data.frmGoto.matchFieldNum == 0 ? NoteTitleField : NoteBodyField;
+        fieldP = (FieldType *)PSObject(formP, fieldID);
+        matchPos = eventP->data.frmGoto.matchPos;
+        matchLen = eventP->data.frmGoto.matchLen;
+        textLen = FldGetTextLength(fieldP);
+        if (matchPos < textLen) {
+            matchEnd = (UInt16)(matchPos + matchLen);
+            if (matchEnd > textLen) {
+                matchEnd = textLen;
+            }
+            FldSetSelection(fieldP, matchPos, matchEnd);
+        }
+        if (fieldID == NoteBodyField) {
+            bodyP = fieldP;
+            barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+            FldSetScrollPosition(bodyP, matchPos);
+            PSUpdateBodyScrollBar(bodyP, barP);
+            SclDrawScrollBar(barP);
+        }
+        FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+        FldDrawField(fieldP);
         return true;
     case frmUpdateEvent:
         formP = FrmGetActiveForm();
@@ -1156,30 +1124,328 @@ static void PSEventLoop(void)
     } while (event.eType != appStopEvent);
 }
 
-UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
+static Boolean PSFindIsSpace(UInt8 c)
+{
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == 0x0b;
+}
+
+static Boolean PSFindIsWordByte(UInt8 c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+        (c >= '0' && c <= '9') || c >= 0x80;
+}
+
+static Boolean PSFindIsBoundary(const Char *textP, UInt32 pos)
+{
+    if (pos == 0) {
+        return true;
+    }
+    return !PSFindIsWordByte((UInt8)textP[pos - 1]);
+}
+
+static UInt16 PSFindParseWords(const Char *sourceP,
+    Char words[][maxFindStrLen + 1], UInt16 maxWords)
+{
+    UInt16 count;
+    UInt16 index;
+    UInt16 length;
+    UInt8 c;
+
+    count = 0;
+    index = 0;
+    length = 0;
+    if (sourceP == NULL) {
+        return 0;
+    }
+    while (sourceP[index] != '\0' && count < maxWords) {
+        c = (UInt8)sourceP[index++];
+        if (PSFindIsSpace(c)) {
+            if (length > 0) {
+                words[count][length] = '\0';
+                count++;
+                length = 0;
+            }
+        } else if (length < maxFindStrLen) {
+            words[count][length++] = (Char)c;
+        }
+    }
+    if (length > 0 && count < maxWords) {
+        words[count][length] = '\0';
+        count++;
+    }
+    return count;
+}
+
+static UInt16 PSFindTitleLength(const Char *recordP, UInt32 recordSize)
+{
+    UInt32 length;
+
+    for (length = 0; length < recordSize && recordP[length] != '\0'; length++) {
+    }
+    return (UInt16)length;
+}
+
+static Boolean PSFindWordInField(const Char *fieldP, const Char *wordP,
+    UInt16 *posP, UInt16 *lenP)
+{
+    UInt32 fieldLen;
+    UInt32 base;
+    UInt32 found;
+    UInt32 pos;
+    UInt16 length;
+
+    if (fieldP == NULL || wordP == NULL || wordP[0] == '\0' || posP == NULL || lenP == NULL) {
+        return false;
+    }
+    fieldLen = (UInt32)StrLen(fieldP);
+    base = 0;
+    while (base < fieldLen) {
+        if (!TxtFindString(fieldP + base, wordP, &found, &length)) {
+            return false;
+        }
+        if (found > fieldLen - base || length > fieldLen - base - found) {
+            return false;
+        }
+        pos = base + found;
+        if (PSFindIsBoundary(fieldP, pos)) {
+            *posP = (UInt16)pos;
+            *lenP = length;
+            return true;
+        }
+        if (pos >= fieldLen) {
+            return false;
+        }
+        base = pos + 1;
+    }
+    return false;
+}
+
+static Boolean PSFindMatchRecord(const Char *titleP, const Char *bodyP,
+    Char words[][maxFindStrLen + 1], UInt16 wordCount, UInt16 *posP,
+    UInt16 *fieldP, UInt16 *lenP)
+{
+    UInt16 wordIndex;
+    UInt16 pos;
+    UInt16 length;
+    UInt16 field;
+
+    for (wordIndex = 0; wordIndex < wordCount; wordIndex++) {
+        if (PSFindWordInField(titleP, words[wordIndex], &pos, &length)) {
+            field = 0;
+        } else if (PSFindWordInField(bodyP, words[wordIndex], &pos, &length)) {
+            field = 1;
+        } else {
+            return false;
+        }
+        if (wordIndex == 0) {
+            *posP = pos;
+            *fieldP = field;
+            *lenP = length;
+        }
+    }
+    return true;
+}
+
+static void PSSearch(FindParamsPtr findParamsP)
+{
+    Char words[maxFindStrLen + 1][maxFindStrLen + 1];
+    Char emptyBody[1];
+    DmSearchStateType searchState;
+    RectangleType bounds;
+    UInt16 cardNo;
+    LocalID dbID;
+    UInt16 recordNum;
+    UInt16 wordCount;
+    UInt16 matchPos;
+    UInt16 matchField;
+    UInt16 matchLen;
+    UInt16 titleLen;
+    UInt32 recordSize;
+    Boolean done;
+    Boolean stopped;
+    Err err;
+    DmOpenRef dbP;
+    MemHandle recordH;
+    Char *recordP;
+    Char *titleP;
+    Char *bodyP;
+
+    if (findParamsP == NULL) {
+        return;
+    }
+    wordCount = PSFindParseWords(findParamsP->strToFind, words,
+        (UInt16)(sizeof(words) / sizeof(words[0])));
+    if (wordCount == 0) {
+        findParamsP->more = false;
+        return;
+    }
+    err = DmGetNextDatabaseByTypeCreator(true, &searchState, PS_DB_TYPE, PS_DB_CREATOR,
+        true, &cardNo, &dbID);
+    if (err != errNone) {
+        findParamsP->more = false;
+        return;
+    }
+    dbP = DmOpenDatabase(cardNo, dbID, findParamsP->dbAccesMode);
+    if (dbP == NULL) {
+        findParamsP->more = false;
+        return;
+    }
+    done = FindDrawHeader(findParamsP, "PalmSid");
+    stopped = false;
+    emptyBody[0] = '\0';
+    recordNum = findParamsP->recordNum;
+    while (!done) {
+        if ((recordNum & 0x000f) == 0 && EvtSysEventAvail(true)) {
+            findParamsP->more = true;
+            stopped = true;
+            break;
+        }
+        recordH = DmQueryNextInCategory(dbP, &recordNum, dmAllCategories);
+        if (recordH == NULL) {
+            break;
+        }
+        recordP = (Char *)MemHandleLock(recordH);
+        if (recordP != NULL) {
+            recordSize = (UInt32)MemHandleSize(recordH);
+            titleLen = PSFindTitleLength(recordP, recordSize);
+            titleP = recordP;
+            bodyP = titleLen + 1 < recordSize ? recordP + titleLen + 1 : emptyBody;
+            if (PSFindMatchRecord(titleP, bodyP, words, wordCount,
+                    &matchPos, &matchField, &matchLen)) {
+                done = FindSaveMatch(findParamsP, recordNum, matchPos, matchField,
+                    matchLen, cardNo, dbID);
+                if (!done) {
+                    FindGetLineBounds(findParamsP, &bounds);
+                    WinDrawTruncChars(titleP, (Int16)StrLen(titleP),
+                        (Coord)(bounds.topLeft.x + 1), bounds.topLeft.y,
+                        (Coord)(bounds.extent.x - 2));
+                    findParamsP->lineNumber++;
+                }
+            }
+            MemHandleUnlock(recordH);
+        }
+        recordNum++;
+    }
+    if (!done && !stopped) {
+        findParamsP->more = false;
+    }
+    DmCloseDatabase(dbP);
+}
+
+static Err PSStartApplication(void)
 {
     Err err;
 
-    (void)cmdPBP;
-    (void)launchFlags;
-    if (cmd != sysAppLaunchCmdNormalLaunch) {
-        return 0;
-    }
     err = PSDBOpen();
     if (err != errNone) {
         PSShowError(err);
         return err;
     }
     gCurrentValid = false;
-    gFilter[0] = '\0';
     gMainCategory = dmAllCategories;
     gNoteCategory = dmUnfiledCategory;
     PSResetMainState();
     PSNavReset();
-    FrmGotoForm(MainForm);
-    PSEventLoop();
+    return errNone;
+}
+
+static void PSStopApplication(void)
+{
     FrmCloseAllForms();
     PSFreeList();
     PSDBClose();
+}
+
+static void PSGoToRecord(GoToParamsPtr goToP)
+{
+    UInt16 cardNo;
+    LocalID dbID;
+    UInt16 recordNum;
+    UInt16 attributes;
+    UInt16 index;
+    UInt16 category;
+    UInt16 savedIndex;
+    UInt32 uniqueID;
+    EventType event;
+    Err err;
+
+    if (goToP == NULL) {
+        return;
+    }
+    err = DmOpenDatabaseInfo(PSDBDatabaseRef(), &dbID, NULL, NULL, &cardNo, NULL);
+    if (err != errNone || goToP->dbID != dbID || goToP->dbCardNo != cardNo) {
+        FrmAlert(AlertGoToInvalid);
+        FrmGotoForm(MainForm);
+        return;
+    }
+    recordNum = goToP->recordNum;
+    err = DmRecordInfo(PSDBDatabaseRef(), recordNum, &attributes, &uniqueID, NULL);
+    if (err != errNone) {
+        FrmAlert(AlertGoToInvalid);
+        FrmGotoForm(MainForm);
+        return;
+    }
+    if (gCurrentValid && FrmGetActiveFormID() == NoteForm) {
+        err = PSSaveCurrent(&savedIndex);
+        if (err != errNone) {
+            PSShowError(err);
+            return;
+        }
+    }
+    err = DmFindRecordByID(PSDBDatabaseRef(), uniqueID, &index);
+    if (err != errNone || index >= PSDBCount()) {
+        FrmAlert(AlertGoToInvalid);
+        FrmGotoForm(MainForm);
+        return;
+    }
+    if (gMainCategory != dmAllCategories) {
+        err = DmRecordInfo(PSDBDatabaseRef(), index, &attributes, NULL, NULL);
+        if (err == errNone) {
+            category = (UInt16)(attributes & dmRecAttrCategoryMask);
+            gMainCategory = category < dmRecNumCategories ? category : dmAllCategories;
+        }
+    }
+    FrmCloseAllForms();
+    MemSet(&event, sizeof(EventType), 0);
+    event.eType = frmLoadEvent;
+    event.data.frmLoad.formID = NoteForm;
+    EvtAddEventToQueue(&event);
+    event.eType = frmGotoEvent;
+    event.data.frmGoto.formID = NoteForm;
+    event.data.frmGoto.recordNum = index;
+    event.data.frmGoto.matchPos = goToP->matchPos;
+    event.data.frmGoto.matchLen = (UInt16)goToP->matchCustom;
+    event.data.frmGoto.matchFieldNum = goToP->matchFieldNum;
+    event.data.frmGoto.matchCustom = goToP->matchCustom;
+    EvtAddEventToQueue(&event);
+}
+
+UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
+{
+    Err err;
+
+    if (cmd == sysAppLaunchCmdNormalLaunch) {
+        err = PSStartApplication();
+        if (err != errNone) {
+            return err;
+        }
+        FrmGotoForm(MainForm);
+        PSEventLoop();
+        PSStopApplication();
+    } else if (cmd == sysAppLaunchCmdFind) {
+        PSSearch((FindParamsPtr)cmdPBP);
+    } else if (cmd == sysAppLaunchCmdGoTo) {
+        if (launchFlags & sysAppLaunchFlagNewGlobals) {
+            err = PSStartApplication();
+            if (err != errNone) {
+                return err;
+            }
+            PSGoToRecord((GoToParamsPtr)cmdPBP);
+            PSEventLoop();
+            PSStopApplication();
+        } else if (PSDBIsOpen()) {
+            PSGoToRecord((GoToParamsPtr)cmdPBP);
+        }
+    }
     return 0;
 }

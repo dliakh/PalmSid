@@ -140,7 +140,7 @@ def check_main(form, constants):
             "MainNoteList must be at 0,16,150," + str(list_height))
     require(form["visible"].get("MainNoteList") == constants["PS_VISIBLE_ITEMS"],
             "MainNoteList VISIBLEITEMS must match PS_VISIBLE_ITEMS")
-    for name in ("MainNewButton", "MainFindButton", "MainCountField"):
+    for name in ("MainNewButton", "MainCountField"):
         require(find_object(form, name)["rect"][1] >= BOTTOM_BAR_Y,
                 name + " must be in the bottom bar")
     list_rect = find_object(form, "MainNoteList")["rect"]
@@ -201,7 +201,7 @@ def main():
     for name, form in forms.items():
         form["name"] = name
         check_form(name, form)
-    for name in ("MainForm", "NoteForm", "FilterForm", "LinkForm", "InsertLinkForm"):
+    for name in ("MainForm", "NoteForm", "LinkForm", "InsertLinkForm"):
         require(name in forms, "missing required form " + name)
     check_main(forms["MainForm"], constants)
     check_note(forms["NoteForm"], constants)

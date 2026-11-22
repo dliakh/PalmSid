@@ -32,7 +32,6 @@ BEGIN
   LIST ID MainNoteList AT (0 16 150 121) VISIBLEITEMS 11
   SCROLLBAR ID MainListScrollBar AT (152 16 7 121)
   BUTTON "New" ID MainNewButton AT (2 146 44 13)
-  BUTTON "Find" ID MainFindButton AT (50 146 44 13)
   FIELD ID MainCountField AT (98 149 60 10) MAXCHARS 20 NONEDITABLE
 END
 
@@ -50,16 +49,6 @@ BEGIN
   BUTTON "Done" ID NoteDoneCommand AT (2 146 44 13)
   BUTTON "Link" ID NoteLinkButton AT (58 146 44 13)
   BUTTON "Back" ID NoteBackButton AT (114 146 44 13)
-END
-
-FORM ID FilterForm AT (0 0 160 160)
-BEGIN
-  TITLE "Filter"
-  GRAFFITISTATEINDICATOR AT (146 3)
-  FIELD ID FilterField AT (4 20 152 14) MAXCHARS 40 SINGLELINE
-  BUTTON "Clear" ID FilterClearButton AT (4 60 48 14)
-  BUTTON "OK" ID FilterOKButton AT (56 60 48 14)
-  BUTTON "Cancel" ID FilterCancelButton AT (108 60 48 14)
 END
 
 FORM ID LinkForm AT (0 0 160 160)
@@ -132,6 +121,13 @@ ALERT ID AlertNoNotes
 INFORMATION
 BEGIN
   MESSAGE "There are no notes to link to."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertGoToInvalid
+ERROR
+BEGIN
+  MESSAGE "That search result is no longer available."
   BUTTONS "OK"
 END
 
