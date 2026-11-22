@@ -4,7 +4,7 @@ MENU ID AppMenu
 BEGIN
   PULLDOWN "Note"
   BEGIN
-    MENUITEM "New Link [[]]" ID MenuNewLinkPlaceholder "L"
+    MENUITEM "New Link [[]]" ID MenuNewLinkPlaceholder "P"
     MENUITEM "Insert Link" ID MenuInsertLink "I"
     MENUITEM SEPARATOR
     MENUITEM "Delete Note" ID MenuDeleteNote "D"
@@ -40,8 +40,8 @@ FORM ID NoteForm AT (0 0 160 160)
 MENUID AppMenu
 BEGIN
   TITLE "Note"
-  POPUPTRIGGER "Unfiled" ID NoteCategoryTrigger AT (78 2 62 12)
-  LIST ID NoteCategoryList AT (78 1 70 1) VISIBLEITEMS 1 NONUSABLE
+  SELECTORTRIGGER "Unfiled" ID NoteCategoryTrigger AT (160 1 0 15) RIGHTANCHOR
+  LIST ID NoteCategoryList AT (86 1 72 1) VISIBLEITEMS 1 NONUSABLE
   POPUPLIST ID NoteCategoryTrigger NoteCategoryList
   GRAFFITISTATEINDICATOR AT (146 3)
   FIELD ID NoteTitleField AT (2 16 156 14) MAXCHARS 80 SINGLELINE

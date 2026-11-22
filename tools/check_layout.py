@@ -16,6 +16,7 @@ FORM_RE = re.compile(r"^FORM\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")
 OBJECT_RES = (
     ("BUTTON", re.compile(r'^BUTTON\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)')),
     ("POPUPTRIGGER", re.compile(r'^POPUPTRIGGER\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)')),
+    ("SELECTORTRIGGER", re.compile(r'^SELECTORTRIGGER\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)')),
     ("LIST", re.compile(r"^LIST\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")),
     ("SCROLLBAR", re.compile(r"^SCROLLBAR\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")),
     ("FIELD", re.compile(r"^FIELD\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")),
@@ -49,7 +50,8 @@ def parse_forms(rcp_text):
                 raise SystemExit("bad FORM geometry for " + name)
             current = name
             forms[name] = {"rect": tuple(values), "objects": [], "maxchars": {},
-                           "visible": {}, "nonusable": set(), "poplists": []}
+                           "visible": {}, "nonusable": set(), "poplists": [],
+                           "rightanchored": set()}
             continue
         if line == "END":
             current = None
@@ -71,6 +73,8 @@ def parse_forms(rcp_text):
             else:
                 name = match.group(1)
                 rect = tuple(int(part) for part in match.group(2).split())
+                if kind in ("POPUPTRIGGER", "SELECTORTRIGGER") and re.search(r"\bRIGHTANCHOR\b", line):
+                    forms[current]["rightanchored"].add(name)
             if kind == "FIELD":
                 max_match = re.search(r"\bMAXCHARS\s+(\d+)", line)
                 if max_match:
@@ -108,11 +112,12 @@ def parse_menus(rcp_text):
 
 def check_menus(menus):
     note_items = menus.get("Note", [])
-    require(("MenuNewLinkPlaceholder", "L") in note_items,
-            "Note menu must have MenuNewLinkPlaceholder with shortcut L")
-    shortcuts = [shortcut for items in menus.values() for _, shortcut in items]
+    require(("MenuNewLinkPlaceholder", "P") in note_items,
+            "Note menu must have MenuNewLinkPlaceholder with shortcut P")
+    shortcuts = [shortcut.casefold() for items in menus.values()
+                 for _, shortcut in items]
     require(len(shortcuts) == len(set(shortcuts)),
-            "menu command shortcuts must be unique")
+            "menu command shortcuts must be unique, ignoring case")
 
 
 def overlaps(first, second):
@@ -141,7 +146,7 @@ def check_form(name, form):
         ox, oy, ow, oh = obj["rect"]
         require(ox >= 0 and oy >= 0 and ox + ow <= SCREEN_W and oy + oh <= SCREEN_H,
                 name + " object " + obj["name"] + " is outside the screen")
-        require(oh > 0 and (ow > 0 or obj["name"] == "MainCategoryTrigger"),
+        require(oh > 0 and (ow > 0 or obj["name"] in ("MainCategoryTrigger", "NoteCategoryTrigger")),
                 name + " object " + obj["name"] + " has an empty rectangle")
         if oy >= BOTTOM_BAR_Y:
             require(oy + oh <= SCREEN_H - BOTTOM_MARGIN,
@@ -155,8 +160,10 @@ def check_form(name, form):
 
 def check_main(form, constants):
     trigger = find_object(form, "MainCategoryTrigger")
-    require(trigger["rect"] == (160, 0, 0, 12),
-            "MainCategoryTrigger must be a 0-width right-anchored title-bar trigger")
+    require(trigger["kind"] == "POPUPTRIGGER"
+            and trigger["rect"] == (160, 0, 0, 12)
+            and "MainCategoryTrigger" in form["rightanchored"],
+            "MainCategoryTrigger must be a 0-width right-anchored title-bar POPUPTRIGGER")
     category_list = find_object(form, "MainCategoryList")
     require(category_list["rect"][1] < TITLE_BAND_H,
             "MainCategoryList must be in the title band")
@@ -188,10 +195,12 @@ def check_note(form, constants):
     body = find_object(form, "NoteBodyField")
     category_trigger = find_object(form, "NoteCategoryTrigger")
     category_list = find_object(form, "NoteCategoryList")
-    require(category_trigger["rect"][1] < TITLE_BAND_H,
-            "NoteCategoryTrigger must be in the title band")
-    require(category_list["rect"][1] < TITLE_BAND_H,
-            "NoteCategoryList must be in the title band")
+    require(category_trigger["kind"] == "SELECTORTRIGGER"
+            and category_trigger["rect"] == (160, 1, 0, 15)
+            and "NoteCategoryTrigger" in form["rightanchored"],
+            "NoteCategoryTrigger must be a 0-width right-anchored title-bar SELECTORTRIGGER")
+    require(category_list["rect"] == (86, 1, 72, 1),
+            "NoteCategoryList must be at 86,1,72,1")
     require("NoteCategoryList" in form["nonusable"],
             "NoteCategoryList must be NONUSABLE")
     require(("NoteCategoryTrigger", "NoteCategoryList") in form["poplists"],
