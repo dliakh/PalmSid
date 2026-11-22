@@ -15,11 +15,13 @@ ALLOWED_OVERLAPS = {
 FORM_RE = re.compile(r"^FORM\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")
 OBJECT_RES = (
     ("BUTTON", re.compile(r'^BUTTON\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)')),
+    ("POPUPTRIGGER", re.compile(r'^POPUPTRIGGER\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)')),
     ("LIST", re.compile(r"^LIST\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")),
     ("SCROLLBAR", re.compile(r"^SCROLLBAR\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")),
     ("FIELD", re.compile(r"^FIELD\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")),
     ("GRAFFITI", re.compile(r"^GRAFFITISTATEINDICATOR\s+AT\s+\(([^)]*)\)")),
 )
+POPUPLIST_RE = re.compile(r"^POPUPLIST\s+ID\s+(\w+)\s+(\w+)\s*$")
 
 
 def parse_constants(header_text):
@@ -45,12 +47,17 @@ def parse_forms(rcp_text):
             if len(values) != 4:
                 raise SystemExit("bad FORM geometry for " + name)
             current = name
-            forms[name] = {"rect": tuple(values), "objects": [], "maxchars": {}, "visible": {}}
+            forms[name] = {"rect": tuple(values), "objects": [], "maxchars": {},
+                           "visible": {}, "nonusable": set(), "poplists": []}
             continue
         if line == "END":
             current = None
             continue
         if current is None:
+            continue
+        poplist_match = POPUPLIST_RE.match(line)
+        if poplist_match:
+            forms[current]["poplists"].append(poplist_match.groups())
             continue
         for kind, regex in OBJECT_RES:
             match = regex.match(line)
@@ -71,6 +78,8 @@ def parse_forms(rcp_text):
                 visible_match = re.search(r"\bVISIBLEITEMS\s+(\d+)", line)
                 if visible_match:
                     forms[current]["visible"][name] = int(visible_match.group(1))
+                if re.search(r"\bNONUSABLE\b", line):
+                    forms[current]["nonusable"].add(name)
             forms[current]["objects"].append({"name": name, "kind": kind, "rect": rect})
             break
     return forms
@@ -102,7 +111,7 @@ def check_form(name, form):
         ox, oy, ow, oh = obj["rect"]
         require(ox >= 0 and oy >= 0 and ox + ow <= SCREEN_W and oy + oh <= SCREEN_H,
                 name + " object " + obj["name"] + " is outside the screen")
-        require(ow > 0 and oh > 0,
+        require(oh > 0 and (ow > 0 or obj["name"] == "MainCategoryTrigger"),
                 name + " object " + obj["name"] + " has an empty rectangle")
         if oy >= BOTTOM_BAR_Y:
             require(oy + oh <= SCREEN_H - BOTTOM_MARGIN,
@@ -115,8 +124,16 @@ def check_form(name, form):
 
 
 def check_main(form, constants):
-    require(find_object(form, "MainFilterButton")["rect"][1] < TITLE_BAND_H,
-            "MainForm filter trigger must be in the title band")
+    trigger = find_object(form, "MainCategoryTrigger")
+    require(trigger["rect"] == (160, 0, 0, 12),
+            "MainCategoryTrigger must be a 0-width right-anchored title-bar trigger")
+    category_list = find_object(form, "MainCategoryList")
+    require(category_list["rect"][1] < TITLE_BAND_H,
+            "MainCategoryList must be in the title band")
+    require("MainCategoryList" in form["nonusable"],
+            "MainCategoryList must be NONUSABLE")
+    require(("MainCategoryTrigger", "MainCategoryList") in form["poplists"],
+            "MainCategoryTrigger must use MainCategoryList")
     main_list = find_object(form, "MainNoteList")
     list_height = constants["PS_VISIBLE_ITEMS"] * 11
     require(main_list["rect"] == (0, 16, 150, list_height),
@@ -139,6 +156,16 @@ def check_main(form, constants):
 def check_note(form, constants):
     title = find_object(form, "NoteTitleField")
     body = find_object(form, "NoteBodyField")
+    category_trigger = find_object(form, "NoteCategoryTrigger")
+    category_list = find_object(form, "NoteCategoryList")
+    require(category_trigger["rect"][1] < TITLE_BAND_H,
+            "NoteCategoryTrigger must be in the title band")
+    require(category_list["rect"][1] < TITLE_BAND_H,
+            "NoteCategoryList must be in the title band")
+    require("NoteCategoryList" in form["nonusable"],
+            "NoteCategoryList must be NONUSABLE")
+    require(("NoteCategoryTrigger", "NoteCategoryList") in form["poplists"],
+            "NoteCategoryTrigger must use NoteCategoryList")
     require(title["rect"][1] == 16 and title["rect"][3] == 14,
             "NoteTitleField must start at y=16 with height 14")
     require(body["rect"][1] == 32 and body["rect"][3] == 110,

@@ -25,10 +25,34 @@ static UInt16 gListCount;
 static Int16 gMainTopItem;
 static Boolean gMainHasSelection;
 static UInt16 gMainSelectedIndex;
+static UInt16 gMainCategory = dmAllCategories;
+static UInt16 gNoteCategory = dmUnfiledCategory;
+static Char gMainCategoryName[dmCategoryLength];
+static Char gNoteCategoryName[dmCategoryLength];
 
 static void *PSObject(FormType *formP, UInt16 objectID)
 {
     return FrmGetObjectPtr(formP, FrmGetObjectIndex(formP, objectID));
+}
+
+static void PSSetCategoryTriggerLabel(FormType *formP, UInt16 triggerID, UInt16 category,
+    Char *nameP)
+{
+    ControlType *ctlP;
+
+    if (formP == NULL || nameP == NULL) {
+        return;
+    }
+    if (category == dmAllCategories) {
+        StrCopy(nameP, "All");
+    } else if (category >= dmRecNumCategories) {
+        nameP[0] = '\0';
+    } else {
+        CategoryGetName(PSDBDatabaseRef(), category, nameP);
+    }
+    ctlP = (ControlType *)PSObject(formP, triggerID);
+    CategorySetTriggerLabel(ctlP, nameP);
+    CtlDrawControl(ctlP);
 }
 
 static void PSFreeList(void)
@@ -208,6 +232,7 @@ static void PSPopulateNoteForm(FormType *formP)
     FldSetInsPtPosition(bodyP, 0);
     FldDrawField(titleP);
     FldDrawField(bodyP);
+    PSSetCategoryTriggerLabel(formP, NoteCategoryTrigger, gNoteCategory, gNoteCategoryName);
     WinDrawLine(PS_SEPARATOR_X1, PS_SEPARATOR_Y, PS_SEPARATOR_X2, PS_SEPARATOR_Y);
     PSUpdateBodyScrollBar(bodyP, barP);
     SclDrawScrollBar(barP);
@@ -345,12 +370,12 @@ static void PSRefreshMain(void)
     FormType *formP;
     ListType *listP;
     ScrollBarPtr barP;
-    ControlType *filterCtl;
     FieldType *countP;
     Char filterKey[PS_FILTER_MAX + 1];
     Char title[PS_TITLE_MAX + 2];
     Char titleKey[PS_TITLE_MAX + 1];
     UInt16 total;
+    UInt16 category;
     UInt16 index;
     UInt16 count;
     Int16 visible;
@@ -365,7 +390,6 @@ static void PSRefreshMain(void)
     listP = (ListType *)PSObject(formP, MainNoteList);
     barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
     listP->attr.hasScrollBar = 1;
-    filterCtl = (ControlType *)PSObject(formP, MainFilterButton);
     countP = (FieldType *)PSObject(formP, MainCountField);
     err = PSEngCanonicalize(gFilter, filterKey, sizeof(filterKey));
     if (err != errNone) {
@@ -385,6 +409,11 @@ static void PSRefreshMain(void)
     }
     count = 0;
     for (index = 0; index < total; index++) {
+        if (gMainCategory != dmAllCategories) {
+            if (PSDBGetCategory(index, &category) != errNone || category != gMainCategory) {
+                continue;
+            }
+        }
         if (PSDBGetTitle(index, title, sizeof(title)) != errNone) {
             continue;
         }
@@ -453,16 +482,40 @@ static void PSRefreshMain(void)
     }
     PSSetField(countP, gCountText, sizeof(gCountText));
     FldDrawField(countP);
-    CtlSetLabel(filterCtl, gFilter[0] != '\0' ? "Clear" : "Filter");
-    CtlDrawControl(filterCtl);
+    PSSetCategoryTriggerLabel(formP, MainCategoryTrigger, gMainCategory, gMainCategoryName);
     PSDrawMainList(formP, listP);
     if (maxValue > 0) {
         SclDrawScrollBar(barP);
     }
 }
 
+static void PSSelectMainCategory(void)
+{
+    FormType *formP;
+    UInt16 category;
+    Boolean categoryEdited;
+
+    formP = FrmGetActiveForm();
+    if (formP == NULL) {
+        return;
+    }
+    category = gMainCategory;
+    categoryEdited = CategorySelect(PSDBDatabaseRef(), formP, MainCategoryTrigger,
+        MainCategoryList, true, &category, gMainCategoryName, 1,
+        categoryDefaultEditCategoryString);
+    if (category != dmAllCategories && category >= dmRecNumCategories) {
+        category = dmAllCategories;
+    }
+    if (categoryEdited || category != gMainCategory) {
+        gMainCategory = category;
+        PSResetMainState();
+        PSRefreshMain();
+    }
+}
+
 static Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)
 {
+    UInt16 category;
     Err err;
 
     err = PSDBLoadNote(index, gTitle, sizeof(gTitle), gBody, sizeof(gBody));
@@ -470,6 +523,10 @@ static Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)
         PSShowError(err);
         return false;
     }
+    if (PSDBGetCategory(index, &category) != errNone || category >= dmRecNumCategories) {
+        category = dmUnfiledCategory;
+    }
+    gNoteCategory = category;
     gCurrentIndex = index;
     gCurrentValid = true;
     gMainHasSelection = true;
@@ -512,6 +569,35 @@ static Err PSSaveCurrent(UInt16 *indexP)
         StrCopy(gBody, gNewBody);
     }
     return err;
+}
+
+static void PSSelectNoteCategory(void)
+{
+    FormType *formP;
+    UInt16 category;
+    Boolean categoryEdited;
+    Err err;
+
+    formP = FrmGetActiveForm();
+    if (formP == NULL || !gCurrentValid) {
+        return;
+    }
+    category = gNoteCategory;
+    categoryEdited = CategorySelect(PSDBDatabaseRef(), formP, NoteCategoryTrigger,
+        NoteCategoryList, false, &category, gNoteCategoryName, 1,
+        categoryDefaultEditCategoryString);
+    if (category >= dmRecNumCategories) {
+        category = dmUnfiledCategory;
+    }
+    if (categoryEdited || category != gNoteCategory) {
+        err = PSDBSetCategory(gCurrentIndex, category);
+        if (err == errNone) {
+            gNoteCategory = category;
+        } else {
+            PSShowError(err);
+        }
+    }
+    PSSetCategoryTriggerLabel(formP, NoteCategoryTrigger, gNoteCategory, gNoteCategoryName);
 }
 
 static void PSFollowLink(const Char *target)
@@ -891,14 +977,8 @@ static Boolean MainFormHandleEvent(EventType *eventP)
         case MainFindButton:
             PSEditFilter(true);
             return true;
-        case MainFilterButton:
-            if (gFilter[0] != '\0') {
-                gFilter[0] = '\0';
-                PSResetMainState();
-                PSRefreshMain();
-            } else {
-                PSEditFilter(false);
-            }
+        case MainCategoryTrigger:
+            PSSelectMainCategory();
             return true;
         default:
             break;
@@ -976,6 +1056,9 @@ static Boolean NoteFormHandleEvent(EventType *eventP)
             }
             PSNavReset();
             FrmGotoForm(MainForm);
+            return true;
+        case NoteCategoryTrigger:
+            PSSelectNoteCategory();
             return true;
         case NoteLinkButton:
             PSHandleLinkButton();
@@ -1084,11 +1167,13 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
     }
     err = PSDBOpen();
     if (err != errNone) {
-        FrmAlert(AlertSaveFailed);
+        PSShowError(err);
         return err;
     }
     gCurrentValid = false;
     gFilter[0] = '\0';
+    gMainCategory = dmAllCategories;
+    gNoteCategory = dmUnfiledCategory;
     PSResetMainState();
     PSNavReset();
     FrmGotoForm(MainForm);
