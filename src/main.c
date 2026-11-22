@@ -23,6 +23,8 @@ static Char *gListTitles;
 static UInt16 *gListIndices;
 static UInt16 gListCount;
 static Int16 gMainTopItem;
+static Boolean gMainHasSelection;
+static UInt16 gMainSelectedIndex;
 
 static void *PSObject(FormType *formP, UInt16 objectID)
 {
@@ -137,6 +139,50 @@ static void PSUpdateBodyScrollBar(FieldType *bodyP, ScrollBarPtr barP)
     SclSetScrollBar(barP, (Int16)scrollPos, 0, maxValue, FldGetVisibleLines(bodyP));
 }
 
+static Boolean PSActiveField(FieldType **fieldP, UInt16 *fieldID)
+{
+    FormType *formP;
+    UInt16 focus;
+    void *focusP;
+
+    formP = FrmGetActiveForm();
+    if (formP == NULL || FrmGetActiveFormID() != NoteForm) {
+        return false;
+    }
+    focus = FrmGetFocus(formP);
+    if (focus != noFocus) {
+        focusP = FrmGetObjectPtr(formP, focus);
+        if (focusP == PSObject(formP, NoteTitleField)) {
+            *fieldID = NoteTitleField;
+            *fieldP = (FieldType *)focusP;
+            return true;
+        }
+        if (focusP == PSObject(formP, NoteBodyField)) {
+            *fieldID = NoteBodyField;
+            *fieldP = (FieldType *)focusP;
+            return true;
+        }
+    }
+    *fieldID = NoteBodyField;
+    *fieldP = (FieldType *)PSObject(formP, NoteBodyField);
+    return true;
+}
+
+static void PSSyncFieldAfterEdit(FieldType *fieldP, UInt16 fieldID)
+{
+    FormType *formP;
+    ScrollBarPtr barP;
+
+    formP = FrmGetFormPtr(NoteForm);
+    FldRecalculateField(fieldP, true);
+    if (fieldID == NoteBodyField) {
+        barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+        PSUpdateBodyScrollBar(fieldP, barP);
+        SclDrawScrollBar(barP);
+    }
+    FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+}
+
 static void PSPopulateNoteForm(FormType *formP)
 {
     FieldType *titleP;
@@ -171,6 +217,36 @@ static void PSDrawMainList(FormType *formP, ListType *listP)
     LstDrawList(listP);
 }
 
+static Int16 PSFindMainRow(UInt16 index)
+{
+    UInt16 row;
+
+    if (!gMainHasSelection) {
+        return -1;
+    }
+    for (row = 0; row < gListCount; row++) {
+        if (gListIndices[row] == index) {
+            return (Int16)row;
+        }
+    }
+    return -1;
+}
+
+static void PSResetMainState(void)
+{
+    gMainTopItem = 0;
+    gMainHasSelection = false;
+    gMainSelectedIndex = 0;
+}
+
+static Int16 PSMainMaxTop(Int16 visible)
+{
+    if (visible <= 0 || gListCount <= (UInt16)visible) {
+        return 0;
+    }
+    return (Int16)(gListCount - (UInt16)visible);
+}
+
 static void PSScrollMainList(FormType *formP, ListType *listP, ScrollBarPtr barP,
     Int16 newTop)
 {
@@ -178,7 +254,10 @@ static void PSScrollMainList(FormType *formP, ListType *listP, ScrollBarPtr barP
     Int16 maxValue;
 
     visible = LstGetVisibleItems(listP);
-    maxValue = gListCount > (UInt16)visible ? (Int16)(gListCount - (UInt16)visible) : 0;
+    if (visible <= 0) {
+        visible = 1;
+    }
+    maxValue = PSMainMaxTop(visible);
     if (newTop < 0) {
         newTop = 0;
     }
@@ -187,9 +266,52 @@ static void PSScrollMainList(FormType *formP, ListType *listP, ScrollBarPtr barP
     }
     LstSetTopItem(listP, newTop);
     gMainTopItem = newTop;
-    LstSetSelection(listP, newTop);
     if (maxValue > 0) {
         SclSetScrollBar(barP, newTop, 0, maxValue, visible);
+    }
+    PSDrawMainList(formP, listP);
+    if (maxValue > 0) {
+        SclDrawScrollBar(barP);
+    }
+}
+
+static void PSSelectMainRow(FormType *formP, ListType *listP, ScrollBarPtr barP,
+    Int16 newRow)
+{
+    Int16 visible;
+    Int16 maxValue;
+
+    if (gListCount == 0) {
+        return;
+    }
+    visible = LstGetVisibleItems(listP);
+    if (visible <= 0) {
+        visible = 1;
+    }
+    if (newRow < 0) {
+        newRow = 0;
+    }
+    if (newRow >= (Int16)gListCount) {
+        newRow = (Int16)gListCount - 1;
+    }
+    if (newRow < gMainTopItem) {
+        gMainTopItem = newRow;
+    } else if (newRow >= gMainTopItem + visible) {
+        gMainTopItem = (Int16)(newRow - visible + 1);
+    }
+    maxValue = PSMainMaxTop(visible);
+    if (gMainTopItem < 0) {
+        gMainTopItem = 0;
+    }
+    if (gMainTopItem > maxValue) {
+        gMainTopItem = maxValue;
+    }
+    gMainHasSelection = true;
+    gMainSelectedIndex = gListIndices[newRow];
+    LstSetSelection(listP, newRow);
+    LstSetTopItem(listP, gMainTopItem);
+    if (maxValue > 0) {
+        SclSetScrollBar(barP, gMainTopItem, 0, maxValue, visible);
     }
     PSDrawMainList(formP, listP);
     if (maxValue > 0) {
@@ -227,6 +349,7 @@ static void PSRefreshMain(void)
     UInt16 count;
     Int16 visible;
     Int16 maxValue;
+    Int16 selectedRow;
     Err err;
 
     formP = FrmGetFormPtr(MainForm);
@@ -235,6 +358,7 @@ static void PSRefreshMain(void)
     }
     listP = (ListType *)PSObject(formP, MainNoteList);
     barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
+    listP->attr.hasScrollBar = 1;
     filterCtl = (ControlType *)PSObject(formP, MainFilterButton);
     countP = (FieldType *)PSObject(formP, MainCountField);
     err = PSEngCanonicalize(gFilter, filterKey, sizeof(filterKey));
@@ -284,14 +408,34 @@ static void PSRefreshMain(void)
     }
     gListCount = count;
     LstSetListChoices(listP, gListChoices, (Int16)count);
-    LstSetSelection(listP, count > 0 ? 0 : -1);
-    LstSetTopItem(listP, 0);
-    gMainTopItem = 0;
     visible = LstGetVisibleItems(listP);
-    maxValue = count > (UInt16)visible ? (Int16)(count - (UInt16)visible) : 0;
+    if (visible <= 0) {
+        visible = 1;
+    }
+    maxValue = PSMainMaxTop(visible);
+    selectedRow = PSFindMainRow(gMainSelectedIndex);
+    if (gMainHasSelection && selectedRow < 0) {
+        gMainHasSelection = false;
+        gMainSelectedIndex = 0;
+    }
+    if (gMainHasSelection) {
+        if (selectedRow < gMainTopItem) {
+            gMainTopItem = selectedRow;
+        } else if (selectedRow >= gMainTopItem + visible) {
+            gMainTopItem = (Int16)(selectedRow - visible + 1);
+        }
+    }
+    if (gMainTopItem < 0) {
+        gMainTopItem = 0;
+    }
+    if (gMainTopItem > maxValue) {
+        gMainTopItem = maxValue;
+    }
+    LstSetSelection(listP, gMainHasSelection ? selectedRow : -1);
+    LstSetTopItem(listP, gMainTopItem);
     PSSetMainScrollBarVisible(formP, maxValue > 0);
     if (maxValue > 0) {
-        SclSetScrollBar(barP, 0, 0, maxValue, visible);
+        SclSetScrollBar(barP, gMainTopItem, 0, maxValue, visible);
     }
     if (gFilter[0] != '\0') {
         StrIToA(gCountText, (Int32)count);
@@ -322,6 +466,8 @@ static Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)
     }
     gCurrentIndex = index;
     gCurrentValid = true;
+    gMainHasSelection = true;
+    gMainSelectedIndex = index;
     if (inNoteForm) {
         PSPopulateNoteForm(FrmGetFormPtr(NoteForm));
     }
@@ -354,6 +500,8 @@ static Err PSSaveCurrent(UInt16 *indexP)
     err = PSDBSaveNote(gCurrentIndex, gNewTitle, gNewBody, indexP);
     if (err == errNone) {
         gCurrentIndex = *indexP;
+        gMainHasSelection = true;
+        gMainSelectedIndex = *indexP;
         StrCopy(gTitle, gNewTitle);
         StrCopy(gBody, gNewBody);
     }
@@ -412,6 +560,150 @@ static void PSGoBack(void)
     }
 }
 
+static void PSApplyEditCommand(UInt16 command)
+{
+    FieldType *fieldP;
+    FormType *formP;
+    UInt16 fieldID;
+    UInt16 start;
+    UInt16 end;
+    UInt16 length;
+
+    if (!PSActiveField(&fieldP, &fieldID)) {
+        return;
+    }
+    FldGetSelection(fieldP, &start, &end);
+    switch (command) {
+    case MenuUndo:
+        FldUndo(fieldP);
+        break;
+    case MenuCut:
+        if (start == end) {
+            return;
+        }
+        FldCut(fieldP);
+        break;
+    case MenuCopy:
+        if (start == end) {
+            return;
+        }
+        FldCopy(fieldP);
+        break;
+    case MenuPaste:
+        FldPaste(fieldP);
+        break;
+    case MenuSelectAll:
+        length = FldGetTextLength(fieldP);
+        if (length == 0) {
+            return;
+        }
+        FldSetSelection(fieldP, 0, length);
+        break;
+    default:
+        return;
+    }
+    if (command == MenuCopy || command == MenuSelectAll) {
+        formP = FrmGetFormPtr(NoteForm);
+        FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+        FldDrawField(fieldP);
+    } else {
+        PSSyncFieldAfterEdit(fieldP, fieldID);
+    }
+}
+
+static void PSInsertLinkMenu(void)
+{
+    FieldType *fieldP;
+    FormType *dialogP;
+    ListType *listP;
+    Char title[PS_TITLE_MAX + 2];
+    Char link[PS_TITLE_MAX + 5];
+    Char *titles;
+    Char **choices;
+    UInt16 fieldID;
+    UInt16 total;
+    UInt16 index;
+    UInt16 count;
+    UInt16 button;
+    UInt16 start;
+    UInt16 end;
+    UInt16 length;
+    UInt16 maxChars;
+    Int16 selection;
+
+    if (!PSActiveField(&fieldP, &fieldID)) {
+        return;
+    }
+    total = PSDBCount();
+    if (total == 0) {
+        FrmAlert(AlertNoNotes);
+        return;
+    }
+    titles = (Char *)MemPtrNew((UInt32)total * (PS_TITLE_MAX + 1));
+    choices = (Char **)MemPtrNew((UInt32)total * sizeof(Char *));
+    if (titles == NULL || choices == NULL) {
+        if (choices != NULL) {
+            MemPtrFree(choices);
+        }
+        if (titles != NULL) {
+            MemPtrFree(titles);
+        }
+        FrmAlert(AlertSaveFailed);
+        return;
+    }
+    count = 0;
+    for (index = 0; index < total; index++) {
+        if (PSDBGetTitle(index, title, sizeof(title)) != errNone) {
+            continue;
+        }
+        StrCopy(titles + (UInt32)count * (PS_TITLE_MAX + 1), title);
+        choices[count] = titles + (UInt32)count * (PS_TITLE_MAX + 1);
+        count++;
+    }
+    if (count == 0) {
+        MemPtrFree(choices);
+        MemPtrFree(titles);
+        FrmAlert(AlertNoNotes);
+        return;
+    }
+    dialogP = FrmInitForm(InsertLinkForm);
+    listP = (ListType *)PSObject(dialogP, InsertLinkList);
+    LstSetListChoices(listP, choices, (Int16)count);
+    LstSetSelection(listP, -1);
+    LstSetTopItem(listP, 0);
+    button = FrmDoDialog(dialogP);
+    selection = LstGetSelection(listP);
+    FrmDeleteForm(dialogP);
+    if (button != InsertLinkSelectButton || selection < 0 || selection >= (Int16)count) {
+        MemPtrFree(choices);
+        MemPtrFree(titles);
+        return;
+    }
+    link[0] = '[';
+    link[1] = '[';
+    StrCopy(link + 2, choices[selection]);
+    StrCat(link, "]]");
+    length = (UInt16)StrLen(link);
+    FldGetSelection(fieldP, &start, &end);
+    maxChars = FldGetMaxChars(fieldP);
+    if ((UInt16)(FldGetTextLength(fieldP) - (end - start) + length) > maxChars) {
+        FrmAlert(AlertInsertFailed);
+        MemPtrFree(choices);
+        MemPtrFree(titles);
+        return;
+    }
+    if (!FldInsert(fieldP, link, length)) {
+        FrmAlert(AlertInsertFailed);
+        MemPtrFree(choices);
+        MemPtrFree(titles);
+        return;
+    }
+    FldSetInsPtPosition(fieldP, (UInt16)(start + length));
+    PSSyncFieldAfterEdit(fieldP, fieldID);
+    MemPtrFree(choices);
+    MemPtrFree(titles);
+}
+
 static void PSDeleteCurrent(void)
 {
     Err err;
@@ -431,22 +723,19 @@ static void PSDeleteCurrent(void)
     gTitle[0] = '\0';
     gBody[0] = '\0';
     PSNavReset();
+    PSResetMainState();
     FrmGotoForm(MainForm);
 }
 
 static void PSDeleteListSelection(void)
 {
-    FormType *formP;
-    ListType *listP;
     Int16 selection;
     Err err;
 
     if (gListCount == 0) {
         return;
     }
-    formP = FrmGetFormPtr(MainForm);
-    listP = (ListType *)PSObject(formP, MainNoteList);
-    selection = LstGetSelection(listP);
+    selection = PSFindMainRow(gMainSelectedIndex);
     if (selection < 0 || selection >= (Int16)gListCount) {
         return;
     }
@@ -462,6 +751,7 @@ static void PSDeleteListSelection(void)
     gTitle[0] = '\0';
     gBody[0] = '\0';
     PSNavReset();
+    PSResetMainState();
     PSRefreshMain();
 }
 
@@ -485,6 +775,7 @@ static Boolean PSEditFilter(Boolean findAndOpen)
     if (button != FilterOKButton && button != FilterClearButton) {
         return false;
     }
+    PSResetMainState();
     PSRefreshMain();
     if (findAndOpen && gListCount > 0) {
         PSOpenNote(gListIndices[0]);
@@ -573,6 +864,7 @@ static Boolean MainFormHandleEvent(EventType *eventP)
     ScrollBarPtr barP;
     Int16 selection;
     Int16 newTop;
+    Boolean upward;
 
     switch (eventP->eType) {
     case frmOpenEvent:
@@ -596,6 +888,7 @@ static Boolean MainFormHandleEvent(EventType *eventP)
         case MainFilterButton:
             if (gFilter[0] != '\0') {
                 gFilter[0] = '\0';
+                PSResetMainState();
                 PSRefreshMain();
             } else {
                 PSEditFilter(false);
@@ -621,12 +914,19 @@ static Boolean MainFormHandleEvent(EventType *eventP)
         formP = FrmGetActiveForm();
         listP = (ListType *)PSObject(formP, MainNoteList);
         barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
-        if (eventP->data.keyDown.chr == vchrPageUp ||
-            eventP->data.keyDown.chr == chrUpArrow) {
-            newTop = gMainTopItem - 1;
-        } else {
-            newTop = gMainTopItem + 1;
+        upward = (eventP->data.keyDown.chr == vchrPageUp ||
+            eventP->data.keyDown.chr == chrUpArrow);
+        if (gMainHasSelection) {
+            selection = PSFindMainRow(gMainSelectedIndex);
+            if (selection >= 0) {
+                PSSelectMainRow(formP, listP, barP,
+                    (Int16)(selection + (upward ? -1 : 1)));
+                return true;
+            }
+            gMainHasSelection = false;
         }
+        newTop = (Int16)(gMainTopItem +
+            (upward ? -(PS_VISIBLE_ITEMS - 1) : (PS_VISIBLE_ITEMS - 1)));
         PSScrollMainList(formP, listP, barP, newTop);
         return true;
     case sclRepeatEvent:
@@ -703,6 +1003,20 @@ static Boolean PSAppHandleEvent(EventType *eventP)
 
     if (eventP->eType == menuEvent) {
         switch (eventP->data.menu.itemID) {
+        case MenuInsertLink:
+            if (FrmGetActiveFormID() == NoteForm) {
+                PSInsertLinkMenu();
+            }
+            return true;
+        case MenuUndo:
+        case MenuCut:
+        case MenuCopy:
+        case MenuPaste:
+        case MenuSelectAll:
+            if (FrmGetActiveFormID() == NoteForm) {
+                PSApplyEditCommand(eventP->data.menu.itemID);
+            }
+            return true;
         case MenuDeleteNote:
             if (FrmGetActiveFormID() == NoteForm) {
                 PSDeleteCurrent();
@@ -769,6 +1083,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
     }
     gCurrentValid = false;
     gFilter[0] = '\0';
+    PSResetMainState();
     PSNavReset();
     FrmGotoForm(MainForm);
     PSEventLoop();

@@ -2,9 +2,21 @@ MENU ID AppMenu
 BEGIN
   PULLDOWN "Note"
   BEGIN
+    MENUITEM "Insert Link" ID MenuInsertLink "I"
+    MENUITEM SEPARATOR
     MENUITEM "Delete Note" ID MenuDeleteNote "D"
     MENUITEM SEPARATOR
     MENUITEM "About" ID MenuAbout "A"
+  END
+  PULLDOWN "Edit"
+  BEGIN
+    MENUITEM "Undo" ID MenuUndo "U"
+    MENUITEM SEPARATOR
+    MENUITEM "Cut" ID MenuCut "X"
+    MENUITEM "Copy" ID MenuCopy "C"
+    MENUITEM "Paste" ID MenuPaste "V"
+    MENUITEM SEPARATOR
+    MENUITEM "Select All" ID MenuSelectAll "S"
   END
 END
 
@@ -13,8 +25,8 @@ MENUID AppMenu
 BEGIN
   TITLE "PalmSid"
   BUTTON "Filter" ID MainFilterButton AT (118 2 38 11)
-  LIST ID MainNoteList AT (0 16 150 126) VISIBLEITEMS 9
-  SCROLLBAR ID MainListScrollBar AT (152 16 7 126)
+  LIST ID MainNoteList AT (0 16 150 121) VISIBLEITEMS 11
+  SCROLLBAR ID MainListScrollBar AT (152 16 7 121)
   BUTTON "New" ID MainNewButton AT (2 146 44 13)
   BUTTON "Find" ID MainFindButton AT (50 146 44 13)
   FIELD ID MainCountField AT (98 149 60 10) MAXCHARS 20 NONEDITABLE
@@ -49,6 +61,15 @@ BEGIN
   LIST ID LinkList AT (4 16 152 110) VISIBLEITEMS 9
   BUTTON "Open" ID LinkOpenButton AT (18 146 52 13)
   BUTTON "Cancel" ID LinkCancelButton AT (90 146 52 13)
+END
+
+FORM ID InsertLinkForm AT (0 0 160 160)
+BEGIN
+  TITLE "Insert Link"
+  GRAFFITISTATEINDICATOR AT (146 3)
+  LIST ID InsertLinkList AT (4 16 152 120) VISIBLEITEMS 10
+  BUTTON "Insert" ID InsertLinkSelectButton AT (18 146 54 13)
+  BUTTON "Cancel" ID InsertLinkCancelButton AT (88 146 54 13)
 END
 
 ALERT ID AlertCreateNote
@@ -98,6 +119,20 @@ CONFIRMATION
 BEGIN
   MESSAGE "Delete this note?"
   BUTTONS "Delete" "Cancel"
+END
+
+ALERT ID AlertNoNotes
+INFORMATION
+BEGIN
+  MESSAGE "There are no notes to link to."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertInsertFailed
+ERROR
+BEGIN
+  MESSAGE "The link does not fit in the current field."
+  BUTTONS "OK"
 END
 
 ALERT ID AlertAbout

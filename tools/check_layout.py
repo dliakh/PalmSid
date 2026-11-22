@@ -23,7 +23,7 @@ OBJECT_RES = (
 
 
 def parse_constants(header_text):
-    names = ("PS_TITLE_MAX", "PS_BODY_MAX", "PS_SEPARATOR_X1", "PS_SEPARATOR_X2", "PS_SEPARATOR_Y")
+    names = ("PS_TITLE_MAX", "PS_BODY_MAX", "PS_VISIBLE_ITEMS", "PS_SEPARATOR_X1", "PS_SEPARATOR_X2", "PS_SEPARATOR_Y")
     values = {}
     for name in names:
         match = re.search(r"^#define\s+" + name + r"\s+(\d+)\s*$", header_text, re.MULTILINE)
@@ -45,7 +45,7 @@ def parse_forms(rcp_text):
             if len(values) != 4:
                 raise SystemExit("bad FORM geometry for " + name)
             current = name
-            forms[name] = {"rect": tuple(values), "objects": [], "maxchars": {}}
+            forms[name] = {"rect": tuple(values), "objects": [], "maxchars": {}, "visible": {}}
             continue
         if line == "END":
             current = None
@@ -67,6 +67,10 @@ def parse_forms(rcp_text):
                 max_match = re.search(r"\bMAXCHARS\s+(\d+)", line)
                 if max_match:
                     forms[current]["maxchars"][name] = int(max_match.group(1))
+            if kind == "LIST":
+                visible_match = re.search(r"\bVISIBLEITEMS\s+(\d+)", line)
+                if visible_match:
+                    forms[current]["visible"][name] = int(visible_match.group(1))
             forms[current]["objects"].append({"name": name, "kind": kind, "rect": rect})
             break
     return forms
@@ -113,8 +117,12 @@ def check_form(name, form):
 def check_main(form, constants):
     require(find_object(form, "MainFilterButton")["rect"][1] < TITLE_BAND_H,
             "MainForm filter trigger must be in the title band")
-    require(find_object(form, "MainNoteList")["rect"] == (0, 16, 150, 126),
-            "MainNoteList must be at 0,16,150,126")
+    main_list = find_object(form, "MainNoteList")
+    list_height = constants["PS_VISIBLE_ITEMS"] * 11
+    require(main_list["rect"] == (0, 16, 150, list_height),
+            "MainNoteList must be at 0,16,150," + str(list_height))
+    require(form["visible"].get("MainNoteList") == constants["PS_VISIBLE_ITEMS"],
+            "MainNoteList VISIBLEITEMS must match PS_VISIBLE_ITEMS")
     for name in ("MainNewButton", "MainFindButton", "MainCountField"):
         require(find_object(form, name)["rect"][1] >= BOTTOM_BAR_Y,
                 name + " must be in the bottom bar")
@@ -166,10 +174,18 @@ def main():
     for name, form in forms.items():
         form["name"] = name
         check_form(name, form)
-    for name in ("MainForm", "NoteForm", "FilterForm", "LinkForm"):
+    for name in ("MainForm", "NoteForm", "FilterForm", "LinkForm", "InsertLinkForm"):
         require(name in forms, "missing required form " + name)
     check_main(forms["MainForm"], constants)
     check_note(forms["NoteForm"], constants)
+    insert_list = find_object(forms["InsertLinkForm"], "InsertLinkList")
+    require(forms["InsertLinkForm"]["visible"].get("InsertLinkList") == 10,
+            "InsertLinkList must show 10 rows")
+    require(insert_list["rect"][1] >= TITLE_BAND_H,
+            "InsertLinkList must start below the title band")
+    for name in ("InsertLinkSelectButton", "InsertLinkCancelButton"):
+        require(find_object(forms["InsertLinkForm"], name)["rect"][1] >= BOTTOM_BAR_Y,
+                name + " must be in the bottom bar")
     print("layout: all forms within 160x160, no resource overlaps")
 
 
