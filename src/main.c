@@ -201,6 +201,7 @@ static void PSSyncFieldAfterEdit(FieldType *fieldP, UInt16 fieldID)
     ScrollBarPtr barP;
 
     formP = FrmGetFormPtr(NoteForm);
+    FrmSetActiveForm(formP);
     FldRecalculateField(fieldP, true);
     if (fieldID == NoteBodyField) {
         barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
@@ -208,6 +209,19 @@ static void PSSyncFieldAfterEdit(FieldType *fieldP, UInt16 fieldID)
         SclDrawScrollBar(barP);
     }
     FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+}
+
+static void PSFocusFieldAt(FieldType *fieldP, UInt16 fieldID, UInt16 pos)
+{
+    FormType *formP;
+
+    formP = FrmGetFormPtr(NoteForm);
+    FrmSetActiveForm(formP);
+    FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+    FldSetInsPtPosition(fieldP, pos);
+    FldGrabFocus(fieldP);
+    InsPtEnable(true);
+    FldDrawField(fieldP);
 }
 
 static void PSPopulateNoteForm(FormType *formP)
@@ -692,13 +706,14 @@ static void PSInsertLinkPlaceholder(void)
         FrmAlert(AlertInsertFailed);
         return;
     }
-    FldSetInsPtPosition(fieldP, (UInt16)(start + linkCursorOffset));
     PSSyncFieldAfterEdit(fieldP, fieldID);
+    PSFocusFieldAt(fieldP, fieldID, (UInt16)(start + linkCursorOffset));
 }
 
 static void PSInsertLinkMenu(void)
 {
     FieldType *fieldP;
+    FormType *formP;
     FormType *dialogP;
     ListType *listP;
     Char title[PS_TITLE_MAX + 2];
@@ -759,6 +774,9 @@ static void PSInsertLinkMenu(void)
     button = FrmDoDialog(dialogP);
     selection = LstGetSelection(listP);
     FrmDeleteForm(dialogP);
+    formP = FrmGetFormPtr(NoteForm);
+    FrmSetActiveForm(formP);
+    fieldP = (FieldType *)PSObject(formP, fieldID);
     if (button != InsertLinkSelectButton || selection < 0 || selection >= (Int16)count) {
         MemPtrFree(choices);
         MemPtrFree(titles);
@@ -783,8 +801,8 @@ static void PSInsertLinkMenu(void)
         MemPtrFree(titles);
         return;
     }
-    FldSetInsPtPosition(fieldP, (UInt16)(start + length));
     PSSyncFieldAfterEdit(fieldP, fieldID);
+    PSFocusFieldAt(fieldP, fieldID, (UInt16)(start + length));
     MemPtrFree(choices);
     MemPtrFree(titles);
 }

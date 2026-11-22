@@ -5,7 +5,7 @@ BEGIN
   PULLDOWN "Note"
   BEGIN
     MENUITEM "New Link [[]]" ID MenuNewLinkPlaceholder "P"
-    MENUITEM "Insert Link" ID MenuInsertLink "I"
+    MENUITEM "Insert Link" ID MenuInsertLink "L"
     MENUITEM SEPARATOR
     MENUITEM "Delete Note" ID MenuDeleteNote "D"
     MENUITEM SEPARATOR
