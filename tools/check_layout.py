@@ -9,7 +9,6 @@ BOTTOM_BAR_Y = 145
 BOTTOM_MARGIN = 1
 
 ALLOWED_OVERLAPS = {
-    frozenset(("MainNoteList", "MainListScrollBar")),
     frozenset(("NoteBodyField", "NoteBodyScrollBar")),
 }
 
@@ -114,19 +113,19 @@ def check_form(name, form):
 def check_main(form, constants):
     require(find_object(form, "MainFilterButton")["rect"][1] < TITLE_BAND_H,
             "MainForm filter trigger must be in the title band")
-    require(find_object(form, "MainNoteList")["rect"] == (0, 16, 160, 126),
-            "MainNoteList must be at 0,16,160,126")
+    require(find_object(form, "MainNoteList")["rect"] == (0, 16, 150, 126),
+            "MainNoteList must be at 0,16,150,126")
     for name in ("MainNewButton", "MainFindButton", "MainCountField"):
         require(find_object(form, name)["rect"][1] >= BOTTOM_BAR_Y,
                 name + " must be in the bottom bar")
     list_rect = find_object(form, "MainNoteList")["rect"]
     bar_rect = find_object(form, "MainListScrollBar")["rect"]
-    require(bar_rect[1] >= list_rect[1]
-            and bar_rect[1] + bar_rect[3] <= list_rect[1] + list_rect[3] - 4,
-            "MainListScrollBar must stay inside MainNoteList with a bottom gap")
-    require(bar_rect[0] + bar_rect[2] <= list_rect[0] + list_rect[2],
-            "MainListScrollBar must stay inside MainNoteList")
-    require(bar_rect[2] == 7, "MainListScrollBar width must be 7 for PilRC")
+    require(bar_rect[1] == list_rect[1] and bar_rect[3] == list_rect[3],
+            "MainListScrollBar must match MainNoteList top and height")
+    require(bar_rect[0] == list_rect[0] + list_rect[2] + 2,
+            "MainListScrollBar must sit 2px to the right of MainNoteList")
+    require(bar_rect[2] == 7 and bar_rect[0] + bar_rect[2] <= SCREEN_W,
+            "MainListScrollBar must be 7px wide and stay on screen")
 
 
 def check_note(form, constants):

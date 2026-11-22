@@ -164,18 +164,11 @@ static void PSPopulateNoteForm(FormType *formP)
 
 static void PSDrawMainList(FormType *formP, ListType *listP)
 {
-    RectangleType oldClip;
     RectangleType listBounds;
-    RectangleType listClip;
 
     FrmGetObjectBounds(formP, FrmGetObjectIndex(formP, MainNoteList), &listBounds);
     WinEraseRectangle(&listBounds, 0);
-    listClip = listBounds;
-    listClip.extent.x -= 8;
-    WinGetClip(&oldClip);
-    WinSetClip(&listClip);
     LstDrawList(listP);
-    WinSetClip(&oldClip);
 }
 
 static void PSScrollMainList(FormType *formP, ListType *listP, ScrollBarPtr barP,
