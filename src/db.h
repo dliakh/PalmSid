@@ -1,0 +1,18 @@
+#ifndef PS_DB_H
+#define PS_DB_H
+
+#include "app.h"
+
+Err PSDBOpen(void);
+void PSDBClose(void);
+Boolean PSDBIsOpen(void);
+UInt16 PSDBCount(void);
+Err PSDBGetTitle(UInt16 index, Char *titleBuf, UInt16 titleCap);
+Err PSDBLoadNote(UInt16 index, Char *titleBuf, UInt16 titleCap, Char *bodyBuf, UInt16 bodyCap);
+Err PSDBFindByTitle(const Char *title, UInt16 *indexP);
+Err PSDBCreateNote(const Char *title, const Char *body, UInt16 *indexP);
+Err PSDBSaveNote(UInt16 index, const Char *title, const Char *body, UInt16 *indexP);
+Err PSDBDeleteNote(UInt16 index);
+Err PSDBRenameNote(UInt16 index, const Char *newTitle, UInt16 *indexP);
+
+#endif

@@ -1,30 +1,30 @@
-Now implement the core note-taking and [[wikilink]] engine in PalmSid while strictly obeying the Palm OS 3.5 (160x160, 68k, max 32KB field limit) constraints:
+Now implement the core note-taking and [[wikilink]] engine in PalmSid while strictly obeying the Palm OS 3.5 (160x160, 68k, 4,096-byte body) constraints.
+
+### Requirements
 
 1. **Database Layer (`src/db.c`):**
-   - Use a custom Palm Database (`CreatorID`: `'PlmS'`, `Type`: `'DATA'`, Name: `"PalmSidDB"`).
-   - Store each note as a single packed record: `[Null-terminated Note Title]\0[Null-terminated Markdown Body]\0`.
-   - Keep records sorted alphabetically by title using `DmQuickSort` so binary search is fast on a 16 MHz 68k CPU.
-   - Provide functions to: list note titles, load a note by record index, save/update a note in-place (resizing the handle safely via `DmResizeRecord`), create a new note, and delete a note.
+   - Use a custom Palm Database (`CreatorID`: `'PlmS'`, `Type`: `'DATA'`, Name: `"PalmSidDB"`). Store each note as one packed record: `[title]\0[body]\0`.
+   - Keep records sorted by canonical title with `DmQuickSort`; use the same canonicalization for sort, binary search, duplicate checks, and wikilink resolution.
+   - Canonicalization: trim/collapse ASCII whitespace, lowercase ASCII `A-Z`, drop other control characters, preserve high bytes; title uniqueness is case-insensitive but original casing is preserved for display.
+   - Provide list/load/save/create/delete APIs. Save in place with `DmGetRecord` / `DmResizeRecord` / `DmReleaseRecord`; implement a title change as delete-plus-create so the sync boundary can reconcile it.
+   - Never write directly into storage-heap records with `MemMove`; use `DmWrite` / `DmSet` on a locked record handle.
+   - Accept records whose body is a 4,096-byte truncated preview written by desktop sync; treat it as a device view and let desktop conflict handling resolve Palm edits.
 
-2. **UI Forms (`src/app.rcp` & `src/main.c`) — Strictly 160x160 coordinates:**
-   - **Main List Form (`MainForm`):**
-     - Top title bar ("PalmSid") + quick filter/search trigger.
-     - Scrollable `ListType` (`160x126`) showing all note titles.
-     - Bottom bar (`y=146`): `[New]` button, `[Find]` button, and note count indicator.
-   - **Note View/Edit Form (`NoteForm`):**
-     - Editable `FieldType` for Note Title at the top (`y=16, height=14`) with a separator line.
-     - Scrollable multi-line `FieldType` (`y=32, height=110`, max chars `4096` for IIIxe stability) with vertical scrollbar (`ScrollBarType`).
-     - Bottom bar (`y=146`): `[Done]` button (saves & returns to list), `[Link]` button, and `[Back]` button (pops navigation history stack).
+2. **UI Forms (`src/app.rcp` & `src/main.c`) — Strictly 160x160:**
+   - `MainForm`: title band with a Filter/Search trigger, a `ListType` at (0,16,160,126), and a bottom bar with New, Find, and count indicator. The list scrollbar is short enough to leave a gap above the bottom buttons, is hidden when all matches fit, and the list is drawn clipped so selection highlighting never overlaps the scrollbar.
+   - Filter/Find share one dialog with a text field and Clear / OK / Cancel. Apply applies a canonical substring match against both title and body; Find also opens the first match; Cancel leaves the active filter unchanged; Clear deactivates the filter and shows all notes. While a filter is active, the title-band trigger reads `Clear` and the count reads `matched/total`.
+   - `NoteForm`: editable title at y=16, separator, multi-line body at y=32 with scrollbar, and bottom bar with Done, Link, Back. Use `FrmSetFocus`, not `FldGrabFocus`. Detach a field's text handle with `FldSetTextHandle(fieldP, NULL)` before resizing/writing it, then reattach and recalculate.
+   - Wire the hardware Menu button through `MenuHandleEvent`. Provide a `Note` menu with `Delete Note` (confirmation, then remove the record and return to the list) and `About`.
+   - Modal dialogs created with `FrmInitForm` + `FrmDoDialog` do not receive `frmOpenEvent`: initialize controls and draw before `FrmDoDialog`, read the returned button ID, and delete the form afterward. Do not call `FrmReturnToForm()` from their handlers.
 
 3. **Wikilink Parsing & Navigation (`src/engine.c` + `src/main.c`):**
-   - Remember endianness: 68k is **big-endian** and ARM PNO is **little-endian**. Avoid unaligned pointer casts in `src/engine.c`.
-   - When the user taps `[Link]` in `NoteForm`:
-     - Check if the cursor is currently inside `[[...]]` in the body field, OR scan the current note for all `[[Note Title]]` tokens and display a popup list of outgoing links.
-     - When a link target is selected:
-       1. Save the current note and push its record index onto an in-memory navigation history stack (depth 16).
-       2. Search `PalmSidDB` for a note matching that title (case-insensitive).
-       3. If found, open it immediately in `NoteForm`.
-       4. If not found, prompt with a Palm OS `FrmAlert` ("Create note 'Title'?")—if confirmed, create the new record and open it.
+   - Keep 68k big-endian/ARM little-endian concerns explicit; avoid unaligned pointer casts in `src/engine.c`.
+   - When Link is pressed: follow the link under the cursor, or follow the sole `[[Note Title]]` token, or show a `LinkForm` list of up to 32 outgoing links with Open/Cancel.
+   - Before following a link, save the current note, push its canonical title onto a depth-16 history stack, resolve the target by canonical title, open it if found, otherwise prompt `Create note 'Title'?` and create it on confirmation. Copy the target into a local buffer before saving, because save routines overwrite global title buffers.
+   - Back re-resolves stored titles and skips entries whose notes no longer exist.
 
-Compile with `make` and fix any compiler warnings or resource layout overlaps.
-
+4. **Build & Verification Contract (`Makefile`, `tools/check_layout.py`, `tests/host/`):**
+   - Provide configurable `PALMDEV`, `PILRC`, `BUILD_DIR`, `PILOT_XFER`, and `PILOT_PORT` variables, with explicit `build`, `resources`, `test`, `check`, `install`, and emulator targets.
+   - Compile with `-Wall -Werror -Wstrict-prototypes -Wmissing-prototypes`; fail on any warning, any `pilrc` warning/error, and any resource overlap or out-of-bounds object. Enforce 160x160 layout in `tools/check_layout.py`.
+   - Provide stdlib C host tests for the engine in `tests/host/test_engine.c` with a minimal `tests/host/PalmOS.h`; `make check` runs `build` and `test`.
+   - Final verification is `make clean && make check`.

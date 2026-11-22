@@ -1,0 +1,110 @@
+SHELL := /bin/sh
+
+PALMOS_SDK ?= /opt/palmdev/sdk-3.5
+PILRC ?= pilrc
+M68K_CC ?= m68k-palmos-gcc
+OBJ_RES ?= m68k-palmos-obj-res
+BUILD_PRC ?= build-prc
+PYTHON ?= python3
+HOST_CC ?= cc
+EMULATOR ?= palm
+ROM_IMAGE ?=
+EMU_ARGS ?=
+PILOT_XFER ?= pilot-xfer
+PILOT_PORT ?= usb:
+PILOT_INSTALL_ARGS ?=
+
+APP_NAME := PalmSid
+APP_CREATOR := PlmS
+BUILD_DIR := out
+PRC := $(BUILD_DIR)/$(APP_NAME).prc
+ELF := $(BUILD_DIR)/$(APP_NAME)
+RESOURCE_STAMP := $(BUILD_DIR)/.resources.stamp
+RESOURCE_IDS := $(BUILD_DIR)/resource_ids.h
+
+SOURCES := src/db.c src/engine.c src/main.c
+HEADERS := src/app.h src/db.h src/engine.h
+OBJECTS := $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(SOURCES))
+
+SDK_INCLUDES := -isystem $(PALMOS_SDK)/include \
+	-isystem $(PALMOS_SDK)/include/Libraries \
+	-isystem $(PALMOS_SDK)/include/Libraries/INet \
+	-isystem $(PALMOS_SDK)/include/Libraries/PalmOSGlue \
+	-isystem $(PALMOS_SDK)/include/Core \
+	-isystem $(PALMOS_SDK)/include/Core/Hardware \
+	-isystem $(PALMOS_SDK)/include/Core/UI \
+	-isystem $(PALMOS_SDK)/include/Core/System \
+	-isystem $(PALMOS_SDK)/include/Core/System/Unix \
+	-isystem $(PALMOS_SDK)/include/Dynamic
+
+CFLAGS := -O2 -m68000 -Wall -Werror -Wstrict-prototypes -Wmissing-prototypes \
+	-palmos-none -nostdinc \
+	-D__palmos__ -D__m68000__ -D__mc68000__ -D__m68k__ \
+	-Dm68000 -Dmc68000 -Dm68k -DERROR_CHECK_LEVEL=1 \
+	$(SDK_INCLUDES) -I$(BUILD_DIR) $(CFLAGS_EXTRA)
+LDFLAGS := -palmos-none -L$(PALMOS_SDK)/lib/m68k-palmos-coff $(LDFLAGS_EXTRA)
+
+.PHONY: all build resources emulate run install check-layout check-tools check-emulator check-pilot-xfer test check clean
+
+all: build
+
+build: check-layout $(PRC)
+
+resources: check-layout $(RESOURCE_STAMP)
+
+check: build test
+
+install: build check-pilot-xfer
+	"$(PILOT_XFER)" -p "$(PILOT_PORT)" $(PILOT_INSTALL_ARGS) -i "$(abspath $(PRC))"
+
+test: $(BUILD_DIR)/test_engine
+	./$(BUILD_DIR)/test_engine
+
+check-tools:
+	@test -f "$(PALMOS_SDK)/include/PalmOS.h" || { echo "missing Palm OS SDK headers: $(PALMOS_SDK)" >&2; exit 1; }
+	@test -d "$(PALMOS_SDK)/lib/m68k-palmos-coff" || { echo "missing Palm OS SDK 68k libraries: $(PALMOS_SDK)" >&2; exit 1; }
+	@command -v "$(M68K_CC)" >/dev/null 2>&1 || { echo "missing 68k toolchain: $(M68K_CC)" >&2; exit 1; }
+	@command -v "$(OBJ_RES)" >/dev/null 2>&1 || { echo "missing resource splitter: $(OBJ_RES)" >&2; exit 1; }
+	@command -v "$(BUILD_PRC)" >/dev/null 2>&1 || { echo "missing PRC builder: $(BUILD_PRC)" >&2; exit 1; }
+	@command -v "$(PILRC)" >/dev/null 2>&1 || { echo "missing resource compiler: $(PILRC)" >&2; exit 1; }
+
+check-layout:
+	@command -v "$(PYTHON)" >/dev/null 2>&1 || { echo "missing Python interpreter: $(PYTHON)" >&2; exit 1; }
+	$(PYTHON) tools/check_layout.py
+
+check-emulator:
+	@command -v "$(EMULATOR)" >/dev/null 2>&1 || { echo "missing emulator: $(EMULATOR)" >&2; exit 1; }
+	@test -z "$(ROM_IMAGE)" || test -f "$(ROM_IMAGE)" || { echo "missing ROM image: $(ROM_IMAGE)" >&2; exit 1; }
+
+check-pilot-xfer:
+	@command -v "$(PILOT_XFER)" >/dev/null 2>&1 || { echo "missing pilot-xfer: $(PILOT_XFER)" >&2; exit 1; }
+
+$(BUILD_DIR):
+	mkdir -p $(BUILD_DIR)
+
+$(RESOURCE_STAMP): src/app.rcp src/app.h tools/check_layout.py | $(BUILD_DIR) check-tools
+	@rm -f $(BUILD_DIR)/*.bin $(RESOURCE_IDS)
+	@"$(PILRC)" -H $(RESOURCE_IDS) -o $(BUILD_DIR) src/app.rcp > $(BUILD_DIR)/pilrc.log 2>&1 || { cat $(BUILD_DIR)/pilrc.log >&2; exit 1; }
+	@if grep -Ei 'warning|error' $(BUILD_DIR)/pilrc.log >/dev/null; then cat $(BUILD_DIR)/pilrc.log >&2; echo "resource compiler warnings are fatal" >&2; exit 1; fi
+	@touch $@
+
+$(BUILD_DIR)/%.o: src/%.c $(RESOURCE_STAMP) $(HEADERS) | $(BUILD_DIR) check-tools
+	$(M68K_CC) $(CFLAGS) -c $< -o $@
+
+$(ELF): $(OBJECTS) | check-tools
+	$(M68K_CC) $(LDFLAGS) -o $@ $(OBJECTS)
+
+$(PRC): $(ELF) $(RESOURCE_STAMP) | check-tools
+	@rm -f $(BUILD_DIR)/*.grc
+	cd $(BUILD_DIR) && "$(OBJ_RES)" $(APP_NAME)
+	cd $(BUILD_DIR) && "$(BUILD_PRC)" $(APP_NAME).prc "$(APP_NAME)" $(APP_CREATOR) *.grc *.bin
+	@test -f $@
+
+$(BUILD_DIR)/test_engine: tests/host/test_engine.c tests/host/PalmOS.h src/engine.c src/engine.h src/app.h src/db.h | $(BUILD_DIR)
+	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc $< src/engine.c -o $@
+
+emulate run: build check-emulator
+	"$(EMULATOR)" $(EMU_ARGS) $(if $(ROM_IMAGE),-rom "$(ROM_IMAGE)",) -prc "$(abspath $(PRC))"
+
+clean:
+	rm -rf $(BUILD_DIR)

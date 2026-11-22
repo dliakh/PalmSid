@@ -1,0 +1,108 @@
+MENU ID AppMenu
+BEGIN
+  PULLDOWN "Note"
+  BEGIN
+    MENUITEM "Delete Note" ID MenuDeleteNote "D"
+    MENUITEM SEPARATOR
+    MENUITEM "About" ID MenuAbout "A"
+  END
+END
+
+FORM ID MainForm AT (0 0 160 160)
+MENUID AppMenu
+BEGIN
+  TITLE "PalmSid"
+  BUTTON "Filter" ID MainFilterButton AT (118 2 38 11)
+  LIST ID MainNoteList AT (0 16 160 126) VISIBLEITEMS 9
+  SCROLLBAR ID MainListScrollBar AT (152 16 7 118)
+  BUTTON "New" ID MainNewButton AT (2 146 44 13)
+  BUTTON "Find" ID MainFindButton AT (50 146 44 13)
+  FIELD ID MainCountField AT (98 149 60 10) MAXCHARS 20 NONEDITABLE
+END
+
+FORM ID NoteForm AT (0 0 160 160)
+MENUID AppMenu
+BEGIN
+  TITLE "Note"
+  GRAFFITISTATEINDICATOR AT (146 3)
+  FIELD ID NoteTitleField AT (2 16 156 14) MAXCHARS 80 SINGLELINE
+  FIELD ID NoteBodyField AT (2 32 148 110) MAXCHARS 4096 MULTIPLELINES
+  SCROLLBAR ID NoteBodyScrollBar AT (152 32 7 110)
+  BUTTON "Done" ID NoteDoneCommand AT (2 146 44 13)
+  BUTTON "Link" ID NoteLinkButton AT (58 146 44 13)
+  BUTTON "Back" ID NoteBackButton AT (114 146 44 13)
+END
+
+FORM ID FilterForm AT (0 0 160 160)
+BEGIN
+  TITLE "Filter"
+  GRAFFITISTATEINDICATOR AT (146 3)
+  FIELD ID FilterField AT (4 20 152 14) MAXCHARS 40 SINGLELINE
+  BUTTON "Clear" ID FilterClearButton AT (4 60 48 14)
+  BUTTON "OK" ID FilterOKButton AT (56 60 48 14)
+  BUTTON "Cancel" ID FilterCancelButton AT (108 60 48 14)
+END
+
+FORM ID LinkForm AT (0 0 160 160)
+BEGIN
+  TITLE "Links"
+  LIST ID LinkList AT (4 16 152 110) VISIBLEITEMS 9
+  BUTTON "Open" ID LinkOpenButton AT (18 146 52 13)
+  BUTTON "Cancel" ID LinkCancelButton AT (90 146 52 13)
+END
+
+ALERT ID AlertCreateNote
+CONFIRMATION
+BEGIN
+  MESSAGE "Create note '^1'?"
+  BUTTONS "Yes" "No"
+END
+
+ALERT ID AlertDuplicateTitle
+ERROR
+BEGIN
+  MESSAGE "A note with that title already exists."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertInvalidTitle
+ERROR
+BEGIN
+  MESSAGE "Enter a non-empty title of 80 characters or fewer."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertBodyTooLong
+ERROR
+BEGIN
+  MESSAGE "The body exceeds the 4096-byte device limit."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertSaveFailed
+ERROR
+BEGIN
+  MESSAGE "The note could not be saved."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertNoLinks
+INFORMATION
+BEGIN
+  MESSAGE "No [[links]] found in this note."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertDeleteConfirm
+CONFIRMATION
+BEGIN
+  MESSAGE "Delete this note?"
+  BUTTONS "Delete" "Cancel"
+END
+
+ALERT ID AlertAbout
+INFORMATION
+BEGIN
+  MESSAGE "PalmSid - wikilink notes for Palm OS."
+  BUTTONS "OK"
+END

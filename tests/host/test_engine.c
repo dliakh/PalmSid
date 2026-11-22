@@ -1,0 +1,165 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "app.h"
+#include "db.h"
+#include "engine.h"
+
+static const Char *gFakeTitles[] = {" Apple ", "banana", "Cherry"};
+static const UInt16 gFakeCount = sizeof(gFakeTitles) / sizeof(gFakeTitles[0]);
+
+UInt16 StrLen(const Char *string)
+{
+    UInt16 length;
+
+    for (length = 0; string[length] != '\0'; length++) {
+    }
+    return length;
+}
+
+Int16 StrCompare(const Char *first, const Char *second)
+{
+    while (*first != '\0' && *first == *second) {
+        first++;
+        second++;
+    }
+    if ((UInt8)*first < (UInt8)*second) {
+        return -1;
+    }
+    if ((UInt8)*first > (UInt8)*second) {
+        return 1;
+    }
+    return 0;
+}
+
+Char *StrCopy(Char *target, const Char *source)
+{
+    strcpy(target, source);
+    return target;
+}
+
+Char *StrNCopy(Char *target, const Char *source, Int16 count)
+{
+    Int16 index;
+
+    for (index = 0; index < count && source[index] != '\0'; index++) {
+        target[index] = source[index];
+    }
+    target[index] = '\0';
+    return target;
+}
+
+void *MemMove(void *target, const void *source, size_t count)
+{
+    return memmove(target, source, count);
+}
+
+Err PSDBFindByTitle(const Char *title, UInt16 *indexP)
+{
+    Char key[PS_TITLE_MAX + 1];
+    Char candidate[PS_TITLE_MAX + 1];
+    UInt16 index;
+
+    if (PSEngCanonicalize(title, key, sizeof(key)) != errNone) {
+        return PS_ERR_BAD_TITLE;
+    }
+    for (index = 0; index < gFakeCount; index++) {
+        if (PSEngCanonicalize(gFakeTitles[index], candidate, sizeof(candidate)) == errNone &&
+            StrCompare(key, candidate) == 0) {
+            *indexP = index;
+            return errNone;
+        }
+    }
+    return PS_ERR_NOT_FOUND;
+}
+
+static void test_canonicalize(void)
+{
+    Char output[PS_TITLE_MAX + 1];
+
+    assert(PSEngCanonicalize("  Hello   WORLD\t", output, sizeof(output)) == errNone);
+    assert(StrCompare(output, "hello world") == 0);
+    assert(PSEngCanonicalize("A\001B\002C", output, sizeof(output)) == errNone);
+    assert(StrCompare(output, "abc") == 0);
+    assert(PSEngCanonicalize("   ", output, sizeof(output)) == errNone);
+    assert(output[0] == '\0');
+    assert(PSEngTitlesEqual("  The  Note ", "the note"));
+}
+
+static void test_validate(void)
+{
+    Char longTitle[PS_TITLE_MAX + 2];
+
+    assert(PSEngValidateTitle("Valid Note") == errNone);
+    assert(PSEngValidateTitle("   ") == PS_ERR_BAD_TITLE);
+    memset(longTitle, 'x', PS_TITLE_MAX + 1);
+    longTitle[PS_TITLE_MAX + 1] = '\0';
+    assert(PSEngValidateTitle(longTitle) == PS_ERR_TITLE_TOO_LONG);
+}
+
+static void test_links(void)
+{
+    const Char *body = "See [[Alice]] and [[bob]]";
+    Char target[PS_TITLE_MAX + 1];
+    Char links[PS_MAX_LINKS][PS_TITLE_MAX + 1];
+    UInt16 count;
+
+    assert(PSEngLinkAtPosition(body, 6, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Alice") == 0);
+    assert(PSEngLinkAtPosition(body, 21, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "bob") == 0);
+    assert(PSEngLinkAtPosition(body, 0, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkAtPosition("[[]]", 2, target, sizeof(target)) == PS_ERR_INVALID_LINK);
+
+    count = PSEngCollectLinks("[[Alice]] [[alice]] [[Bob]]", links, PS_MAX_LINKS);
+    assert(count == 2);
+    assert(StrCompare(links[0], "Alice") == 0);
+    assert(StrCompare(links[1], "Bob") == 0);
+}
+
+static void test_resolve(void)
+{
+    UInt16 index;
+
+    assert(PSEngResolveLink("  APPLE ", &index) == errNone);
+    assert(index == 0);
+    assert(PSEngResolveLink("cherrY", &index) == errNone);
+    assert(index == 2);
+    assert(PSEngResolveLink("missing", &index) == PS_ERR_NOT_FOUND);
+}
+
+static void test_history(void)
+{
+    Char key[8];
+    Char popped[PS_TITLE_MAX + 1];
+    UInt16 index;
+
+    PSNavReset();
+    assert(PSNavDepth() == 0);
+    for (index = 0; index <= PS_HISTORY_DEPTH; index++) {
+        StrCopy(key, "t0");
+        key[1] = (Char)('0' + (index / 10));
+        key[2] = (Char)('0' + (index % 10));
+        key[3] = '\0';
+        PSNavPush(key);
+    }
+    assert(PSNavDepth() == PS_HISTORY_DEPTH);
+    assert(PSNavPop(popped, sizeof(popped)));
+    assert(StrCompare(popped, "t16") == 0);
+    for (index = 0; index < PS_HISTORY_DEPTH - 1; index++) {
+        assert(PSNavPop(popped, sizeof(popped)));
+    }
+    assert(!PSNavPop(popped, sizeof(popped)));
+}
+
+int main(void)
+{
+    test_canonicalize();
+    test_validate();
+    test_links();
+    test_resolve();
+    test_history();
+    puts("engine tests passed");
+    return 0;
+}

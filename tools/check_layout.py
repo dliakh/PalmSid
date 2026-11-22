@@ -1,0 +1,178 @@
+import re
+import sys
+from pathlib import Path
+
+SCREEN_W = 160
+SCREEN_H = 160
+TITLE_BAND_H = 16
+BOTTOM_BAR_Y = 145
+BOTTOM_MARGIN = 1
+
+ALLOWED_OVERLAPS = {
+    frozenset(("MainNoteList", "MainListScrollBar")),
+    frozenset(("NoteBodyField", "NoteBodyScrollBar")),
+}
+
+FORM_RE = re.compile(r"^FORM\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")
+OBJECT_RES = (
+    ("BUTTON", re.compile(r'^BUTTON\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)')),
+    ("LIST", re.compile(r"^LIST\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")),
+    ("SCROLLBAR", re.compile(r"^SCROLLBAR\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")),
+    ("FIELD", re.compile(r"^FIELD\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")),
+    ("GRAFFITI", re.compile(r"^GRAFFITISTATEINDICATOR\s+AT\s+\(([^)]*)\)")),
+)
+
+
+def parse_constants(header_text):
+    names = ("PS_TITLE_MAX", "PS_BODY_MAX", "PS_SEPARATOR_X1", "PS_SEPARATOR_X2", "PS_SEPARATOR_Y")
+    values = {}
+    for name in names:
+        match = re.search(r"^#define\s+" + name + r"\s+(\d+)\s*$", header_text, re.MULTILINE)
+        if not match:
+            raise SystemExit("missing constant " + name + " in src/app.h")
+        values[name] = int(match.group(1))
+    return values
+
+
+def parse_forms(rcp_text):
+    forms = {}
+    current = None
+    for raw_line in rcp_text.splitlines():
+        line = raw_line.strip()
+        form_match = FORM_RE.match(line)
+        if form_match:
+            name = form_match.group(1)
+            values = [int(part) for part in form_match.group(2).split()]
+            if len(values) != 4:
+                raise SystemExit("bad FORM geometry for " + name)
+            current = name
+            forms[name] = {"rect": tuple(values), "objects": [], "maxchars": {}}
+            continue
+        if line == "END":
+            current = None
+            continue
+        if current is None:
+            continue
+        for kind, regex in OBJECT_RES:
+            match = regex.match(line)
+            if not match:
+                continue
+            if kind == "GRAFFITI":
+                x, y = (int(part) for part in match.group(1).split())
+                name = "GraffitiIndicator@" + current
+                rect = (x, y, 11, 11)
+            else:
+                name = match.group(1)
+                rect = tuple(int(part) for part in match.group(2).split())
+            if kind == "FIELD":
+                max_match = re.search(r"\bMAXCHARS\s+(\d+)", line)
+                if max_match:
+                    forms[current]["maxchars"][name] = int(max_match.group(1))
+            forms[current]["objects"].append({"name": name, "kind": kind, "rect": rect})
+            break
+    return forms
+
+
+def overlaps(first, second):
+    x1, y1, w1, h1 = first
+    x2, y2, w2, h2 = second
+    return x1 < x2 + w2 and x2 < x1 + w1 and y1 < y2 + h2 and y2 < y1 + h1
+
+
+def find_object(form, name):
+    for obj in form["objects"]:
+        if obj["name"] == name:
+            return obj
+    raise SystemExit("missing object " + name + " in " + form["name"])
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def check_form(name, form):
+    x, y, width, height = form["rect"]
+    require((x, y, width, height) == (0, 0, SCREEN_W, SCREEN_H),
+            name + " must be exactly 0,0,160,160")
+    for obj in form["objects"]:
+        ox, oy, ow, oh = obj["rect"]
+        require(ox >= 0 and oy >= 0 and ox + ow <= SCREEN_W and oy + oh <= SCREEN_H,
+                name + " object " + obj["name"] + " is outside the screen")
+        require(ow > 0 and oh > 0,
+                name + " object " + obj["name"] + " has an empty rectangle")
+        if oy >= BOTTOM_BAR_Y:
+            require(oy + oh <= SCREEN_H - BOTTOM_MARGIN,
+                    name + " object " + obj["name"] + " must leave a 1px bottom margin")
+        for other in form["objects"]:
+            if obj is other or frozenset((obj["name"], other["name"])) in ALLOWED_OVERLAPS:
+                continue
+            require(not overlaps(obj["rect"], other["rect"]),
+                    name + " overlap: " + obj["name"] + " with " + other["name"])
+
+
+def check_main(form, constants):
+    require(find_object(form, "MainFilterButton")["rect"][1] < TITLE_BAND_H,
+            "MainForm filter trigger must be in the title band")
+    require(find_object(form, "MainNoteList")["rect"] == (0, 16, 160, 126),
+            "MainNoteList must be at 0,16,160,126")
+    for name in ("MainNewButton", "MainFindButton", "MainCountField"):
+        require(find_object(form, name)["rect"][1] >= BOTTOM_BAR_Y,
+                name + " must be in the bottom bar")
+    list_rect = find_object(form, "MainNoteList")["rect"]
+    bar_rect = find_object(form, "MainListScrollBar")["rect"]
+    require(bar_rect[1] >= list_rect[1]
+            and bar_rect[1] + bar_rect[3] <= list_rect[1] + list_rect[3] - 4,
+            "MainListScrollBar must stay inside MainNoteList with a bottom gap")
+    require(bar_rect[0] + bar_rect[2] <= list_rect[0] + list_rect[2],
+            "MainListScrollBar must stay inside MainNoteList")
+    require(bar_rect[2] == 7, "MainListScrollBar width must be 7 for PilRC")
+
+
+def check_note(form, constants):
+    title = find_object(form, "NoteTitleField")
+    body = find_object(form, "NoteBodyField")
+    require(title["rect"][1] == 16 and title["rect"][3] == 14,
+            "NoteTitleField must start at y=16 with height 14")
+    require(body["rect"][1] == 32 and body["rect"][3] == 110,
+            "NoteBodyField must start at y=32 with height 110")
+    require(form["maxchars"].get("NoteTitleField") == constants["PS_TITLE_MAX"],
+            "NoteTitleField MAXCHARS must match PS_TITLE_MAX")
+    require(form["maxchars"].get("NoteBodyField") == constants["PS_BODY_MAX"],
+            "NoteBodyField MAXCHARS must match PS_BODY_MAX")
+    require(title["rect"][1] + title["rect"][3] <= constants["PS_SEPARATOR_Y"],
+            "NoteTitleField must not cross the separator")
+    require(body["rect"][1] > constants["PS_SEPARATOR_Y"],
+            "NoteBodyField must start below the separator")
+    require(constants["PS_SEPARATOR_X1"] == title["rect"][0]
+            and constants["PS_SEPARATOR_X2"] == title["rect"][0] + title["rect"][2],
+            "separator must span the note fields")
+    for name in ("NoteDoneCommand", "NoteLinkButton", "NoteBackButton"):
+        require(find_object(form, name)["rect"][1] >= BOTTOM_BAR_Y,
+                name + " must be in the bottom bar")
+    bar_rect = find_object(form, "NoteBodyScrollBar")["rect"]
+    require(bar_rect[1] == body["rect"][1] and bar_rect[3] == body["rect"][3],
+            "NoteBodyScrollBar must match NoteBodyField vertically")
+    require(bar_rect[0] + bar_rect[2] <= SCREEN_W,
+            "NoteBodyScrollBar must stay inside the screen")
+    require(bar_rect[2] == 7, "NoteBodyScrollBar width must be 7 for PilRC")
+
+
+def main():
+    root = Path(__file__).resolve().parent.parent
+    rcp_text = (root / "src" / "app.rcp").read_text()
+    header_text = (root / "src" / "app.h").read_text()
+    constants = parse_constants(header_text)
+    forms = parse_forms(rcp_text)
+    for name, form in forms.items():
+        form["name"] = name
+        check_form(name, form)
+    for name in ("MainForm", "NoteForm", "FilterForm", "LinkForm"):
+        require(name in forms, "missing required form " + name)
+    check_main(forms["MainForm"], constants)
+    check_note(forms["NoteForm"], constants)
+    print("layout: all forms within 160x160, no resource overlaps")
+
+
+if __name__ == "__main__":
+    main()
