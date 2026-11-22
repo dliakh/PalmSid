@@ -118,6 +118,12 @@ static void PSShowError(Err err)
     case PS_ERR_BODY_TOO_LONG:
         FrmAlert(AlertBodyTooLong);
         break;
+    case PS_ERR_UNSUPPORTED_SCHEMA:
+        FrmAlert(AlertUnsupportedDatabase);
+        break;
+    case PS_ERR_CORRUPT_DATABASE:
+        FrmAlert(AlertCorruptDatabase);
+        break;
     default:
         FrmAlert(AlertSaveFailed);
         break;

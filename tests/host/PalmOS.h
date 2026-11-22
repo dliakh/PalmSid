@@ -14,6 +14,7 @@ typedef unsigned char Boolean;
 #define true 1
 #define false 0
 
+typedef void *DmOpenRef;
 typedef UInt32 Err;
 #define errNone 0
 #define appErrorClass 0x8000

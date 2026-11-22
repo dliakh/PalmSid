@@ -4,6 +4,12 @@
 
 static DmOpenRef gNoteDB = NULL;
 
+typedef struct {
+    UInt32 magic;
+    UInt16 version;
+    UInt16 reserved;
+} PSAppInfoExtensionType;
+
 static Err PSDBValidateNote(const Char *title, const Char *body)
 {
     Err err;
@@ -200,6 +206,162 @@ static Err PSDBCheckDuplicate(const Char *title, UInt16 skipIndex)
     return errNone;
 }
 
+static Err PSDBDatabaseInfo(UInt16 *cardNoP, LocalID *dbIDP, UInt16 *attributesP,
+    UInt16 *versionP, LocalID *appInfoIDP)
+{
+    Err err;
+
+    err = DmOpenDatabaseInfo(gNoteDB, dbIDP, NULL, NULL, cardNoP, NULL);
+    if (err != errNone) {
+        return err;
+    }
+    return DmDatabaseInfo(*cardNoP, *dbIDP, NULL, attributesP, versionP,
+        NULL, NULL, NULL, NULL, appInfoIDP, NULL, NULL, NULL);
+}
+
+static Err PSDBReadAppInfo(LocalID appInfoID, UInt16 *versionP)
+{
+    MemHandle appInfoH;
+    void *appInfoP;
+    UInt32 magic;
+    UInt16 version;
+
+    appInfoH = (MemHandle)appInfoID;
+    if (appInfoH == NULL || MemHandleSize(appInfoH) <
+        (UInt32)(sizeof(AppInfoType) + PS_APP_INFO_EXT_SIZE)) {
+        return PS_ERR_CORRUPT_DATABASE;
+    }
+    appInfoP = MemHandleLock(appInfoH);
+    if (appInfoP == NULL) {
+        return dmErrMemError;
+    }
+    MemMove(&magic, (Char *)appInfoP + PS_APP_INFO_MAGIC_OFFSET, sizeof(magic));
+    MemMove(&version, (Char *)appInfoP + PS_APP_INFO_VERSION_OFFSET, sizeof(version));
+    MemHandleUnlock(appInfoH);
+    if (magic != PS_APP_INFO_MAGIC) {
+        return PS_ERR_CORRUPT_DATABASE;
+    }
+    if (version == 0 || version > PS_DB_SCHEMA_CURRENT) {
+        return PS_ERR_UNSUPPORTED_SCHEMA;
+    }
+    *versionP = version;
+    return errNone;
+}
+
+static Err PSDBMigrateRecordCategories(void)
+{
+    UInt16 count;
+    UInt16 index;
+    UInt16 attributes;
+    UInt16 newAttributes;
+    Err err;
+
+    count = DmNumRecords(gNoteDB);
+    for (index = 0; index < count; index++) {
+        err = DmRecordInfo(gNoteDB, index, &attributes, NULL, NULL);
+        if (err != errNone) {
+            return err;
+        }
+        newAttributes = (UInt16)((attributes & ~dmRecAttrCategoryMask) | dmUnfiledCategory);
+        if (newAttributes != attributes) {
+            err = DmSetRecordInfo(gNoteDB, index, &newAttributes, NULL);
+            if (err != errNone) {
+                return err;
+            }
+        }
+    }
+    return errNone;
+}
+
+static Err PSDBCreateCategoriesAppInfo(UInt16 cardNo, LocalID dbID, UInt16 attributes)
+{
+    MemHandle appInfoH;
+    void *appInfoP;
+    UInt32 appInfoSize;
+    LocalID appInfoID;
+    UInt32 magic;
+    UInt16 version;
+    UInt16 reserved;
+    Err err;
+
+    appInfoSize = (UInt32)(sizeof(AppInfoType) + PS_APP_INFO_EXT_SIZE);
+    appInfoH = DmNewHandle(gNoteDB, appInfoSize);
+    if (appInfoH == NULL) {
+        return dmErrMemError;
+    }
+    appInfoP = MemHandleLock(appInfoH);
+    if (appInfoP == NULL) {
+        MemHandleFree(appInfoH);
+        return dmErrMemError;
+    }
+    err = DmSet(appInfoP, 0, appInfoSize, 0);
+    if (err == errNone) {
+        CategoryInitialize((AppInfoPtr)appInfoP, PS_CATEGORY_STRINGS);
+        magic = PS_APP_INFO_MAGIC;
+        version = PS_DB_SCHEMA_CURRENT;
+        reserved = 0;
+        err = DmWrite(appInfoP, PS_APP_INFO_MAGIC_OFFSET, &magic, sizeof(magic));
+        if (err == errNone) {
+            err = DmWrite(appInfoP, PS_APP_INFO_VERSION_OFFSET, &version, sizeof(version));
+        }
+        if (err == errNone) {
+            err = DmWrite(appInfoP, (UInt32)(PS_APP_INFO_VERSION_OFFSET + sizeof(version)),
+                &reserved, sizeof(reserved));
+        }
+    }
+    MemHandleUnlock(appInfoH);
+    if (err != errNone) {
+        MemHandleFree(appInfoH);
+        return err;
+    }
+    appInfoID = MemHandleToLocalID(appInfoH);
+    attributes = (UInt16)(attributes | dmHdrAttrAppInfoDirty);
+    version = PS_DB_SCHEMA_CURRENT;
+    err = DmSetDatabaseInfo(cardNo, dbID, NULL, &attributes, &version,
+        NULL, NULL, NULL, NULL, &appInfoID, NULL, NULL, NULL);
+    if (err != errNone) {
+        MemHandleFree(appInfoH);
+    }
+    return err;
+}
+
+static Err PSDBCheckSchema(void)
+{
+    UInt16 cardNo;
+    LocalID dbID;
+    LocalID appInfoID;
+    UInt16 attributes;
+    UInt16 headerVersion;
+    UInt16 appInfoVersion;
+    Err err;
+
+    err = PSDBDatabaseInfo(&cardNo, &dbID, &attributes, &headerVersion, &appInfoID);
+    if (err != errNone) {
+        return err;
+    }
+    if (headerVersion > PS_DB_SCHEMA_CURRENT) {
+        return PS_ERR_UNSUPPORTED_SCHEMA;
+    }
+    if (appInfoID == 0) {
+        if (headerVersion != PS_DB_VERSION_LEGACY) {
+            return PS_ERR_CORRUPT_DATABASE;
+        }
+        err = PSDBMigrateRecordCategories();
+        if (err != errNone) {
+            return err;
+        }
+        return PSDBCreateCategoriesAppInfo(cardNo, dbID, attributes);
+    }
+    err = PSDBReadAppInfo(appInfoID, &appInfoVersion);
+    if (err != errNone) {
+        return err;
+    }
+    if (headerVersion != appInfoVersion) {
+        return PS_ERR_CORRUPT_DATABASE;
+    }
+    return errNone;
+}
+
 Err PSDBOpen(void)
 {
     LocalID dbID;
@@ -234,6 +396,11 @@ Err PSDBOpen(void)
         PSDBClose();
         return PS_ERR_DATABASE;
     }
+    err = PSDBCheckSchema();
+    if (err != errNone) {
+        PSDBClose();
+        return err;
+    }
     return PSDBSort();
 }
 
@@ -250,12 +417,62 @@ Boolean PSDBIsOpen(void)
     return gNoteDB != NULL;
 }
 
+DmOpenRef PSDBDatabaseRef(void)
+{
+    return gNoteDB;
+}
+
 UInt16 PSDBCount(void)
 {
     if (gNoteDB == NULL) {
         return 0;
     }
     return DmNumRecords(gNoteDB);
+}
+
+Err PSDBGetCategory(UInt16 index, UInt16 *categoryP)
+{
+    UInt16 attributes;
+    Err err;
+
+    if (gNoteDB == NULL || categoryP == NULL) {
+        return PS_ERR_DATABASE;
+    }
+    if (index >= DmNumRecords(gNoteDB)) {
+        return PS_ERR_NOT_FOUND;
+    }
+    err = DmRecordInfo(gNoteDB, index, &attributes, NULL, NULL);
+    if (err != errNone) {
+        return err;
+    }
+    *categoryP = (UInt16)(attributes & dmRecAttrCategoryMask);
+    return errNone;
+}
+
+Err PSDBSetCategory(UInt16 index, UInt16 category)
+{
+    UInt16 attributes;
+    UInt16 newAttributes;
+    Err err;
+
+    if (gNoteDB == NULL) {
+        return PS_ERR_DATABASE;
+    }
+    if (category >= dmRecNumCategories) {
+        return PS_ERR_INVALID_CATEGORY;
+    }
+    if (index >= DmNumRecords(gNoteDB)) {
+        return PS_ERR_NOT_FOUND;
+    }
+    err = DmRecordInfo(gNoteDB, index, &attributes, NULL, NULL);
+    if (err != errNone) {
+        return err;
+    }
+    newAttributes = (UInt16)((attributes & ~dmRecAttrCategoryMask) | category);
+    if (newAttributes == attributes) {
+        return errNone;
+    }
+    return DmSetRecordInfo(gNoteDB, index, &newAttributes, NULL);
 }
 
 Err PSDBGetTitle(UInt16 index, Char *titleBuf, UInt16 titleCap)
@@ -344,6 +561,7 @@ Err PSDBCreateNote(const Char *title, const Char *body, UInt16 *indexP)
 {
     Err err;
     UInt16 index;
+    UInt16 attributes;
     MemHandle recordH;
 
     if (gNoteDB == NULL || indexP == NULL) {
@@ -368,6 +586,12 @@ Err PSDBCreateNote(const Char *title, const Char *body, UInt16 *indexP)
         DmRemoveRecord(gNoteDB, index);
         return err;
     }
+    attributes = dmUnfiledCategory;
+    err = DmSetRecordInfo(gNoteDB, index, &attributes, NULL);
+    if (err != errNone) {
+        DmRemoveRecord(gNoteDB, index);
+        return err;
+    }
     err = PSDBSort();
     if (err != errNone) {
         return err;
@@ -387,6 +611,7 @@ Err PSDBRenameNote(UInt16 index, const Char *newTitle, UInt16 *indexP)
 {
     Char oldTitle[PS_TITLE_MAX + 2];
     Char *bodyBuf;
+    UInt16 category;
     Err err;
 
     if (gNoteDB == NULL || indexP == NULL) {
@@ -401,6 +626,9 @@ Err PSDBRenameNote(UInt16 index, const Char *newTitle, UInt16 *indexP)
         return dmErrMemError;
     }
     err = PSDBLoadNote(index, oldTitle, sizeof(oldTitle), bodyBuf, PS_BODY_MAX + 1);
+    if (err == errNone) {
+        err = PSDBGetCategory(index, &category);
+    }
     if (err != errNone) {
         MemPtrFree(bodyBuf);
         return err;
@@ -408,9 +636,17 @@ Err PSDBRenameNote(UInt16 index, const Char *newTitle, UInt16 *indexP)
     err = PSDBDeleteNote(index);
     if (err == errNone) {
         err = PSDBCreateNote(newTitle, bodyBuf, indexP);
+        if (err == errNone) {
+            err = PSDBSetCategory(*indexP, category);
+            if (err != errNone) {
+                PSDBDeleteNote(*indexP);
+            }
+        }
         if (err != errNone) {
             UInt16 restoredIndex;
-            PSDBCreateNote(oldTitle, bodyBuf, &restoredIndex);
+            if (PSDBCreateNote(oldTitle, bodyBuf, &restoredIndex) == errNone) {
+                PSDBSetCategory(restoredIndex, category);
+            }
         }
     }
     MemPtrFree(bodyBuf);

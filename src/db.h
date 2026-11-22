@@ -6,7 +6,10 @@
 Err PSDBOpen(void);
 void PSDBClose(void);
 Boolean PSDBIsOpen(void);
+DmOpenRef PSDBDatabaseRef(void);
 UInt16 PSDBCount(void);
+Err PSDBGetCategory(UInt16 index, UInt16 *categoryP);
+Err PSDBSetCategory(UInt16 index, UInt16 category);
 Err PSDBGetTitle(UInt16 index, Char *titleBuf, UInt16 titleCap);
 Err PSDBLoadNote(UInt16 index, Char *titleBuf, UInt16 titleCap, Char *bodyBuf, UInt16 bodyCap);
 Err PSDBFindByTitle(const Char *title, UInt16 *indexP);

@@ -1,3 +1,5 @@
+CATEGORIES ID 1000 "Unfiled"
+
 MENU ID AppMenu
 BEGIN
   PULLDOWN "Note"
@@ -132,6 +134,20 @@ ALERT ID AlertInsertFailed
 ERROR
 BEGIN
   MESSAGE "The link does not fit in the current field."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertUnsupportedDatabase
+ERROR
+BEGIN
+  MESSAGE "This PalmSid database uses an unsupported schema. It was not changed."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertCorruptDatabase
+ERROR
+BEGIN
+  MESSAGE "This PalmSid database is damaged or has unknown metadata. It was not changed."
   BUTTONS "OK"
 END
 
