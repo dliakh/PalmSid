@@ -1,0 +1,64 @@
+# PalmSid
+
+**100% "vibecoded"** note-taking app for Palm OS 3.5 devices, with `[[wikilink]]` navigation, categories, system Find integration, and two-way sync with an Obsidian vault.
+
+PalmSid stores notes in `PalmSidDB.pdb` using the creator `PlmS`. Notes are limited to a 4,096-byte body preview on the device; the desktop sync tool keeps full Markdown notes in the vault.
+
+## Features
+
+- 160x160 Palm OS 3.5 interface with a 68k PRC build
+- Sorted, case-insensitive note titles and category views
+- `[[Note Title]]` links, link picker, and a 16-level navigation history
+- Palm OS global Find and GoTo support
+- Schema-versioned database with conservative migration behavior
+- Pure-Python, two-way Obsidian sync with conflict and trash artifacts
+
+## Building
+
+The device build requires Palm OS SDK 3.5, `prc-tools` (`m68k-palmos-gcc` and `m68k-palmos-obj-res`), `build-prc`, `pilrc`, Python 3, and a POSIX `make`/`cc`.
+
+```sh
+make build
+```
+
+Override the tool locations when needed:
+
+```sh
+make build PALMOS_SDK=/path/to/sdk-3.5 PILRC=/path/to/pilrc
+```
+
+Run the host engine and sync tests with:
+
+```sh
+make test
+make sync-test
+```
+
+`make check` runs the device build, host tests, and sync tests. `make clean` removes build artifacts from `out/`.
+
+## Installing and emulating
+
+```sh
+make install PILOT_PORT=usb:
+make emulate ROM_IMAGE=/path/to/rom
+```
+
+## Syncing with Obsidian
+
+The sync tool uses only the Python standard library:
+
+```sh
+python3 sync/palmsid_sync.py --vault /path/to/vault --pdb /path/to/PalmSidDB.pdb
+```
+
+The state manifest defaults to `.palmsid_state.json` next to the PDB and can be set with `--state`. To pull and push via `pilot-xfer`, use the wrapper:
+
+```sh
+sync/sync.sh --vault /path/to/vault --pdb /path/to/PalmSidDB.pdb
+```
+
+`sync/sync.sh --help` also documents `--backup-dir` for syncing from a local HotSync backup directory.
+
+## License
+
+Released under [CC0 1.0 Universal](LICENSE): take it and use it however you want.
