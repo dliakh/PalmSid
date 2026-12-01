@@ -15,7 +15,9 @@ PalmSid stores notes in `PalmSidDB.pdb` using the creator `PlmS`. Notes are limi
 
 ## Building
 
-The device build requires Palm OS SDK 3.5, `prc-tools` (`m68k-palmos-gcc` and `m68k-palmos-obj-res`), `build-prc`, `pilrc`, Python 3, and a POSIX `make`/`cc`.
+The device build requires a Palm OS SDK, `prc-tools` (`m68k-palmos-gcc` and `m68k-palmos-obj-res`), `build-prc`, `pilrc`, Python 3, and a POSIX `make`/`cc`. The build prefers SDK 3.5 when available; newer `prc-tools` SDKs such as 5r3 also work.
+
+`PALMOS_SDK` is detected automatically from the SDK configured by `palmdev-prep` or common install locations. `make check-tools` prints the selected SDK.
 
 ```sh
 make build
@@ -24,7 +26,7 @@ make build
 Override the tool locations when needed:
 
 ```sh
-make build PALMOS_SDK=/path/to/sdk-3.5 PILRC=/path/to/pilrc
+make build PALMOS_SDK=/path/to/sdk PILRC=/path/to/pilrc
 ```
 
 Run the host engine and sync tests with:

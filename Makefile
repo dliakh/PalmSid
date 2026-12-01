@@ -1,6 +1,5 @@
 SHELL := /bin/sh
 
-PALMOS_SDK ?= /opt/palmdev/sdk-3.5
 PILRC ?= pilrc
 M68K_CC ?= m68k-palmos-gcc
 OBJ_RES ?= m68k-palmos-obj-res
@@ -13,6 +12,11 @@ EMU_ARGS ?=
 PILOT_XFER ?= pilot-xfer
 PILOT_PORT ?= usb:
 PILOT_INSTALL_ARGS ?=
+
+# PALMOS_SDK may be set explicitly; otherwise find the installed SDK.
+ifndef PALMOS_SDK
+PALMOS_SDK := $(shell $(PYTHON) tools/find_palmos_sdk.py --cc "$(M68K_CC)")
+endif
 
 APP_NAME := PalmSid
 APP_CREATOR := PlmS
@@ -37,10 +41,12 @@ SDK_INCLUDES := -isystem $(PALMOS_SDK)/include \
 	-isystem $(PALMOS_SDK)/include/Core/System/Unix \
 	-isystem $(PALMOS_SDK)/include/Dynamic
 
+# SDK 4.0 and later hide list internals unless this is defined; SDK 3.5 ignores it.
 CFLAGS := -O2 -m68000 -Wall -Werror -Wstrict-prototypes -Wmissing-prototypes \
 	-palmos-none -nostdinc \
 	-D__palmos__ -D__m68000__ -D__mc68000__ -D__m68k__ \
 	-Dm68000 -Dmc68000 -Dm68k -DERROR_CHECK_LEVEL=1 \
+	-DALLOW_ACCESS_TO_INTERNALS_OF_LISTS \
 	$(SDK_INCLUDES) -I$(BUILD_DIR) $(CFLAGS_EXTRA)
 LDFLAGS := -palmos-none -L$(PALMOS_SDK)/lib/m68k-palmos-coff $(LDFLAGS_EXTRA)
 
@@ -64,8 +70,10 @@ sync-test:
 	$(PYTHON) -m unittest discover -s sync -p 'test_*.py'
 
 check-tools:
+	@test -n "$(PALMOS_SDK)" || { echo "Palm OS SDK not found; install prc-tools and run palmdev-prep, or set PALMOS_SDK=/path/to/sdk" >&2; exit 1; }
 	@test -f "$(PALMOS_SDK)/include/PalmOS.h" || { echo "missing Palm OS SDK headers: $(PALMOS_SDK)" >&2; exit 1; }
 	@test -d "$(PALMOS_SDK)/lib/m68k-palmos-coff" || { echo "missing Palm OS SDK 68k libraries: $(PALMOS_SDK)" >&2; exit 1; }
+	@echo "Palm OS SDK: $(PALMOS_SDK)"
 	@command -v "$(M68K_CC)" >/dev/null 2>&1 || { echo "missing 68k toolchain: $(M68K_CC)" >&2; exit 1; }
 	@command -v "$(OBJ_RES)" >/dev/null 2>&1 || { echo "missing resource splitter: $(OBJ_RES)" >&2; exit 1; }
 	@command -v "$(BUILD_PRC)" >/dev/null 2>&1 || { echo "missing PRC builder: $(BUILD_PRC)" >&2; exit 1; }
