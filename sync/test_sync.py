@@ -343,5 +343,21 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(len(conflicts), 2)
 
 
+    def test_missing_database_with_prior_state_leaves_vault_untouched(self):
+        note = self.note("Retained", "body")
+        path = self.write_note_file("retained.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+        vault_before = path.read_bytes()
+        state_before = self.state.read_bytes()
+
+        self.pdb.unlink()
+        with self.assertRaises(sync.SyncError):
+            sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(path.read_bytes(), vault_before)
+        self.assertEqual(self.state.read_bytes(), state_before)
+        self.assertFalse((self.vault / ".trash").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

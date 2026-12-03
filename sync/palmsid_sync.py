@@ -717,10 +717,12 @@ def pdb_note_from_vault(vault_note, template=None):
 
 
 def sync(vault, pdb_path, state_path):
-    document = read_pdb(pdb_path) if pdb_path.exists() else PdbDocument()
-    palm_notes = {note.key: note for note in document.notes}
     vault_notes, vault_paths = scan_vault(vault)
     state = load_state(state_path)
+    if not pdb_path.exists() and state["notes"]:
+        raise SyncError("database file is missing: %s" % pdb_path)
+    document = read_pdb(pdb_path) if pdb_path.exists() else PdbDocument()
+    palm_notes = {note.key: note for note in document.notes}
     state_notes = state["notes"]
     result = SyncResult()
     used_filenames = dict(vault_paths)
