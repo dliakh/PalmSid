@@ -117,7 +117,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** The Palm-edit-of-truncated branch now keeps truncated=True in the manifest, so repeated Palm edits keep producing conflicts and the full vault body stays authoritative.
 - **Status date:** 2026-12-03 10:13 UTC
-- **Status commit:** pending
+- **Status commit:** 7df98443565dd20b7ca0d0004509d981f7484c83
 
 ### [F-05] Sync state is committed before the device push can succeed
 - **Category:** 26 Poor transactional boundaries
