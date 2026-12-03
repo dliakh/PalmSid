@@ -256,5 +256,37 @@ class SyncTests(unittest.TestCase):
             sync.safe_vault_path(self.vault, "../../etc/passwd")
 
 
+    def test_scan_vault_rejects_duplicate_titles(self):
+        first = self.note("Duplicate", "one")
+        second = self.note("Duplicate", "two")
+        self.write_note_file("first.md", first)
+        self.write_note_file("second.md", second)
+        with self.assertRaises(sync.SyncError):
+            sync.scan_vault(self.vault)
+
+    def test_no_change_sync_with_truncated_state_preserves_full_vault_body(self):
+        body = "y" * (sync.BODY_MAX + 100)
+        note = self.note("Large No Change", body)
+        path = self.write_note_file("large-no-change.md", note)
+        first = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(first.conflicts, 0)
+        self.assertTrue(self.load_state()["notes"][note.key]["truncated"])
+
+        second = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(second.conflicts, 0)
+        self.assertEqual(len(sync.encode_text(self.read_markdown(path).body)),
+                         len(sync.encode_text(body)))
+
+    def test_missing_pdb_without_state_imports_vault_notes(self):
+        note = self.note("Imported", "body")
+        path = self.write_note_file("imported.md", note)
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 0)
+        document, notes = self.pdb_notes()
+        self.assertEqual(notes[note.key].title, "Imported")
+        self.assertEqual(notes[note.key].body, "body")
+        self.assertEqual(self.read_markdown(path).body, "body")
+
+
 if __name__ == "__main__":
     unittest.main()
