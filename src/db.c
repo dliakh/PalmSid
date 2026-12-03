@@ -225,6 +225,7 @@ static Err PSDBReadAppInfo(UInt16 cardNo, LocalID appInfoID, UInt16 *versionP)
     void *appInfoP;
     UInt32 magic;
     UInt16 version;
+    UInt16 reserved;
 
     if (MemLocalIDKind(appInfoID) != memIDHandle) {
         return PS_ERR_CORRUPT_DATABASE;
@@ -240,12 +241,17 @@ static Err PSDBReadAppInfo(UInt16 cardNo, LocalID appInfoID, UInt16 *versionP)
     }
     MemMove(&magic, (Char *)appInfoP + PS_APP_INFO_MAGIC_OFFSET, sizeof(magic));
     MemMove(&version, (Char *)appInfoP + PS_APP_INFO_VERSION_OFFSET, sizeof(version));
+    MemMove(&reserved, (Char *)appInfoP + PS_APP_INFO_VERSION_OFFSET +
+        sizeof(version), sizeof(reserved));
     MemHandleUnlock(appInfoH);
     if (magic != PS_APP_INFO_MAGIC) {
         return PS_ERR_CORRUPT_DATABASE;
     }
     if (version == 0 || version > PS_DB_SCHEMA_CURRENT) {
         return PS_ERR_UNSUPPORTED_SCHEMA;
+    }
+    if (reserved != 0) {
+        return PS_ERR_CORRUPT_DATABASE;
     }
     *versionP = version;
     return errNone;
@@ -345,25 +351,27 @@ static Err PSDBCheckSchema(void)
     if (headerVersion > PS_DB_SCHEMA_CURRENT) {
         return PS_ERR_UNSUPPORTED_SCHEMA;
     }
-    if (appInfoID == 0) {
+    if (headerVersion == PS_DB_VERSION_LEGACY) {
+        if (appInfoID != 0) {
+            return PS_ERR_CORRUPT_DATABASE;
+        }
         err = PSDBMigrateRecordCategories();
         if (err != errNone) {
             return err;
         }
         return PSDBCreateCategoriesAppInfo(cardNo, dbID, attributes);
     }
+    if (appInfoID == 0) {
+        return PS_ERR_CORRUPT_DATABASE;
+    }
     err = PSDBReadAppInfo(cardNo, appInfoID, &appInfoVersion);
-    if (err == errNone && headerVersion == appInfoVersion) {
-        return errNone;
-    }
-    if (err == dmErrMemError) {
-        return err;
-    }
-    err = PSDBMigrateRecordCategories();
     if (err != errNone) {
         return err;
     }
-    return PSDBCreateCategoriesAppInfo(cardNo, dbID, attributes);
+    if (headerVersion != appInfoVersion) {
+        return PS_ERR_CORRUPT_DATABASE;
+    }
+    return errNone;
 }
 
 Err PSDBOpen(void)

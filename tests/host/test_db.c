@@ -280,10 +280,9 @@ static void test_reopen_preserves_categories(void)
     assert(category == 3);
 }
 
-static void test_corrupt_appinfo_guard_resets_record_categories(void)
+static void test_corrupt_appinfo_guard_is_refused(void)
 {
     UInt16 index;
-    UInt16 category;
     unsigned char *appInfoP;
 
     open_database();
@@ -296,9 +295,66 @@ static void test_corrupt_appinfo_guard_resets_record_categories(void)
     MemHandleUnlock((MemHandle)gFakeDB.appInfoID);
     PSDBClose();
 
-    assert(PSDBOpen() == errNone);
-    assert(PSDBGetCategory(0, &category) == errNone);
-    assert(category == dmUnfiledCategory);
+    assert(PSDBOpen() == PS_ERR_CORRUPT_DATABASE);
+    assert(!PSDBIsOpen());
+    assert((gFakeDB.records[0].attributes & dmRecAttrCategoryMask) == 3);
+}
+
+static void test_appinfo_reserved_field_must_be_zero(void)
+{
+    UInt16 index;
+    unsigned char *appInfoP;
+
+    open_database();
+    assert(PSDBCreateNote("Reserved", "body", &index) == errNone);
+    assert(PSDBSetCategory(index, 3) == errNone);
+
+    appInfoP = (unsigned char *)MemHandleLock((MemHandle)gFakeDB.appInfoID);
+    assert(appInfoP != NULL);
+    appInfoP[PS_APP_INFO_VERSION_OFFSET + 2] = 1;
+    MemHandleUnlock((MemHandle)gFakeDB.appInfoID);
+    PSDBClose();
+
+    assert(PSDBOpen() == PS_ERR_CORRUPT_DATABASE);
+    assert(!PSDBIsOpen());
+    assert((gFakeDB.records[0].attributes & dmRecAttrCategoryMask) == 3);
+}
+
+static void test_newer_appinfo_version_is_refused(void)
+{
+    UInt16 index;
+    unsigned char *appInfoP;
+
+    open_database();
+    assert(PSDBCreateNote("Newer", "body", &index) == errNone);
+    assert(PSDBSetCategory(index, 3) == errNone);
+
+    appInfoP = (unsigned char *)MemHandleLock((MemHandle)gFakeDB.appInfoID);
+    assert(appInfoP != NULL);
+    appInfoP[PS_APP_INFO_VERSION_OFFSET] =
+        (unsigned char)(PS_DB_SCHEMA_CURRENT + 1);
+    appInfoP[PS_APP_INFO_VERSION_OFFSET + 1] = 0;
+    MemHandleUnlock((MemHandle)gFakeDB.appInfoID);
+    PSDBClose();
+
+    assert(PSDBOpen() == PS_ERR_UNSUPPORTED_SCHEMA);
+    assert(!PSDBIsOpen());
+    assert((gFakeDB.records[0].attributes & dmRecAttrCategoryMask) == 3);
+}
+
+static void test_legacy_header_with_appinfo_is_refused(void)
+{
+    UInt16 index;
+
+    open_database();
+    assert(PSDBCreateNote("Mismatch", "body", &index) == errNone);
+    assert(PSDBSetCategory(index, 3) == errNone);
+    PSDBClose();
+
+    gFakeDB.version = PS_DB_VERSION_LEGACY;
+    assert(PSDBOpen() == PS_ERR_CORRUPT_DATABASE);
+    assert(!PSDBIsOpen());
+    assert((gFakeDB.records[0].attributes & dmRecAttrCategoryMask) == 3);
 }
 
 static void test_rename_restores_original_after_transient_failure(void)
@@ -368,7 +424,10 @@ int main(void)
     test_rename_duplicate_keeps_original_note();
     test_delete_note();
     test_reopen_preserves_categories();
-    test_corrupt_appinfo_guard_resets_record_categories();
+    test_corrupt_appinfo_guard_is_refused();
+    test_appinfo_reserved_field_must_be_zero();
+    test_newer_appinfo_version_is_refused();
+    test_legacy_header_with_appinfo_is_refused();
     test_rename_restores_original_after_transient_failure();
     test_rename_reports_lost_original_when_restore_fails();
     test_operations_reject_missing_database();
