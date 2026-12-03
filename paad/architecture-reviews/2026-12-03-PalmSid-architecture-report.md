@@ -106,7 +106,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Conflict notes now receive a distinct canonical title with length and collision handling, so a follow-up sync no longer aborts on a duplicate title.
 - **Status date:** 2026-12-03 10:10 UTC
-- **Status commit:** d2481f95dc9d04470a03dbde109ce2b1598959a6
+- **Status commit:** 8e7547a068881864fdf91397c20c1421390d2847
 
 ### [F-04] Truncated-note flag is lost after a Palm edit, allowing preview overwrite
 - **Category:** 19 Lack of idempotency
