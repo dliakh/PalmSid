@@ -1,6 +1,6 @@
 #include "app.h"
+#include "canonicalize.h"
 #include "db.h"
-#include "engine.h"
 
 static Char sLinkKeys[PS_MAX_LINKS][PS_TITLE_MAX + 1];
 static Char sHistory[PS_HISTORY_DEPTH][PS_TITLE_MAX + 1];

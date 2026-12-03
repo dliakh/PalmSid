@@ -1,6 +1,6 @@
 #include "app.h"
 #include "db.h"
-#include "engine.h"
+#include "canonicalize.h"
 
 static DmOpenRef gNoteDB = NULL;
 
