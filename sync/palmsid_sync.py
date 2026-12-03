@@ -853,12 +853,13 @@ def sync(vault, pdb_path, state_path):
         validate_body(note.body)
     build_category_table(document.categories, planned_notes)
 
+    state["notes"] = next_state
+    save_state(state_path, state)
+
     if result.warnings:
         result.warnings.sort()
     write_pdb(pdb_path, document, list(output_notes.values()))
     result.pdb_writes = 1
-    state["notes"] = next_state
-    save_state(state_path, state)
     return result
 
 
