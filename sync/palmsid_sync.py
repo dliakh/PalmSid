@@ -775,6 +775,7 @@ def sync(vault, pdb_path, state_path):
                     write_conflict_note(vault, palm, used_filenames, used_keys, result)
                     result.warnings.append("Palm edit of truncated %r saved as a conflict" % palm.title)
                     display_digest = baseline_content or vault_digest
+                    active.truncated = was_truncated
                 else:
                     write_vault_note(vault, filename, palm, result)
                     active = palm.clone()

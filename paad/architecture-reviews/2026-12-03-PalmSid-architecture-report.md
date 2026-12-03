@@ -114,6 +114,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** A first Palm edit of a truncated note writes a conflict but records state with `truncated=False`; a second Palm edit takes the normal update path and overwrites the full vault note with the 4096-byte preview.
 - **Evidence:** `sync/palmsid_sync.py:748-756`, `:769-775` (`truncated = bool(active.truncated)`), `:757-761`; `sync/test_sync.py:209-228`
 - **Found by:** Integration & Data
+- **Status:** Fixed
+- **Status reason:** The Palm-edit-of-truncated branch now keeps truncated=True in the manifest, so repeated Palm edits keep producing conflicts and the full vault body stays authoritative.
+- **Status date:** 2026-12-03 10:13 UTC
+- **Status commit:** pending
 
 ### [F-05] Sync state is committed before the device push can succeed
 - **Category:** 26 Poor transactional boundaries

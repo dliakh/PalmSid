@@ -313,5 +313,35 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(notes[note.key].body, "desktop change")
 
 
+    def test_repeated_palm_edits_of_truncated_note_keep_full_vault_body(self):
+        body = "z" * (sync.BODY_MAX + 100)
+        note = self.note("Large Twice", body)
+        path = self.write_note_file("large-twice.md", note)
+        sync.sync(self.vault, self.pdb, self.state)
+        self.assertTrue(self.load_state()["notes"][note.key]["truncated"])
+
+        document, notes = self.pdb_notes()
+        first_edit = notes[note.key].clone()
+        first_edit.body = "first palm edit"
+        self.write_pdb([first_edit], document)
+        first = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(first.conflicts, 1)
+        self.assertTrue(self.load_state()["notes"][note.key]["truncated"])
+        self.assertEqual(len(sync.encode_text(self.read_markdown(path).body)),
+                         len(sync.encode_text(body)))
+
+        document, notes = self.pdb_notes()
+        second_edit = notes[note.key].clone()
+        second_edit.body = "second palm edit"
+        self.write_pdb([second_edit], document)
+        second = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(second.conflicts, 1)
+        self.assertEqual(len(sync.encode_text(self.read_markdown(path).body)),
+                         len(sync.encode_text(body)))
+        self.assertTrue(self.load_state()["notes"][note.key]["truncated"])
+        conflicts = [p for p in self.active_markdown() if "Palm Conflict" in p.name]
+        self.assertEqual(len(conflicts), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
