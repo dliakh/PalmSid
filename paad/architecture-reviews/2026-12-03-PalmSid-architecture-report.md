@@ -99,6 +99,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** A shared canonical-case fixture is read by both the C and Python tests, and the Python suite now compares schema, AppInfo, title and body constants directly against `src/app.h`.
 - **Status date:** 2026-12-03 16:28 UTC
+- **Status commit:** 319104974d154bd6979b93f652e74c9c77e8d577
 
 ### [F-03] Conflict artifact duplicates the live note's canonical title and blocks later syncs
 - **Category:** 24 Inconsistent API contracts
@@ -138,7 +139,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Rename now returns `PS_ERR_RESTORE_FAILED` when the original note or its category cannot be restored; save-with-rename also writes the edited body
 - **Status date:** 2026-12-03 16:13 UTC
-- **Status commit:** ebd8611eb814bf7eb006f2ff5816b88ad95b3462
+- **Status commit:** ad8d2e587ee5ce0681cabcd9dc142b7e4565503e
 
 ### [F-07] Device database layer has no host test seam
 - **Category:** 32 Missing or inadequate test coverage for critical paths
