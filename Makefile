@@ -64,7 +64,7 @@ install: build check-pilot-xfer
 	"$(PILOT_XFER)" -p "$(PILOT_PORT)" $(PILOT_INSTALL_ARGS) -i "$(abspath $(PRC))"
 
 test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db
-	./$(BUILD_DIR)/test_engine
+	./$(BUILD_DIR)/test_engine tests/contract/canonical_cases.tsv
 	./$(BUILD_DIR)/test_db
 
 sync-test:

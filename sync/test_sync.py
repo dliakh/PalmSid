@@ -1,4 +1,5 @@
 import json
+import re
 import struct
 import sys
 import tempfile
@@ -8,6 +9,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import palmsid_sync as sync
+
+ROOT = Path(__file__).resolve().parent.parent
+APP_HEADER = ROOT / "src" / "app.h"
+CANONICAL_FIXTURE = ROOT / "tests" / "contract" / "canonical_cases.tsv"
 
 
 class SyncTests(unittest.TestCase):
@@ -360,6 +365,59 @@ class SyncTests(unittest.TestCase):
 
 
 class TitleContractTests(unittest.TestCase):
+    def header_define(self, name):
+        text = APP_HEADER.read_text(encoding="utf-8")
+        match = re.search(
+            r"^#define\s+" + re.escape(name) + r"\s+(\S+)\s*$",
+            text,
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(match, "missing %s in src/app.h" % name)
+        return match.group(1)
+
+    def header_int(self, name):
+        return int(self.header_define(name), 0)
+
+    def header_bytes(self, name):
+        raw = self.header_define(name)
+        if raw.startswith('"') or raw.startswith("'"):
+            return raw[1:-1].encode("utf-8")
+        self.fail("%s is not a string or char literal" % name)
+
+    def test_python_constants_match_device_header(self):
+        self.assertEqual(sync.DB_NAME, self.header_define("PS_DB_NAME").strip('"'))
+        self.assertEqual(sync.DB_TYPE, self.header_bytes("PS_DB_TYPE"))
+        self.assertEqual(sync.DB_CREATOR, self.header_bytes("PS_DB_CREATOR"))
+        self.assertEqual(sync.HEADER_LEGACY,
+                         self.header_int("PS_DB_VERSION_LEGACY"))
+        self.assertEqual(sync.HEADER_CURRENT,
+                         self.header_int("PS_DB_VERSION_CATEGORIES"))
+        self.assertEqual(sync.APP_INFO_BASE_SIZE,
+                         self.header_int("PS_APP_INFO_MAGIC_OFFSET"))
+        self.assertEqual(sync.APP_INFO_VERSION_OFFSET,
+                         self.header_int("PS_APP_INFO_VERSION_OFFSET"))
+        self.assertEqual(sync.APP_INFO_EXT_SIZE,
+                         self.header_int("PS_APP_INFO_EXT_SIZE"))
+        self.assertEqual(sync.APP_INFO_MAGIC,
+                         self.header_bytes("PS_APP_INFO_MAGIC"))
+        self.assertEqual(sync.TITLE_MAX, self.header_int("PS_TITLE_MAX"))
+        self.assertEqual(sync.BODY_MAX, self.header_int("PS_BODY_MAX"))
+
+    def test_canonical_fixture_matches_device_output(self):
+        lines = CANONICAL_FIXTURE.read_text(encoding="utf-8").splitlines()
+        checked = 0
+        for line in lines:
+            if not line or line.startswith("#"):
+                continue
+            raw_hex, expected_hex = line.split("\t")
+            raw = bytes.fromhex(raw_hex)
+            expected = bytes.fromhex(expected_hex)
+            actual = sync.encode_text(
+                sync.canonicalize_title(sync.decode_text(raw)))
+            self.assertEqual(actual, expected, raw_hex)
+            checked += 1
+        self.assertGreater(checked, 0)
+
     def test_schema_constants_match_device_contract(self):
         self.assertEqual(sync.DB_NAME, "PalmSidDB")
         self.assertEqual(sync.DB_TYPE, b"DATA")

@@ -19,6 +19,7 @@ HEADER_LEGACY = 0
 HEADER_CURRENT = 1
 APP_INFO_BASE_SIZE = 276
 APP_INFO_EXT_SIZE = 8
+APP_INFO_VERSION_OFFSET = APP_INFO_BASE_SIZE + 4
 APP_INFO_SIZE = APP_INFO_BASE_SIZE + APP_INFO_EXT_SIZE
 APP_INFO_MAGIC = b"PS01"
 TITLE_MAX = 80
@@ -270,7 +271,8 @@ def read_pdb(path):
         if app_info_id + APP_INFO_SIZE > len(data):
             raise SyncError("PDB AppInfo block is truncated")
         magic = data[app_info_id + APP_INFO_BASE_SIZE:app_info_id + APP_INFO_BASE_SIZE + 4]
-        app_version, reserved = struct.unpack_from(">HH", data, app_info_id + 280)
+        app_version, reserved = struct.unpack_from(
+            ">HH", data, app_info_id + APP_INFO_VERSION_OFFSET)
         if magic != APP_INFO_MAGIC:
             raise SyncError("PDB AppInfo guard is invalid")
         if app_version == 0 or app_version > HEADER_CURRENT:

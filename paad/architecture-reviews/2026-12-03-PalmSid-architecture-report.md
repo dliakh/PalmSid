@@ -96,6 +96,9 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** Both implementations currently agree, but sizes, schema guards and canonical rules are duplicated in three languages; `check_layout.py` validates only RCP/header `MAXCHARS`, and there is no cross-language parity test for canonicalization edge cases.
 - **Evidence:** `src/app.h:6-23`; `src/app.rcp:46-47`; `sync/palmsid_sync.py:15-37`, `:59-96`; `tools/check_layout.py:29-37`, `:216-219`; `src/engine.c:41-81`; `tests/host/test_engine.c:77-99`
 - **Found by:** Structure & Boundaries, Coupling & Dependencies, Error Handling & Observability, Integration & Data, Security & Code Quality
+- **Status:** Fixed
+- **Status reason:** A shared canonical-case fixture is read by both the C and Python tests, and the Python suite now compares schema, AppInfo, title and body constants directly against `src/app.h`.
+- **Status date:** 2026-12-03 16:28 UTC
 
 ### [F-03] Conflict artifact duplicates the live note's canonical title and blocks later syncs
 - **Category:** 24 Inconsistent API contracts

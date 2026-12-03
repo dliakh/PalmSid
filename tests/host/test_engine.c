@@ -91,6 +91,77 @@ static void test_canonicalize(void)
     assert(PSEngTitlesEqual("  The  Note ", "the note"));
 }
 
+static int hex_value(char c)
+{
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+static int parse_hex(const char *text, unsigned char *out, UInt16 cap)
+{
+    UInt16 count;
+    int high;
+    int low;
+
+    count = 0;
+    while (*text != '\0' && *text != '\n' && *text != '\r' && *text != '\t') {
+        high = hex_value(text[0]);
+        low = text[1] != '\0' ? hex_value(text[1]) : -1;
+        if (high < 0 || low < 0 || count >= cap) {
+            return -1;
+        }
+        out[count++] = (unsigned char)((high << 4) | low);
+        text += 2;
+    }
+    return (int)count;
+}
+
+static void test_canonical_fixture(const char *path)
+{
+    FILE *file;
+    char line[512];
+    char *tab;
+    unsigned char raw[PS_TITLE_MAX + 1];
+    unsigned char expected[PS_TITLE_MAX + 1];
+    Char source[PS_TITLE_MAX + 1];
+    Char output[PS_TITLE_MAX + 1];
+    int rawLength;
+    int expectedLength;
+    int outputLength;
+    UInt16 index;
+
+    file = fopen(path, "r");
+    assert(file != NULL);
+    while (fgets(line, sizeof(line), file) != NULL) {
+        if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') {
+            continue;
+        }
+        tab = strchr(line, '\t');
+        assert(tab != NULL);
+        *tab = '\0';
+        rawLength = parse_hex(line, raw, PS_TITLE_MAX);
+        expectedLength = parse_hex(tab + 1, expected, PS_TITLE_MAX);
+        assert(rawLength >= 0 && expectedLength >= 0);
+        for (index = 0; index < (UInt16)rawLength; index++) {
+            source[index] = (Char)raw[index];
+        }
+        source[rawLength] = '\0';
+        assert(PSEngCanonicalize(source, output, sizeof(output)) == errNone);
+        outputLength = (int)StrLen(output);
+        assert(outputLength == expectedLength);
+        assert(memcmp(output, expected, (size_t)outputLength) == 0);
+    }
+    fclose(file);
+}
+
 static void test_validate(void)
 {
     Char longTitle[PS_TITLE_MAX + 2];
@@ -157,9 +228,12 @@ static void test_history(void)
     assert(!PSNavPop(popped, sizeof(popped)));
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     test_canonicalize();
+    if (argc > 1) {
+        test_canonical_fixture(argv[1]);
+    }
     test_validate();
     test_links();
     test_resolve();
