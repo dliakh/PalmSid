@@ -84,6 +84,10 @@ static void test_canonicalize(void)
     assert(StrCompare(output, "abc") == 0);
     assert(PSEngCanonicalize("   ", output, sizeof(output)) == errNone);
     assert(output[0] == '\0');
+    assert(PSEngCanonicalize("keep-punctuation!?", output, sizeof(output)) == errNone);
+    assert(StrCompare(output, "keep-punctuation!?") == 0);
+    assert(PSEngCanonicalize("\177delete\177", output, sizeof(output)) == errNone);
+    assert(StrCompare(output, "delete") == 0);
     assert(PSEngTitlesEqual("  The  Note ", "the note"));
 }
 

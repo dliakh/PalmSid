@@ -1,0 +1,341 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "app.h"
+#include "db.h"
+#include "fake_dm.h"
+
+static void reset_database(void)
+{
+    PSDBClose();
+    fake_dm_reset();
+    fake_dm_create(PS_DB_NAME, PS_DB_CREATOR, PS_DB_TYPE);
+}
+
+static void open_database(void)
+{
+    reset_database();
+    assert(PSDBOpen() == errNone);
+}
+
+static void add_raw_note(const char *title, const char *body)
+{
+    char packed[PS_TITLE_MAX + PS_BODY_MAX + 2];
+    UInt16 titleLength;
+    UInt16 bodyLength;
+
+    titleLength = StrLen(title);
+    bodyLength = StrLen(body);
+    memcpy(packed, title, titleLength);
+    packed[titleLength] = '\0';
+    memcpy(packed + titleLength + 1, body, bodyLength);
+    packed[titleLength + 1 + bodyLength] = '\0';
+    assert(fake_dm_add_raw_record(packed, (UInt32)titleLength + 1U +
+        (UInt32)bodyLength + 1U, dmUnfiledCategory) != NULL);
+}
+
+static void test_open_creates_schema(void)
+{
+    open_database();
+
+    assert(PSDBIsOpen());
+    assert(PSDBCount() == 0);
+    assert(gFakeDB.version == PS_DB_SCHEMA_CURRENT);
+    assert(gFakeDB.appInfoID != 0);
+
+    PSDBClose();
+    assert(!PSDBIsOpen());
+}
+
+static void test_open_reuses_existing_database(void)
+{
+    UInt16 index;
+    LocalID appInfoID;
+
+    open_database();
+    assert(PSDBCreateNote("Persist", "body", &index) == errNone);
+    appInfoID = gFakeDB.appInfoID;
+    PSDBClose();
+
+    assert(PSDBOpen() == errNone);
+    assert(PSDBCount() == 1);
+    assert(gFakeDB.appInfoID == appInfoID);
+}
+
+static void test_legacy_database_is_migrated(void)
+{
+    Char title[PS_TITLE_MAX + 2];
+
+    reset_database();
+    add_raw_note("Legacy", "old");
+    assert(gFakeDB.version == PS_DB_VERSION_LEGACY);
+    assert(gFakeDB.appInfoID == 0);
+
+    assert(PSDBOpen() == errNone);
+    assert(PSDBCount() == 1);
+    assert(gFakeDB.version == PS_DB_SCHEMA_CURRENT);
+    assert(gFakeDB.appInfoID != 0);
+    assert(PSDBGetTitle(0, title, sizeof(title)) == errNone);
+    assert(strcmp(title, "Legacy") == 0);
+}
+
+static void test_unsupported_header_is_refused(void)
+{
+    reset_database();
+    fake_dm_set_version(PS_DB_SCHEMA_CURRENT + 1);
+
+    assert(PSDBOpen() == PS_ERR_UNSUPPORTED_SCHEMA);
+    assert(!PSDBIsOpen());
+}
+
+static void test_create_and_load_note(void)
+{
+    UInt16 index;
+    Char title[PS_TITLE_MAX + 2];
+    Char body[PS_BODY_MAX + 1];
+
+    open_database();
+    assert(PSDBCreateNote("Hello", "world", &index) == errNone);
+    assert(index == 0);
+    assert(PSDBCount() == 1);
+    assert(PSDBLoadNote(0, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "Hello") == 0);
+    assert(strcmp(body, "world") == 0);
+}
+
+static void test_category_read_write_and_validation(void)
+{
+    UInt16 index;
+    UInt16 category;
+
+    open_database();
+    assert(PSDBCreateNote("Category", "body", &index) == errNone);
+    assert(PSDBGetCategory(index, &category) == errNone);
+    assert(category == dmUnfiledCategory);
+
+    assert(PSDBSetCategory(index, 1) == errNone);
+    assert(PSDBGetCategory(index, &category) == errNone);
+    assert(category == 1);
+
+    assert(PSDBSetCategory(index, dmRecNumCategories) == PS_ERR_INVALID_CATEGORY);
+    assert(PSDBGetCategory(index, &category) == errNone);
+    assert(category == 1);
+}
+
+static void test_sort_and_find_are_canonical(void)
+{
+    UInt16 index;
+
+    open_database();
+    assert(PSDBCreateNote("banana", "b", &index) == errNone);
+    assert(PSDBCreateNote("Apple", "a", &index) == errNone);
+    assert(PSDBCreateNote("cherry", "c", &index) == errNone);
+
+    assert(PSDBFindByTitle("  APPLE ", &index) == errNone);
+    assert(index == 0);
+    assert(PSDBFindByTitle("BANANA", &index) == errNone);
+    assert(index == 1);
+    assert(PSDBFindByTitle("missing", &index) == PS_ERR_NOT_FOUND);
+}
+
+static void test_duplicate_title_is_rejected(void)
+{
+    UInt16 index;
+
+    open_database();
+    assert(PSDBCreateNote("Note", "body", &index) == errNone);
+    assert(PSDBCreateNote("  note ", "other", &index) == PS_ERR_DUPLICATE_TITLE);
+    assert(PSDBCount() == 1);
+}
+
+static void test_invalid_titles_and_oversized_body(void)
+{
+    UInt16 index;
+    Char title[PS_TITLE_MAX + 2];
+    Char body[PS_BODY_MAX + 2];
+
+    open_database();
+    assert(PSDBCreateNote("   ", "body", &index) == PS_ERR_BAD_TITLE);
+
+    memset(title, 'x', PS_TITLE_MAX + 1);
+    title[PS_TITLE_MAX + 1] = '\0';
+    assert(PSDBCreateNote(title, "body", &index) == PS_ERR_TITLE_TOO_LONG);
+
+    memset(body, 'x', PS_BODY_MAX + 1);
+    body[PS_BODY_MAX + 1] = '\0';
+    assert(PSDBCreateNote("Too Long", body, &index) == PS_ERR_BODY_TOO_LONG);
+    assert(PSDBCount() == 0);
+}
+
+static void test_save_rename_preserves_category(void)
+{
+    UInt16 index;
+    UInt16 renamedIndex;
+    UInt16 category;
+    Char title[PS_TITLE_MAX + 2];
+    Char body[PS_BODY_MAX + 1];
+
+    open_database();
+    assert(PSDBCreateNote("Old Name", "same body", &index) == errNone);
+    assert(PSDBSetCategory(index, 2) == errNone);
+
+    assert(PSDBSaveNote(index, "New Name", "same body", &renamedIndex) == errNone);
+    assert(renamedIndex == index);
+    assert(PSDBCount() == 1);
+    assert(PSDBFindByTitle("old name", &index) == PS_ERR_NOT_FOUND);
+    assert(PSDBFindByTitle("new name", &renamedIndex) == errNone);
+    assert(PSDBLoadNote(renamedIndex, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "New Name") == 0);
+    assert(strcmp(body, "same body") == 0);
+    assert(PSDBGetCategory(renamedIndex, &category) == errNone);
+    assert(category == 2);
+}
+
+static void test_save_with_same_canonical_title_updates_body(void)
+{
+    UInt16 index;
+    UInt16 savedIndex;
+    Char title[PS_TITLE_MAX + 2];
+    Char body[PS_BODY_MAX + 1];
+
+    open_database();
+    assert(PSDBCreateNote("Title", "old", &index) == errNone);
+    assert(PSDBSaveNote(index, "  title  ", "new", &savedIndex) == errNone);
+    assert(savedIndex == index);
+    assert(PSDBCount() == 1);
+    assert(PSDBFindByTitle("title", &index) == errNone);
+    assert(PSDBLoadNote(index, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "  title  ") == 0);
+    assert(strcmp(body, "new") == 0);
+}
+
+static void test_rename_duplicate_keeps_original_note(void)
+{
+    UInt16 keepIndex;
+    UInt16 otherIndex;
+    UInt16 renamedIndex;
+    Char title[PS_TITLE_MAX + 2];
+
+    open_database();
+    assert(PSDBCreateNote("Keep", "keep body", &keepIndex) == errNone);
+    assert(PSDBCreateNote("Other", "other body", &otherIndex) == errNone);
+
+    assert(PSDBSaveNote(keepIndex, "Other", "keep body", &renamedIndex) ==
+        PS_ERR_DUPLICATE_TITLE);
+    assert(PSDBCount() == 2);
+    assert(PSDBFindByTitle("Keep", &keepIndex) == errNone);
+    assert(PSDBFindByTitle("Other", &otherIndex) == errNone);
+    assert(PSDBGetTitle(keepIndex, title, sizeof(title)) == errNone);
+    assert(strcmp(title, "Keep") == 0);
+}
+
+static void test_delete_note(void)
+{
+    UInt16 index;
+
+    open_database();
+    assert(PSDBCreateNote("Alpha", "a", &index) == errNone);
+    assert(PSDBCreateNote("Beta", "b", &index) == errNone);
+    assert(PSDBDeleteNote(0) == errNone);
+    assert(PSDBCount() == 1);
+    assert(PSDBFindByTitle("Alpha", &index) == PS_ERR_NOT_FOUND);
+    assert(PSDBFindByTitle("Beta", &index) == errNone);
+}
+
+static void test_reopen_preserves_categories(void)
+{
+    UInt16 index;
+    UInt16 category;
+
+    open_database();
+    assert(PSDBCreateNote("Categorized", "body", &index) == errNone);
+    assert(PSDBSetCategory(index, 3) == errNone);
+    PSDBClose();
+
+    assert(PSDBOpen() == errNone);
+    assert(PSDBCount() == 1);
+    assert(PSDBGetCategory(0, &category) == errNone);
+    assert(category == 3);
+}
+
+static void test_corrupt_appinfo_guard_resets_record_categories(void)
+{
+    UInt16 index;
+    UInt16 category;
+    unsigned char *appInfoP;
+
+    open_database();
+    assert(PSDBCreateNote("Guarded", "body", &index) == errNone);
+    assert(PSDBSetCategory(index, 3) == errNone);
+
+    appInfoP = (unsigned char *)MemHandleLock((MemHandle)gFakeDB.appInfoID);
+    assert(appInfoP != NULL);
+    memset(appInfoP + PS_APP_INFO_MAGIC_OFFSET, 0, 4);
+    MemHandleUnlock((MemHandle)gFakeDB.appInfoID);
+    PSDBClose();
+
+    assert(PSDBOpen() == errNone);
+    assert(PSDBGetCategory(0, &category) == errNone);
+    assert(category == dmUnfiledCategory);
+}
+
+static void test_rename_restores_original_after_transient_failure(void)
+{
+    UInt16 index;
+    UInt16 renamedIndex;
+    UInt16 foundIndex;
+    UInt16 category;
+    Char title[PS_TITLE_MAX + 2];
+    Char body[PS_BODY_MAX + 1];
+
+    open_database();
+    assert(PSDBCreateNote("Original", "original body", &index) == errNone);
+    assert(PSDBSetCategory(index, 3) == errNone);
+
+    fake_dm_fail_next_new_record();
+    assert(PSDBRenameNote(index, "Renamed", &renamedIndex) != errNone);
+    assert(PSDBCount() == 1);
+    assert(PSDBFindByTitle("original", &foundIndex) == errNone);
+    assert(PSDBLoadNote(foundIndex, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "Original") == 0);
+    assert(strcmp(body, "original body") == 0);
+    assert(PSDBGetCategory(foundIndex, &category) == errNone);
+    assert(category == 3);
+}
+
+static void test_operations_reject_missing_database(void)
+{
+    UInt16 index;
+
+    PSDBClose();
+    fake_dm_reset();
+    assert(!PSDBIsOpen());
+    assert(PSDBCount() == 0);
+    assert(PSDBCreateNote("Title", "body", &index) == PS_ERR_DATABASE);
+    assert(PSDBFindByTitle("Title", &index) == PS_ERR_DATABASE);
+    assert(PSDBDeleteNote(0) == PS_ERR_NOT_FOUND);
+}
+
+int main(void)
+{
+    test_open_creates_schema();
+    test_open_reuses_existing_database();
+    test_legacy_database_is_migrated();
+    test_unsupported_header_is_refused();
+    test_create_and_load_note();
+    test_category_read_write_and_validation();
+    test_sort_and_find_are_canonical();
+    test_duplicate_title_is_rejected();
+    test_invalid_titles_and_oversized_body();
+    test_save_rename_preserves_category();
+    test_save_with_same_canonical_title_updates_body();
+    test_rename_duplicate_keeps_original_note();
+    test_delete_note();
+    test_reopen_preserves_categories();
+    test_corrupt_appinfo_guard_resets_record_categories();
+    test_rename_restores_original_after_transient_failure();
+    test_operations_reject_missing_database();
+    puts("database tests passed");
+    return 0;
+}

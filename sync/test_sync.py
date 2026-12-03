@@ -359,5 +359,39 @@ class SyncTests(unittest.TestCase):
         self.assertFalse((self.vault / ".trash").exists())
 
 
+class TitleContractTests(unittest.TestCase):
+    def test_schema_constants_match_device_contract(self):
+        self.assertEqual(sync.DB_NAME, "PalmSidDB")
+        self.assertEqual(sync.DB_TYPE, b"DATA")
+        self.assertEqual(sync.DB_CREATOR, b"PlmS")
+        self.assertEqual(sync.HEADER_LEGACY, 0)
+        self.assertEqual(sync.HEADER_CURRENT, 1)
+        self.assertEqual(sync.APP_INFO_BASE_SIZE, 276)
+        self.assertEqual(sync.APP_INFO_EXT_SIZE, 8)
+        self.assertEqual(sync.APP_INFO_MAGIC, b"PS01")
+        self.assertEqual(sync.TITLE_MAX, 80)
+        self.assertEqual(sync.BODY_MAX, 4096)
+        self.assertEqual(sync.CATEGORY_COUNT, 16)
+        self.assertEqual(sync.CATEGORY_LENGTH, 16)
+        self.assertEqual(sync.CATEGORY_MASK, 0x0F)
+
+    def test_canonicalize_title_matches_device_rules(self):
+        cases = [
+            ("  Hello   WORLD\t", "hello world"),
+            ("A\001B\002C", "abc"),
+            ("   ", ""),
+            ("MiXeD\tCase\nTitle", "mixed case title"),
+            ("trailing   ", "trailing"),
+            ("  leading", "leading"),
+            ("keep-punctuation!?", "keep-punctuation!?"),
+            ("\x7fdelete\x7f", "delete"),
+        ]
+        for raw, expected in cases:
+            self.assertEqual(sync.canonicalize_title(raw), expected)
+
+    def test_note_key_uses_canonical_title(self):
+        self.assertEqual(sync.Note("  Hello  WORLD ", "").key, "hello world")
+
+
 if __name__ == "__main__":
     unittest.main()

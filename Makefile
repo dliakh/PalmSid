@@ -63,8 +63,9 @@ check: build test sync-test
 install: build check-pilot-xfer
 	"$(PILOT_XFER)" -p "$(PILOT_PORT)" $(PILOT_INSTALL_ARGS) -i "$(abspath $(PRC))"
 
-test: $(BUILD_DIR)/test_engine
+test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db
 	./$(BUILD_DIR)/test_engine
+	./$(BUILD_DIR)/test_db
 
 sync-test:
 	$(PYTHON) -m unittest discover -s sync -p 'test_*.py'
@@ -113,6 +114,9 @@ $(PRC): $(ELF) $(RESOURCE_STAMP) | check-tools
 
 $(BUILD_DIR)/test_engine: tests/host/test_engine.c tests/host/PalmOS.h src/engine.c src/engine.h src/app.h src/db.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc $< src/engine.c -o $@
+
+$(BUILD_DIR)/test_db: tests/host/test_db.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/db.c src/engine.c src/db.h src/engine.h src/app.h | $(BUILD_DIR)
+	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_db.c tests/host/fake_dm.c src/db.c src/engine.c -o $@
 
 emulate run: build check-emulator
 	"$(EMULATOR)" $(EMU_ARGS) $(if $(ROM_IMAGE),-rom "$(ROM_IMAGE)",) -load_apps "$(abspath $(PRC))" -run_app "$(APP_NAME)"
