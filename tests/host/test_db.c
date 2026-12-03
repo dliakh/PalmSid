@@ -407,6 +407,76 @@ static void test_operations_reject_missing_database(void)
     assert(PSDBDeleteNote(0) == PS_ERR_NOT_FOUND);
 }
 
+static void test_db_state_reset_across_operations(void)
+{
+    /* F-01: Verify global DB handle is properly reset between
+       launch paths, simulating the 6 manual reset points in main.c. */
+    UInt16 index;
+    UInt16 category;
+    Char title[PS_TITLE_MAX + 2];
+    Char body[PS_BODY_MAX + 1];
+
+    /* First launch path: open, create, load */
+    open_database();
+    assert(PSDBCreateNote("ResetTest", "body1", &index) == errNone);
+    assert(PSDBLoadNote(0, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "ResetTest") == 0);
+    assert(strcmp(body, "body1") == 0);
+    PSDBClose();
+
+    /* Second launch path: open, create different note, load */
+    open_database();
+    assert(PSDBCreateNote("Different", "body2", &index) == errNone);
+    assert(PSDBLoadNote(0, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "Different") == 0);
+    assert(strcmp(body, "body2") == 0);
+    /* Verify no cross-contamination from first path */
+    assert(PSDBCount() == 1);
+    PSDBClose();
+
+    /* Third launch path: open, create, set category, load, verify category */
+    open_database();
+    assert(PSDBCreateNote("Categorized", "body3", &index) == errNone);
+    assert(PSDBSetCategory(index, 5) == errNone);
+    assert(PSDBGetCategory(index, &category) == errNone);
+    assert(category == 5);
+    assert(PSDBLoadNote(0, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "Categorized") == 0);
+    assert(strcmp(body, "body3") == 0);
+    assert(category == 5);
+    PSDBClose();
+}
+
+static void test_canonical_roundtrip_through_db(void)
+{
+    /* F-12: Verify db→engine→db round-trip works correctly.
+       DB canonicalization + engine find-by-title must be consistent. */
+    UInt16 index;
+
+    open_database();
+    /* Create notes with titles that need canonicalization.
+       Titles are canonicalized: whitespace collapsed, lowercased. */
+    assert(PSDBCreateNote("  Apple ", "a", &index) == errNone);
+    assert(PSDBCreateNote("banana", "b", &index) == errNone);
+    assert(PSDBCreateNote("Cherry", "c", &index) == errNone);
+
+    /* Find by canonical titles - these should work via PSDBFindByTitle
+       which calls PSEngCanonicalize internally */
+    assert(PSDBFindByTitle("apple", &index) == errNone);
+    assert(index == 0);
+    assert(PSDBFindByTitle("BANANA", &index) == errNone);
+    assert(index == 1);
+    assert(PSDBFindByTitle("cherry", &index) == errNone);
+    assert(index == 2);
+    assert(PSDBFindByTitle("MISSING", &index) == PS_ERR_NOT_FOUND);
+
+    /* Verify sort is canonical too */
+    assert(PSDBFindByTitle("apple", &index) == errNone);
+    assert(index == 0);
+
+    PSDBClose();
+}
+
 int main(void)
 {
     test_open_creates_schema();
@@ -431,6 +501,8 @@ int main(void)
     test_rename_restores_original_after_transient_failure();
     test_rename_reports_lost_original_when_restore_fails();
     test_operations_reject_missing_database();
+    test_db_state_reset_across_operations();
+    test_canonical_roundtrip_through_db();
     puts("database tests passed");
     return 0;
 }
