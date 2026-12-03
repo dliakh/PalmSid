@@ -429,6 +429,15 @@ Boolean PSDBIsOpen(void)
     return gNoteDB != NULL;
 }
 
+Err PSDBReset(void)
+{
+    if (gNoteDB != NULL) {
+        PSDBClose();
+    }
+    PSDBOpen();
+    return errNone;
+}
+
 DmOpenRef PSDBDatabaseRef(void)
 {
     return gNoteDB;

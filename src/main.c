@@ -521,6 +521,7 @@ static void PSOpenNote(UInt16 index)
     if (!PSLoadNote(index, false)) {
         return;
     }
+    PSDBReset();
     PSNavReset();
     FrmGotoForm(NoteForm);
 }
@@ -850,11 +851,7 @@ static void PSDeleteListSelection(void)
         PSShowError(err);
         return;
     }
-    gCurrentValid = false;
-    gTitle[0] = '\0';
-    gBody[0] = '\0';
-    PSNavReset();
-    PSResetMainState();
+    PSDBReset();
     PSRefreshMain();
 }
 
