@@ -611,35 +611,36 @@ Err PSDBDeleteNote(UInt16 index)
     return DmRemoveRecord(gNoteDB, index);
 }
 
-Err PSDBRenameNote(UInt16 index, const Char *newTitle, UInt16 *indexP)
+static Err PSDBRenameWithBody(UInt16 index, const Char *newTitle,
+    const Char *newBody, UInt16 *indexP)
 {
     Char oldTitle[PS_TITLE_MAX + 2];
-    Char *bodyBuf;
+    Char *oldBodyBuf;
     UInt16 category;
     Err err;
 
     if (gNoteDB == NULL || indexP == NULL) {
         return PS_ERR_DATABASE;
     }
-    err = PSDBValidateNote(newTitle, "");
+    err = PSDBValidateNote(newTitle, newBody != NULL ? newBody : "");
     if (err != errNone) {
         return err;
     }
-    bodyBuf = (Char *)MemPtrNew(PS_BODY_MAX + 1);
-    if (bodyBuf == NULL) {
+    oldBodyBuf = (Char *)MemPtrNew(PS_BODY_MAX + 1);
+    if (oldBodyBuf == NULL) {
         return dmErrMemError;
     }
-    err = PSDBLoadNote(index, oldTitle, sizeof(oldTitle), bodyBuf, PS_BODY_MAX + 1);
+    err = PSDBLoadNote(index, oldTitle, sizeof(oldTitle), oldBodyBuf, PS_BODY_MAX + 1);
     if (err == errNone) {
         err = PSDBGetCategory(index, &category);
     }
     if (err != errNone) {
-        MemPtrFree(bodyBuf);
+        MemPtrFree(oldBodyBuf);
         return err;
     }
     err = PSDBDeleteNote(index);
     if (err == errNone) {
-        err = PSDBCreateNote(newTitle, bodyBuf, indexP);
+        err = PSDBCreateNote(newTitle, newBody != NULL ? newBody : oldBodyBuf, indexP);
         if (err == errNone) {
             err = PSDBSetCategory(*indexP, category);
             if (err != errNone) {
@@ -648,13 +649,24 @@ Err PSDBRenameNote(UInt16 index, const Char *newTitle, UInt16 *indexP)
         }
         if (err != errNone) {
             UInt16 restoredIndex;
-            if (PSDBCreateNote(oldTitle, bodyBuf, &restoredIndex) == errNone) {
-                PSDBSetCategory(restoredIndex, category);
+            Err restoreErr;
+
+            restoreErr = PSDBCreateNote(oldTitle, oldBodyBuf, &restoredIndex);
+            if (restoreErr == errNone) {
+                restoreErr = PSDBSetCategory(restoredIndex, category);
+            }
+            if (restoreErr != errNone) {
+                err = PS_ERR_RESTORE_FAILED;
             }
         }
     }
-    MemPtrFree(bodyBuf);
+    MemPtrFree(oldBodyBuf);
     return err;
+}
+
+Err PSDBRenameNote(UInt16 index, const Char *newTitle, UInt16 *indexP)
+{
+    return PSDBRenameWithBody(index, newTitle, NULL, indexP);
 }
 
 Err PSDBSaveNote(UInt16 index, const Char *title, const Char *body, UInt16 *indexP)
@@ -688,7 +700,7 @@ Err PSDBSaveNote(UInt16 index, const Char *title, const Char *body, UInt16 *inde
         return err;
     }
     if (StrCompare(oldKey, newKey) != 0) {
-        return PSDBRenameNote(index, title, indexP);
+        return PSDBRenameWithBody(index, title, body, indexP);
     }
     err = PSDBCheckDuplicate(title, index);
     if (err != errNone) {

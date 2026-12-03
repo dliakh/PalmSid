@@ -210,6 +210,27 @@ static void test_save_with_same_canonical_title_updates_body(void)
     assert(strcmp(body, "new") == 0);
 }
 
+static void test_save_rename_updates_body(void)
+{
+    UInt16 index;
+    UInt16 savedIndex;
+    UInt16 category;
+    Char title[PS_TITLE_MAX + 2];
+    Char body[PS_BODY_MAX + 1];
+
+    open_database();
+    assert(PSDBCreateNote("Old Name", "old body", &index) == errNone);
+    assert(PSDBSetCategory(index, 2) == errNone);
+
+    assert(PSDBSaveNote(index, "New Name", "new body", &savedIndex) == errNone);
+    assert(PSDBCount() == 1);
+    assert(PSDBLoadNote(savedIndex, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "New Name") == 0);
+    assert(strcmp(body, "new body") == 0);
+    assert(PSDBGetCategory(savedIndex, &category) == errNone);
+    assert(category == 2);
+}
+
 static void test_rename_duplicate_keeps_original_note(void)
 {
     UInt16 keepIndex;
@@ -304,6 +325,19 @@ static void test_rename_restores_original_after_transient_failure(void)
     assert(category == 3);
 }
 
+static void test_rename_reports_lost_original_when_restore_fails(void)
+{
+    UInt16 index;
+    UInt16 renamedIndex;
+
+    open_database();
+    assert(PSDBCreateNote("Original", "original body", &index) == errNone);
+
+    fake_dm_fail_new_record_after(0);
+    assert(PSDBRenameNote(index, "Renamed", &renamedIndex) == PS_ERR_RESTORE_FAILED);
+    assert(PSDBCount() == 0);
+}
+
 static void test_operations_reject_missing_database(void)
 {
     UInt16 index;
@@ -329,12 +363,14 @@ int main(void)
     test_duplicate_title_is_rejected();
     test_invalid_titles_and_oversized_body();
     test_save_rename_preserves_category();
+    test_save_rename_updates_body();
     test_save_with_same_canonical_title_updates_body();
     test_rename_duplicate_keeps_original_note();
     test_delete_note();
     test_reopen_preserves_categories();
     test_corrupt_appinfo_guard_resets_record_categories();
     test_rename_restores_original_after_transient_failure();
+    test_rename_reports_lost_original_when_restore_fails();
     test_operations_reject_missing_database();
     puts("database tests passed");
     return 0;

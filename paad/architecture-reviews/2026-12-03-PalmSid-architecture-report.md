@@ -132,6 +132,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** On rename failure, `PSDBRenameNote` tries to recreate the old note but ignores both recreate and category-restore errors, returning only the original error; callers cannot tell whether the original survived.
 - **Evidence:** `src/db.c:614-658`, especially `:640-654`
 - **Found by:** Error Handling & Observability
+- **Status:** Fixed
+- **Status reason:** Rename now returns `PS_ERR_RESTORE_FAILED` when the original note or its category cannot be restored; save-with-rename also writes the edited body
+- **Status date:** 2026-12-03 16:13 UTC
+- **Status commit:** ebd8611eb814bf7eb006f2ff5816b88ad95b3462
 
 ### [F-07] Device database layer has no host test seam
 - **Category:** 32 Missing or inadequate test coverage for critical paths
