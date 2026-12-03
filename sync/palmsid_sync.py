@@ -565,6 +565,32 @@ def choose_conflict_filename(vault, title, used):
     return candidate
 
 
+def choose_conflict_title(title, used_keys):
+    suffix = " (Palm Conflict)"
+    counter = 1
+    while True:
+        extra = "" if counter == 1 else " " + str(counter)
+        room = TITLE_MAX - len(encode_text(suffix)) - len(encode_text(extra))
+        base = decode_text(encode_text(title)[:room])
+        candidate = base + suffix + extra
+        key = validate_title(candidate)
+        if key not in used_keys:
+            return candidate
+        counter += 1
+
+
+def write_conflict_note(vault, note, used_filenames, used_keys, result):
+    conflict_name = choose_conflict_filename(vault, note.title, used_filenames)
+    conflict_note = note.clone()
+    conflict_note.title = choose_conflict_title(note.title, used_keys)
+    conflict_note.filename = conflict_name
+    used_filenames[conflict_name] = conflict_note.key
+    used_keys.add(conflict_note.key)
+    write_vault_note(vault, conflict_name, conflict_note, result)
+    result.conflicts += 1
+    return conflict_name
+
+
 def scan_vault(vault):
     if not vault.is_dir():
         raise SyncError("vault directory does not exist: %s" % vault)
@@ -707,6 +733,7 @@ def sync(vault, pdb_path, state_path):
     display_digests = {}
     next_state = {}
     keys = sorted(set(palm_notes) | set(vault_notes) | set(state_notes))
+    used_keys = set(keys)
 
     for key in keys:
         palm = palm_notes.get(key)
@@ -737,10 +764,7 @@ def sync(vault, pdb_path, state_path):
             active = palm.clone()
             active.filename = filename
             if palm_changed and vault_changed:
-                conflict_name = choose_conflict_filename(vault, palm.title, used_filenames)
-                write_vault_note(vault, conflict_name, palm, result)
-                used_filenames[conflict_name] = key
-                result.conflicts += 1
+                write_conflict_note(vault, palm, used_filenames, used_keys, result)
                 result.warnings.append("both sides changed %r; desktop kept and Palm conflict saved" % palm.title)
                 active = pdb_note_from_vault(vault_note, palm)
                 active.filename = filename
@@ -748,10 +772,7 @@ def sync(vault, pdb_path, state_path):
             elif palm_changed:
                 was_truncated = bool((baseline or {}).get("truncated") or palm.truncated)
                 if was_truncated:
-                    conflict_name = choose_conflict_filename(vault, palm.title, used_filenames)
-                    write_vault_note(vault, conflict_name, palm, result)
-                    used_filenames[conflict_name] = key
-                    result.conflicts += 1
+                    write_conflict_note(vault, palm, used_filenames, used_keys, result)
                     result.warnings.append("Palm edit of truncated %r saved as a conflict" % palm.title)
                     display_digest = baseline_content or vault_digest
                 else:

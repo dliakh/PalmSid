@@ -288,5 +288,30 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.read_markdown(path).body, "body")
 
 
+    def test_conflict_artifact_can_be_synced_again(self):
+        note = self.note("Repeat", "start")
+        path = self.write_note_file("repeat.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+
+        document, notes = self.pdb_notes()
+        palm = notes[note.key].clone()
+        palm.body = "palm change"
+        self.write_pdb([palm], document)
+        path.write_text(sync.render_note_text(self.note("Repeat", "desktop change")),
+                        encoding="utf-8", errors="surrogateescape")
+        first = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(first.conflicts, 1)
+        conflicts = [p for p in self.active_markdown() if "Palm Conflict" in p.name]
+        self.assertEqual(len(conflicts), 1)
+        self.assertEqual(self.read_markdown(conflicts[0]).title, "Repeat (Palm Conflict)")
+
+        second = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(second.conflicts, 0)
+        self.assertEqual(len(self.active_markdown()), 2)
+        document, notes = self.pdb_notes()
+        self.assertEqual(notes[note.key].body, "desktop change")
+
+
 if __name__ == "__main__":
     unittest.main()
