@@ -139,6 +139,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** The host test compiles only `engine.c` with a minimal shim; the shim lacks Data Manager support, leaving schema migration, record resize and write logic unexercised.
 - **Evidence:** `Makefile:114-115`; `tests/host/PalmOS.h:1-29`; `src/db.c:222-367`, `:564-713`
 - **Found by:** Security & Code Quality
+- **Status:** Fixed
+- **Status reason:** Added a fake Data Manager host shim and database tests covering schema migration, record resize and write paths
+- **Status date:** 2026-12-03 16:09 UTC
+- **Status commit:** cdd3d4671e933c0a0599c83cce8ce82bfb7c36f9
 
 ### [F-08] Device UI, navigation, Find/GoTo and lifecycle remain in one large module
 - **Category:** 2 God object
