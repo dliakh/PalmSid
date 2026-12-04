@@ -35,6 +35,7 @@ typedef UInt32 Err;
 #define dmHdrAttrAppInfoDirty 0x0004
 #define dmModeReadWrite 0x0003
 #define memIDHandle 1
+#define maxFindStrLen 16
 
 typedef struct AppInfoTag {
     UInt16 renamedCategories;
@@ -62,6 +63,8 @@ extern Char *StrNCopy(Char *target, const Char *source, Int16 count);
 extern Char *StrIToA(Char *string, Int32 value);
 extern void *MemMove(void *target, const void *source, size_t count);
 extern void *MemSet(void *target, UInt32 size, UInt8 value);
+extern Boolean TxtFindString(const Char *inSourceStr, const Char *inTargetStr,
+    UInt32 *outPos, UInt16 *outLength);
 
 extern MemHandle MemHandleNew(UInt32 size);
 extern void MemHandleFree(MemHandle handle);
@@ -108,5 +111,6 @@ extern UInt8 MemLocalIDKind(LocalID id);
 extern MemHandle MemLocalIDToGlobal(LocalID id, UInt16 cardNo);
 extern LocalID MemHandleToLocalID(MemHandle handle);
 extern void CategoryInitialize(AppInfoPtr appInfoP, UInt16 nameID);
+extern void CategoryGetName(DmOpenRef dbP, UInt16 index, Char *name);
 
 #endif

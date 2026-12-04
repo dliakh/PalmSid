@@ -688,3 +688,61 @@ void CategoryInitialize(AppInfoPtr appInfoP, UInt16 nameID)
     }
     appInfoP->lastUniqID = 128 + 3;
 }
+
+static int fake_fold(int c)
+{
+    if (c >= 'A' && c <= 'Z') {
+        return c + ('a' - 'A');
+    }
+    return c;
+}
+
+Boolean TxtFindString(const Char *inSourceStr, const Char *inTargetStr,
+    UInt32 *outPos, UInt16 *outLength)
+{
+    size_t sourceLen;
+    size_t targetLen;
+    size_t offset;
+
+    if (inSourceStr == NULL || inTargetStr == NULL ||
+            outPos == NULL || outLength == NULL) {
+        return false;
+    }
+    sourceLen = strlen(inSourceStr);
+    targetLen = strlen(inTargetStr);
+    if (targetLen == 0 || targetLen > sourceLen) {
+        return false;
+    }
+    for (offset = 0; offset + targetLen <= sourceLen; offset++) {
+        size_t index;
+
+        for (index = 0; index < targetLen; index++) {
+            if (fake_fold((unsigned char)inSourceStr[offset + index]) !=
+                    fake_fold((unsigned char)inTargetStr[index])) {
+                break;
+            }
+        }
+        if (index == targetLen) {
+            *outPos = (UInt32)offset;
+            *outLength = (UInt16)targetLen;
+            return true;
+        }
+    }
+    return false;
+}
+
+void CategoryGetName(DmOpenRef dbP, UInt16 index, Char *name)
+{
+    AppInfoPtr appInfoP;
+
+    if (name == NULL) {
+        return;
+    }
+    if (dbP != &gFakeDB || index >= dmRecNumCategories || gFakeDB.appInfoID == 0) {
+        name[0] = '\0';
+        return;
+    }
+    appInfoP = (AppInfoPtr)(unsigned long)gFakeDB.appInfoID;
+    strncpy(name, appInfoP->categoryLabels[index], dmCategoryLength - 1);
+    name[dmCategoryLength - 1] = '\0';
+}

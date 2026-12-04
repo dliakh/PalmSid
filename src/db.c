@@ -443,6 +443,51 @@ DmOpenRef PSDBDatabaseRef(void)
     return gNoteDB;
 }
 
+Err PSDBGetCategoryName(UInt16 category, Char *nameBuf, UInt16 nameCap)
+{
+    Char label[dmCategoryLength];
+    UInt16 copyLen;
+
+    if (gNoteDB == NULL || nameBuf == NULL || nameCap == 0) {
+        return PS_ERR_DATABASE;
+    }
+    CategoryGetName(gNoteDB, category, label);
+    copyLen = StrLen(label);
+    if (copyLen >= nameCap) {
+        copyLen = (UInt16)(nameCap - 1);
+    }
+    MemMove(nameBuf, label, copyLen);
+    nameBuf[copyLen] = '\0';
+    return errNone;
+}
+
+Err PSDBGetDatabaseIdentity(LocalID *dbIDP, UInt16 *cardNoP)
+{
+    if (gNoteDB == NULL || dbIDP == NULL || cardNoP == NULL) {
+        return PS_ERR_DATABASE;
+    }
+    return DmOpenDatabaseInfo(gNoteDB, dbIDP, NULL, NULL, cardNoP, NULL);
+}
+
+Err PSDBGetRecordInfo(UInt16 index, UInt16 *attributesP, UInt32 *uniqueIDP)
+{
+    if (gNoteDB == NULL) {
+        return PS_ERR_DATABASE;
+    }
+    if (index >= DmNumRecords(gNoteDB)) {
+        return PS_ERR_NOT_FOUND;
+    }
+    return DmRecordInfo(gNoteDB, index, attributesP, uniqueIDP, NULL);
+}
+
+Err PSDBFindRecordByID(UInt32 uniqueID, UInt16 *indexP)
+{
+    if (gNoteDB == NULL || indexP == NULL) {
+        return PS_ERR_DATABASE;
+    }
+    return DmFindRecordByID(gNoteDB, uniqueID, indexP);
+}
+
 UInt16 PSDBCount(void)
 {
     if (gNoteDB == NULL) {

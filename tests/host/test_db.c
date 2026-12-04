@@ -610,6 +610,72 @@ static void test_next_untitled_title_requires_room(void)
     PSDBClose();
 }
 
+static void test_category_name_helper(void)
+{
+    Char name[dmCategoryLength];
+
+    open_database();
+    assert(PSDBGetCategoryName(0, name, sizeof(name)) == errNone);
+    assert(strcmp(name, "Unfiled") == 0);
+    assert(PSDBGetCategoryName(1, name, sizeof(name)) == errNone);
+    assert(strcmp(name, "Work") == 0);
+    PSDBClose();
+}
+
+static void test_category_name_helper_respects_capacity(void)
+{
+    Char name[2];
+
+    open_database();
+    assert(PSDBGetCategoryName(1, name, sizeof(name)) == errNone);
+    assert(strlen(name) <= 1);
+    PSDBClose();
+}
+
+static void test_record_info_and_lookup_helpers(void)
+{
+    UInt16 index;
+    UInt16 found;
+    UInt16 attributes;
+    UInt32 uniqueID;
+
+    open_database();
+    assert(PSDBCreateNote("Hello", "world", &index) == errNone);
+    assert(PSDBGetRecordInfo(0, &attributes, &uniqueID) == errNone);
+    assert((attributes & dmRecAttrCategoryMask) == dmUnfiledCategory);
+    assert(PSDBFindRecordByID(uniqueID, &found) == errNone);
+    assert(found == 0);
+    assert(PSDBGetRecordInfo(1, &attributes, &uniqueID) == PS_ERR_NOT_FOUND);
+    assert(PSDBFindRecordByID(uniqueID + 1000, &found) == dmErrNotFound);
+    PSDBClose();
+}
+
+static void test_database_identity_helper(void)
+{
+    LocalID dbID;
+    UInt16 cardNo;
+
+    open_database();
+    assert(PSDBGetDatabaseIdentity(&dbID, &cardNo) == errNone);
+    PSDBClose();
+}
+
+static void test_helpers_reject_missing_database(void)
+{
+    Char name[dmCategoryLength];
+    LocalID dbID;
+    UInt16 cardNo;
+    UInt16 attributes;
+    UInt32 uniqueID;
+    UInt16 index;
+
+    PSDBClose();
+    assert(PSDBGetCategoryName(0, name, sizeof(name)) == PS_ERR_DATABASE);
+    assert(PSDBGetDatabaseIdentity(&dbID, &cardNo) == PS_ERR_DATABASE);
+    assert(PSDBGetRecordInfo(0, &attributes, &uniqueID) == PS_ERR_DATABASE);
+    assert(PSDBFindRecordByID(1, &index) == PS_ERR_DATABASE);
+}
+
 int main(void)
 {
     test_open_creates_schema();
@@ -643,6 +709,11 @@ int main(void)
     test_next_untitled_title_numbers_around_collisions();
     test_next_untitled_title_prefers_plain_name();
     test_next_untitled_title_requires_room();
+    test_category_name_helper();
+    test_category_name_helper_respects_capacity();
+    test_record_info_and_lookup_helpers();
+    test_database_identity_helper();
+    test_helpers_reject_missing_database();
     puts("database tests passed");
     return 0;
 }
