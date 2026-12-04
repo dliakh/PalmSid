@@ -364,6 +364,82 @@ class SyncTests(unittest.TestCase):
         self.assertFalse((self.vault / ".trash").exists())
 
 
+    def test_changed_note_rewrites_pdb_bytes(self):
+        note = self.note("Rewrite", "before")
+        path = self.write_note_file("rewrite.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+        before = self.pdb.read_bytes()
+
+        path.write_text(sync.render_note_text(self.note("Rewrite", "after")),
+                        encoding="utf-8", errors="surrogateescape")
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.pdb_writes, 1)
+        self.assertNotEqual(self.pdb.read_bytes(), before)
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].body, "after")
+
+    def test_no_change_sync_leaves_a_readable_pdb(self):
+        note = self.note("Stable", "body")
+        self.write_note_file("stable.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+        before = self.pdb.read_bytes()
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 0)
+        self.assertEqual(self.pdb.read_bytes(), before)
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].body, "body")
+
+
+class PackedRecordTests(unittest.TestCase):
+    def test_packed_record_round_trip(self):
+        note = sync.Note("Title", "line one\nline two")
+        raw = sync.pack_note(note)
+        self.assertEqual(sync.parse_packed_record(raw),
+                         ("Title", "line one\nline two"))
+
+    def test_alignment_padding_is_accepted(self):
+        note = sync.Note("Odd", "body")
+        raw = sync.pack_note(note)
+        self.assertEqual(len(raw) % 2, 1)
+        self.assertEqual(sync.parse_packed_record(raw + b"\x00"), ("Odd", "body"))
+
+    def test_missing_title_terminator_is_rejected(self):
+        with self.assertRaises(sync.SyncError):
+            sync.parse_packed_record(b"no terminator")
+
+    def test_missing_body_terminator_is_rejected(self):
+        with self.assertRaises(sync.SyncError):
+            sync.parse_packed_record(b"title\x00body")
+
+    def test_oversized_title_is_rejected(self):
+        raw = b"x" * (sync.TITLE_MAX + 1) + b"\x00\x00"
+        with self.assertRaises(sync.SyncError):
+            sync.parse_packed_record(raw)
+
+    def test_oversized_body_is_rejected(self):
+        raw = b"title\x00" + b"x" * (sync.BODY_MAX + 1) + b"\x00"
+        with self.assertRaises(sync.SyncError):
+            sync.parse_packed_record(raw)
+
+
+class FrontMatterFormatTests(unittest.TestCase):
+    def test_colon_hash_whitespace_and_newlines_are_quoted(self):
+        for value in ("has: colon", "has # hash", " padded ", "multi\nline", ""):
+            self.assertEqual(sync.format_front_value(value), json.dumps(value))
+
+    def test_plain_values_stay_unquoted(self):
+        self.assertEqual(sync.format_front_value("Plain Title"), "Plain Title")
+
+    def test_rendered_title_round_trips_through_parser(self):
+        note = sync.Note("Colon: Title", "body", "Work")
+        front = sync.parse_front_matter(sync.render_note_text(note))
+        self.assertEqual(front.values[sync.FRONT_TITLE], "Colon: Title")
+        self.assertEqual(front.values[sync.FRONT_CATEGORY], "Work")
+
+
 class TitleContractTests(unittest.TestCase):
     def header_define(self, name):
         text = APP_HEADER.read_text(encoding="utf-8")

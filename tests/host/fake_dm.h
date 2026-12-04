@@ -28,6 +28,7 @@ typedef struct FakeDBTag {
     int failNewHandleAfter;
     int failResizeAfter;
     int failSetRecordInfoAfter;
+    int failQueryAfter;
 } FakeDB;
 
 extern FakeDB gFakeDB;
@@ -42,5 +43,6 @@ void fake_dm_fail_next_new_record(void);
 void fake_dm_fail_new_handle_after(int count);
 void fake_dm_fail_resize_after(int count);
 void fake_dm_fail_set_record_info_after(int count);
+void fake_dm_fail_query_after(int count);
 
 #endif

@@ -520,6 +520,50 @@ Err PSDBGetTitle(UInt16 index, Char *titleBuf, UInt16 titleCap)
     return errNone;
 }
 
+UInt16 PSDBCollectTitles(UInt16 category, Char *titles, UInt16 titleStride,
+    UInt16 *indices, UInt16 capacity, UInt16 *skippedP)
+{
+    UInt16 total;
+    UInt16 index;
+    UInt16 count;
+    UInt16 skipped;
+    UInt16 recordCategory;
+    Err err;
+
+    if (skippedP != NULL) {
+        *skippedP = 0;
+    }
+    if (titles == NULL || indices == NULL || titleStride == 0) {
+        return 0;
+    }
+    total = PSDBCount();
+    count = 0;
+    skipped = 0;
+    for (index = 0; index < total && count < capacity; index++) {
+        if (category != dmAllCategories) {
+            err = PSDBGetCategory(index, &recordCategory);
+            if (err != errNone) {
+                skipped++;
+                continue;
+            }
+            if (recordCategory != category) {
+                continue;
+            }
+        }
+        err = PSDBGetTitle(index, titles + (UInt32)count * titleStride, titleStride);
+        if (err != errNone) {
+            skipped++;
+            continue;
+        }
+        indices[count] = index;
+        count++;
+    }
+    if (skippedP != NULL) {
+        *skippedP = skipped;
+    }
+    return count;
+}
+
 Err PSDBLoadNote(UInt16 index, Char *titleBuf, UInt16 titleCap, Char *bodyBuf, UInt16 bodyCap)
 {
     MemHandle recordH;

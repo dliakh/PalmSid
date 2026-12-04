@@ -11,6 +11,8 @@ UInt16 PSDBCount(void);
 Err PSDBGetCategory(UInt16 index, UInt16 *categoryP);
 Err PSDBSetCategory(UInt16 index, UInt16 category);
 Err PSDBGetTitle(UInt16 index, Char *titleBuf, UInt16 titleCap);
+UInt16 PSDBCollectTitles(UInt16 category, Char *titles, UInt16 titleStride,
+    UInt16 *indices, UInt16 capacity, UInt16 *skippedP);
 Err PSDBLoadNote(UInt16 index, Char *titleBuf, UInt16 titleCap, Char *bodyBuf, UInt16 bodyCap);
 Err PSDBFindByTitle(const Char *title, UInt16 *indexP);
 Err PSDBCreateNote(const Char *title, const Char *body, UInt16 *indexP);

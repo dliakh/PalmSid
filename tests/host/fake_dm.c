@@ -52,6 +52,7 @@ static void fake_db_clear(void)
     gFakeDB.failNewHandleAfter = -1;
     gFakeDB.failResizeAfter = -1;
     gFakeDB.failSetRecordInfoAfter = -1;
+    gFakeDB.failQueryAfter = -1;
 }
 
 void fake_dm_reset(void)
@@ -129,6 +130,11 @@ void fake_dm_fail_resize_after(int count)
 void fake_dm_fail_set_record_info_after(int count)
 {
     gFakeDB.failSetRecordInfoAfter = count;
+}
+
+void fake_dm_fail_query_after(int count)
+{
+    gFakeDB.failQueryAfter = count;
 }
 
 UInt16 StrLen(const Char *string)
@@ -445,6 +451,12 @@ Err DmSetRecordInfo(DmOpenRef dbP, UInt16 index, UInt16 *attrP,
 
 MemHandle DmQueryRecord(DmOpenRef dbP, UInt16 index)
 {
+    if (gFakeDB.failQueryAfter == 0) {
+        return NULL;
+    }
+    if (gFakeDB.failQueryAfter > 0) {
+        gFakeDB.failQueryAfter--;
+    }
     if (dbP != &gFakeDB || index >= gFakeDB.recordCount) {
         return NULL;
     }

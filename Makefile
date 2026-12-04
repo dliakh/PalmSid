@@ -66,6 +66,7 @@ install: build check-pilot-xfer
 test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db
 	./$(BUILD_DIR)/test_engine tests/contract/canonical_cases.tsv
 	./$(BUILD_DIR)/test_db
+	$(PYTHON) -m unittest discover -s tools -p 'test_*.py'
 
 sync-test:
 	$(PYTHON) -m unittest discover -s sync -p 'test_*.py'

@@ -477,6 +477,70 @@ static void test_canonical_roundtrip_through_db(void)
     PSDBClose();
 }
 
+static void test_collect_titles_lists_all_and_filters(void)
+{
+    UInt16 index;
+    UInt16 indices[4];
+    UInt16 skipped;
+    UInt16 count;
+    Char titles[4 * (PS_TITLE_MAX + 1)];
+
+    open_database();
+    assert(PSDBCreateNote("Alpha", "a", &index) == errNone);
+    assert(PSDBSetCategory(index, 2) == errNone);
+    assert(PSDBCreateNote("Beta", "b", &index) == errNone);
+    assert(PSDBCreateNote("Gamma", "c", &index) == errNone);
+    assert(PSDBSetCategory(index, 3) == errNone);
+
+    skipped = 99;
+    count = PSDBCollectTitles(dmAllCategories, titles, PS_TITLE_MAX + 1,
+        indices, 4, &skipped);
+    assert(count == 3);
+    assert(skipped == 0);
+    assert(strcmp(titles, "Alpha") == 0);
+    assert(strcmp(titles + (PS_TITLE_MAX + 1), "Beta") == 0);
+    assert(strcmp(titles + 2 * (PS_TITLE_MAX + 1), "Gamma") == 0);
+    assert(indices[0] == 0);
+    assert(indices[1] == 1);
+    assert(indices[2] == 2);
+
+    count = PSDBCollectTitles(2, titles, PS_TITLE_MAX + 1, indices, 4, &skipped);
+    assert(count == 1);
+    assert(skipped == 0);
+    assert(strcmp(titles, "Alpha") == 0);
+    assert(indices[0] == 0);
+
+    count = PSDBCollectTitles(dmAllCategories, titles, PS_TITLE_MAX + 1,
+        indices, 2, &skipped);
+    assert(count == 2);
+
+    PSDBClose();
+}
+
+static void test_collect_titles_counts_unreadable_records(void)
+{
+    UInt16 index;
+    UInt16 indices[2];
+    UInt16 skipped;
+    UInt16 count;
+    Char titles[2 * (PS_TITLE_MAX + 1)];
+
+    open_database();
+    assert(PSDBCreateNote("Readable", "a", &index) == errNone);
+    assert(PSDBCreateNote("Unreadable", "b", &index) == errNone);
+
+    fake_dm_fail_query_after(1);
+    skipped = 0;
+    count = PSDBCollectTitles(dmAllCategories, titles, PS_TITLE_MAX + 1,
+        indices, 2, &skipped);
+    assert(count == 1);
+    assert(skipped == 1);
+    assert(strcmp(titles, "Readable") == 0);
+    assert(indices[0] == 0);
+
+    PSDBClose();
+}
+
 int main(void)
 {
     test_open_creates_schema();
@@ -503,6 +567,8 @@ int main(void)
     test_operations_reject_missing_database();
     test_db_state_reset_across_operations();
     test_canonical_roundtrip_through_db();
+    test_collect_titles_lists_all_and_filters();
+    test_collect_titles_counts_unreadable_records();
     puts("database tests passed");
     return 0;
 }

@@ -382,11 +382,10 @@ static void PSRefreshMain(void)
     ListType *listP;
     ScrollBarPtr barP;
     FieldType *countP;
-    Char title[PS_TITLE_MAX + 2];
     UInt16 total;
-    UInt16 category;
     UInt16 index;
     UInt16 count;
+    UInt16 skipped;
     Int16 visible;
     Int16 maxValue;
     Int16 selectedRow;
@@ -411,21 +410,13 @@ static void PSRefreshMain(void)
             return;
         }
     }
-    count = 0;
-    for (index = 0; index < total; index++) {
-        if (gMainCategory != dmAllCategories) {
-            if (PSDBGetCategory(index, &category) != errNone || category != gMainCategory) {
-                continue;
-            }
-        }
-        if (PSDBGetTitle(index, title, sizeof(title)) != errNone) {
-            continue;
-        }
-        StrCopy(gListTitles + (UInt32)count * (PS_TITLE_MAX + 1), title);
-        gListChoices[count] = gListTitles + (UInt32)count * (PS_TITLE_MAX + 1);
-        gListIndices[count] = index;
-        count++;
+    skipped = 0;
+    count = PSDBCollectTitles(gMainCategory, gListTitles, PS_TITLE_MAX + 1,
+        gListIndices, total, &skipped);
+    for (index = 0; index < count; index++) {
+        gListChoices[index] = gListTitles + (UInt32)index * (PS_TITLE_MAX + 1);
     }
+    (void)skipped;
     gListCount = count;
     LstSetListChoices(listP, gListChoices, (Int16)count);
     visible = LstGetVisibleItems(listP);
