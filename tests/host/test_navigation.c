@@ -169,6 +169,52 @@ static void test_load_failure_is_returned(void)
     assert(loadCalls == 1);
 }
 
+static void test_failed_resolve_does_not_push_history(void)
+{
+    Boolean navigated;
+
+    reset_recorder();
+    resolveResult = PS_ERR_INVALID_LINK;
+    assert(PSNavFollowLink(&ops, "Target", "Current", &navigated)
+        == PS_ERR_INVALID_LINK);
+    assert(pushCalls == 0);
+}
+
+static void test_cancelled_create_does_not_push_history(void)
+{
+    Boolean navigated;
+
+    reset_recorder();
+    resolveResult = PS_ERR_NOT_FOUND;
+    confirmResult = false;
+    assert(PSNavFollowLink(&ops, "Target", "Current", &navigated) == errNone);
+    assert(pushCalls == 0);
+}
+
+static void test_create_failure_does_not_push_history(void)
+{
+    Boolean navigated;
+
+    reset_recorder();
+    resolveResult = PS_ERR_NOT_FOUND;
+    confirmResult = true;
+    createResult = PS_ERR_DUPLICATE_TITLE;
+    assert(PSNavFollowLink(&ops, "Target", "Current", &navigated)
+        == PS_ERR_DUPLICATE_TITLE);
+    assert(pushCalls == 0);
+}
+
+static void test_load_failure_does_not_push_history(void)
+{
+    Boolean navigated;
+
+    reset_recorder();
+    loadResult = PS_ERR_DATABASE;
+    assert(PSNavFollowLink(&ops, "Target", "Current", &navigated)
+        == PS_ERR_DATABASE);
+    assert(pushCalls == 0);
+}
+
 int main(void)
 {
     test_successful_follow_loads_and_navigates();
@@ -177,6 +223,10 @@ int main(void)
     test_confirmed_create_then_loads();
     test_create_failure_is_returned_without_loading();
     test_load_failure_is_returned();
+    test_failed_resolve_does_not_push_history();
+    test_cancelled_create_does_not_push_history();
+    test_create_failure_does_not_push_history();
+    test_load_failure_does_not_push_history();
     puts("navigation tests passed");
     return 0;
 }

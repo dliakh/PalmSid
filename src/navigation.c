@@ -13,7 +13,6 @@ Err PSNavFollowLink(const PSNavLinkOps *ops, const Char *target,
         || ops->load == NULL || ops->push == NULL || target == NULL) {
         return PS_ERR_DATABASE;
     }
-    ops->push(currentTitle);
     err = ops->resolve(target, &index);
     if (err == PS_ERR_NOT_FOUND) {
         if (ops->confirmCreate != NULL && !ops->confirmCreate(target)) {
@@ -28,6 +27,7 @@ Err PSNavFollowLink(const PSNavLinkOps *ops, const Char *target,
     if (err != errNone) {
         return err;
     }
+    ops->push(currentTitle);
     if (navigatedP != NULL) {
         *navigatedP = true;
     }

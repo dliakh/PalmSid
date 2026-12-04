@@ -3,6 +3,7 @@
 #include "app.h"
 #include "db.h"
 #include "engine.h"
+#include "navigation.h"
 #include "resource_ids.h"
 
 static Char gTitle[PS_TITLE_MAX + 2];
@@ -575,11 +576,33 @@ static void PSSelectNoteCategory(void)
     PSSetCategoryTriggerLabel(formP, NoteCategoryTrigger, gNoteCategory, gNoteCategoryName);
 }
 
+static Boolean PSConfirmCreateNote(const Char *target)
+{
+    return (Boolean)(FrmCustomAlert(AlertCreateNote, target, NULL, NULL) == 0);
+}
+
+static Err PSCreateNoteForNavigation(const Char *target, UInt16 *indexP)
+{
+    return PSDBCreateNote(target, "", indexP);
+}
+
+static Err PSLoadNoteForNavigation(UInt16 index)
+{
+    return PSLoadNote(index, true) ? errNone : PS_ERR_DATABASE;
+}
+
+static const PSNavLinkOps gNavLinkOps = {
+    PSEngResolveLink,
+    PSConfirmCreateNote,
+    PSCreateNoteForNavigation,
+    PSLoadNoteForNavigation,
+    PSNavPush
+};
+
 static void PSFollowLink(const Char *target)
 {
     Char targetCopy[PS_TITLE_MAX + 1];
     UInt16 savedIndex;
-    UInt16 targetIndex;
     Err err;
 
     if (target == NULL) {
@@ -592,19 +615,10 @@ static void PSFollowLink(const Char *target)
         PSShowError(err);
         return;
     }
-    PSNavPush(gTitle);
-    err = PSEngResolveLink(targetCopy, &targetIndex);
-    if (err == PS_ERR_NOT_FOUND) {
-        if (FrmCustomAlert(AlertCreateNote, targetCopy, NULL, NULL) != 0) {
-            return;
-        }
-        err = PSDBCreateNote(targetCopy, "", &targetIndex);
-    }
+    err = PSNavFollowLink(&gNavLinkOps, targetCopy, gTitle, NULL);
     if (err != errNone) {
         PSShowError(err);
-        return;
     }
-    PSLoadNote(targetIndex, true);
 }
 
 static void PSGoBack(void)
