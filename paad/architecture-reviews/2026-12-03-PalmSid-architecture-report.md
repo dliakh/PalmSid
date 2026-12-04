@@ -298,7 +298,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** `PSNewNote` now delegates candidate generation to the host-tested `PSDBNextUntitledTitle` in the DB layer, removing the duplicated prefix and hardcoded byte offset from the button handler.
 - **Status date:** 2026-12-04 14:58 UTC
-- **Status commit:** PENDING
+- **Status commit:** 7e322ac
 
 ### [F-24] Unreadable records silently disappear from the main list
 - **Category:** 20 Weak error handling strategy
