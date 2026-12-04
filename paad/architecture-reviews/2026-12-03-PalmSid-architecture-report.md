@@ -244,6 +244,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** Six `PS_ERR_*` values map to distinct alerts, but database, not-found, link, invalid-link, invalid-category and Data Manager errors all fall through to a generic "note could not be saved" alert.
 - **Evidence:** `src/app.h:28-39`; `src/main.c:129-151`; `src/app.rcp:78-153`
 - **Found by:** Error Handling & Observability
+- **Status:** Fixed
+- **Status reason:** Not-found, database/Data Manager, no-link, invalid-link, invalid-category and restore-failed errors now map to distinct alerts via the host-tested `PSAlertForError` table; only genuinely unknown errors fall back to the generic save alert.
+- **Status date:** 2026-12-04 14:53 UTC
+- **Status commit:** PENDING
 
 ### [F-19] Canceled or failed link navigation leaves a stale history entry
 - **Category:** 12 Hidden side effects

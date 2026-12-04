@@ -103,6 +103,41 @@ BEGIN
   BUTTONS "OK"
 END
 
+ALERT ID AlertNoteNotFound
+ERROR
+BEGIN
+  MESSAGE "The requested note was not found."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertDatabaseError
+ERROR
+BEGIN
+  MESSAGE "The database operation failed."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertInvalidLink
+ERROR
+BEGIN
+  MESSAGE "That link target is not valid."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertInvalidCategory
+ERROR
+BEGIN
+  MESSAGE "That category is not available."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertRestoreFailed
+ERROR
+BEGIN
+  MESSAGE "The original note title could not be restored."
+  BUTTONS "OK"
+END
+
 ALERT ID AlertNoLinks
 INFORMATION
 BEGIN

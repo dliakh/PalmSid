@@ -1,6 +1,7 @@
 #include <PalmOS.h>
 
 #include "app.h"
+#include "alerts.h"
 #include "db.h"
 #include "engine.h"
 #include "navigation.h"
@@ -129,23 +130,41 @@ static void PSSetField(FieldType *fieldP, const Char *text, UInt16 bufferCap)
 
 static void PSShowError(Err err)
 {
-    switch (err) {
-    case PS_ERR_DUPLICATE_TITLE:
+    switch (PSAlertForError(err)) {
+    case PS_ALERT_DUPLICATE_TITLE:
         FrmAlert(AlertDuplicateTitle);
         break;
-    case PS_ERR_BAD_TITLE:
-    case PS_ERR_TITLE_TOO_LONG:
+    case PS_ALERT_INVALID_TITLE:
         FrmAlert(AlertInvalidTitle);
         break;
-    case PS_ERR_BODY_TOO_LONG:
+    case PS_ALERT_BODY_TOO_LONG:
         FrmAlert(AlertBodyTooLong);
         break;
-    case PS_ERR_UNSUPPORTED_SCHEMA:
+    case PS_ALERT_NOTE_NOT_FOUND:
+        FrmAlert(AlertNoteNotFound);
+        break;
+    case PS_ALERT_DATABASE:
+        FrmAlert(AlertDatabaseError);
+        break;
+    case PS_ALERT_NO_LINKS:
+        FrmAlert(AlertNoLinks);
+        break;
+    case PS_ALERT_INVALID_LINK:
+        FrmAlert(AlertInvalidLink);
+        break;
+    case PS_ALERT_INVALID_CATEGORY:
+        FrmAlert(AlertInvalidCategory);
+        break;
+    case PS_ALERT_UNSUPPORTED_DATABASE:
         FrmAlert(AlertUnsupportedDatabase);
         break;
-    case PS_ERR_CORRUPT_DATABASE:
+    case PS_ALERT_CORRUPT_DATABASE:
         FrmAlert(AlertCorruptDatabase);
         break;
+    case PS_ALERT_RESTORE_FAILED:
+        FrmAlert(AlertRestoreFailed);
+        break;
+    case PS_ALERT_SAVE_FAILED:
     default:
         FrmAlert(AlertSaveFailed);
         break;

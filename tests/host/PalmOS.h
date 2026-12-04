@@ -22,10 +22,11 @@ typedef void *DmOpenRef;
 typedef UInt32 Err;
 #define errNone 0
 #define appErrorClass 0x8000
+#define dmErrorClass 0x0200
 #define dmMaxRecordIndex 0xffff
-#define dmErrMemError 0x1000
-#define dmErrNotFound 0x1001
-#define dmErrAlreadyExists 0x1002
+#define dmErrMemError (dmErrorClass | 1)
+#define dmErrNotFound (dmErrorClass | 7)
+#define dmErrAlreadyExists (dmErrorClass | 25)
 #define dmRecNumCategories 16
 #define dmCategoryLength 16
 #define dmRecAttrCategoryMask 0x000f
