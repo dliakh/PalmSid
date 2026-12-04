@@ -64,8 +64,10 @@ if [ -z "$VAULT" ] || [ -z "$PDB" ]; then
     exit 2
 fi
 
+PDB_NAME=$(basename -- "$PDB")
+
 if [ -n "$BACKUP_DIR" ]; then
-    SOURCE_PDB="$BACKUP_DIR/PalmSidDB.pdb"
+    SOURCE_PDB="$BACKUP_DIR/$PDB_NAME"
     if [ ! -f "$SOURCE_PDB" ]; then
         echo "sync.sh: missing $SOURCE_PDB" >&2
         exit 1
@@ -77,9 +79,9 @@ else
     }
     TEMP_DIR=$(mktemp -d)
     "$PILOT_XFER" -q -p "$PORT" -b "$TEMP_DIR"
-    SOURCE_PDB="$TEMP_DIR/PalmSidDB.pdb"
+    SOURCE_PDB="$TEMP_DIR/$PDB_NAME"
     if [ ! -f "$SOURCE_PDB" ]; then
-        echo "sync.sh: PalmSidDB.pdb was not found in the HotSync backup" >&2
+        echo "sync.sh: $PDB_NAME was not found in the HotSync backup" >&2
         exit 1
     fi
 fi
@@ -95,7 +97,7 @@ fi
 
 if [ -n "$BACKUP_DIR" ]; then
     mkdir -p "$BACKUP_DIR"
-    cp "$PDB" "$BACKUP_DIR/PalmSidDB.pdb"
+    cp "$PDB" "$BACKUP_DIR/$PDB_NAME"
 else
     "$PILOT_XFER" -q -p "$PORT" -i "$PDB"
 fi

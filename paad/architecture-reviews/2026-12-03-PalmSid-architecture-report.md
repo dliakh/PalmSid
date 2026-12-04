@@ -187,6 +187,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** The wrapper targets a user-specified local PDB path but always looks for and writes back the fixed HotSync backup filename, so non-default note sets cannot be transported correctly; the deferred plan lists parameterization.
 - **Evidence:** `sync/sync.sh:34-37`, `:68`, `:80`, `:98`; `docs/plans/2026-12-03-multiple-note-sets-future-milestone.md:148`
 - **Found by:** Structure & Boundaries, Coupling & Dependencies
+- **Status:** Fixed
+- **Status reason:** The wrapper now derives the device/backup database name from the basename of `--pdb` for both fetch and push, so non-default note sets are transported under their own name; the default `PalmSidDB.pdb` behavior is unchanged.
+- **Status date:** 2026-12-04 07:37 UTC
+- **Status commit:** PENDING
 
 ### [F-12] Implementation-level cycle between DB and engine modules
 - **Category:** 5 Circular dependencies
