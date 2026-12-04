@@ -50,6 +50,16 @@ class FindSdkTests(unittest.TestCase):
                 mock.patch.object(sdk, "roots_from_known_dirs", return_value=[]):
             self.assertIsNone(sdk.find_sdk("cc"))
 
+    def test_palmdev_prep_wins_over_hardcoded_sdk_directory(self):
+        with mock.patch.object(sdk, "known_roots", return_value=["/known"]), \
+                mock.patch.object(sdk, "roots_from_compiler", return_value=[]), \
+                mock.patch.object(sdk, "roots_from_palmdev_prep",
+                                  return_value=["/configured/sdk"]), \
+                mock.patch.object(sdk, "roots_from_known_dirs",
+                                  return_value=["/known/sdk-3.5"]), \
+                mock.patch.object(sdk, "is_sdk", return_value=True):
+            self.assertEqual(sdk.find_sdk("cc"), "/configured/sdk")
+
     def test_known_dirs_only_accepts_sdk_prefixed_installations(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
