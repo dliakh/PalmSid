@@ -254,7 +254,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Link navigation now resolves/creates and loads the target before pushing history, so canceled or failed navigation leaves no stale entry; load failures now surface an alert. Logic moved behind the host-tested `PSNavFollowLink` seam.
 - **Status date:** 2026-12-04 14:42 UTC
-- **Status commit:** 488d076
+- **Status commit:** 7771590
 
 ### [F-20] Invalid category policy differs across UI, DB and sync tool
 - **Category:** 34 Inconsistent error/logging conventions across services
