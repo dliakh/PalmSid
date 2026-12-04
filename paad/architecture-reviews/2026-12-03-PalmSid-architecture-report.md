@@ -317,6 +317,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** The suite mutates only the header version; bad magic, invalid AppInfo version/reserved, duplicate titles, truncated records and no-write guarantees for those branches are untested.
 - **Evidence:** `sync/test_sync.py:230-243`; `sync/palmsid_sync.py:234-314`
 - **Found by:** Security & Code Quality
+- **Status:** Fixed
+- **Status reason:** Added `read_pdb` rejection tests for bad magic, invalid AppInfo version/reserved fields, missing AppInfo, duplicate titles, and truncated header/record list, each asserting the PDB, vault and state are left untouched. Coverage landed in the safety-net commit.
+- **Status date:** 2026-12-04 15:02 UTC
+- **Status commit:** 3ec6855
 
 ### [F-26] Navigation history is bundled with the text/link engine
 - **Category:** 11 Low cohesion
