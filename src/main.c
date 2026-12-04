@@ -933,21 +933,13 @@ static void PSHandleLinkButton(void)
 static void PSNewNote(void)
 {
     Char candidate[PS_TITLE_MAX + 2];
-    UInt16 existingIndex;
     UInt16 newIndex;
-    UInt16 suffix;
     Err err;
 
-    StrCopy(candidate, "Untitled");
-    suffix = 1;
-    while (PSDBFindByTitle(candidate, &existingIndex) == errNone) {
-        suffix++;
-        StrCopy(candidate, "Untitled ");
-        StrIToA(candidate + 9, (Int32)suffix);
-        if (StrLen(candidate) > PS_TITLE_MAX) {
-            FrmAlert(AlertInvalidTitle);
-            return;
-        }
+    err = PSDBNextUntitledTitle(candidate, sizeof(candidate));
+    if (err != errNone) {
+        PSShowError(err);
+        return;
     }
     err = PSDBCreateNote(candidate, "", &newIndex);
     if (err != errNone) {
