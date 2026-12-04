@@ -202,6 +202,8 @@ def parse_packed_record(raw):
     second = raw.find(b"\x00", first + 1)
     if second < 0:
         raise SyncError("PDB record has no body terminator")
+    if raw[second + 1:].strip(b"\x00"):
+        raise SyncError("PDB record has data after the body terminator")
     title_raw = raw[:first]
     body_raw = raw[first + 1:second]
     if len(title_raw) > TITLE_MAX:

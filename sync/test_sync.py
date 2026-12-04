@@ -417,6 +417,20 @@ class PackedRecordTests(unittest.TestCase):
         self.assertEqual(len(raw) % 2, 1)
         self.assertEqual(sync.parse_packed_record(raw + b"\x00"), ("Odd", "body"))
 
+    def test_extra_zero_padding_is_accepted(self):
+        note = sync.Note("Padded", "body")
+        raw = sync.pack_note(note)
+        self.assertEqual(sync.parse_packed_record(raw + b"\x00\x00"),
+                         ("Padded", "body"))
+
+    def test_trailing_content_after_body_is_rejected(self):
+        with self.assertRaises(sync.SyncError):
+            sync.parse_packed_record(b"title\x00body\x00hidden")
+
+    def test_embedded_nul_does_not_silently_truncate_body(self):
+        with self.assertRaises(sync.SyncError):
+            sync.parse_packed_record(b"title\x00prefix\x00suffix\x00")
+
     def test_missing_title_terminator_is_rejected(self):
         with self.assertRaises(sync.SyncError):
             sync.parse_packed_record(b"no terminator")
