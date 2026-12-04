@@ -294,6 +294,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** Category/title lookup errors during list refresh are skipped without alert or log, so the count can shrink with no explanation.
 - **Evidence:** `src/main.c:415-423` (`continue` on `PSDBGetCategory`/`PSDBGetTitle` failure)
 - **Found by:** Error Handling & Observability
+- **Status:** Fixed
+- **Status reason:** Main-list record collection moved into `PSDBCollectTitles`, which reports records it could not read; `PSRefreshMain` now appends the skipped count to the list count field instead of dropping records silently.
+- **Status date:** 2026-12-04 08:14 UTC
+- **Status commit:** <fill-after-commit>
 
 ### [F-25] Sync tests cover only one `read_pdb` rejection branch
 - **Category:** 32 Missing or inadequate test coverage for critical paths

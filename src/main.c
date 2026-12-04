@@ -416,7 +416,6 @@ static void PSRefreshMain(void)
     for (index = 0; index < count; index++) {
         gListChoices[index] = gListTitles + (UInt32)index * (PS_TITLE_MAX + 1);
     }
-    (void)skipped;
     gListCount = count;
     LstSetListChoices(listP, gListChoices, (Int16)count);
     visible = LstGetVisibleItems(listP);
@@ -450,6 +449,11 @@ static void PSRefreshMain(void)
     }
     StrIToA(gCountText, (Int32)count);
     StrCat(gCountText, " notes");
+    if (skipped > 0) {
+        StrCat(gCountText, " (");
+        StrIToA(gCountText + StrLen(gCountText), (Int32)skipped);
+        StrCat(gCountText, " bad)");
+    }
     PSSetField(countP, gCountText, sizeof(gCountText));
     FldDrawField(countP);
     PSSetCategoryTriggerLabel(formP, MainCategoryTrigger, gMainCategory, gMainCategoryName);
