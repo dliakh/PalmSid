@@ -1196,7 +1196,6 @@ static void PSEventLoop(void)
 static void PSSearch(FindParamsPtr findParamsP)
 {
     Char words[maxFindStrLen + 1][maxFindStrLen + 1];
-    DmSearchStateType searchState;
     RectangleType bounds;
     UInt16 cardNo;
     LocalID dbID;
@@ -1205,6 +1204,7 @@ static void PSSearch(FindParamsPtr findParamsP)
     UInt16 matchPos;
     UInt16 matchField;
     UInt16 matchLen;
+    UInt16 titleLen;
     UInt32 recordSize;
     Boolean done;
     Boolean stopped;
@@ -1223,14 +1223,14 @@ static void PSSearch(FindParamsPtr findParamsP)
         findParamsP->more = false;
         return;
     }
-    err = DmGetNextDatabaseByTypeCreator(true, &searchState, PS_DB_TYPE, PS_DB_CREATOR,
-        true, &cardNo, &dbID);
+    err = PSDBOpenForSearch(&dbP);
     if (err != errNone) {
         findParamsP->more = false;
         return;
     }
-    dbP = DmOpenDatabase(cardNo, dbID, findParamsP->dbAccesMode);
-    if (dbP == NULL) {
+    err = PSDBGetDatabaseIdentity(&dbID, &cardNo);
+    if (err != errNone) {
+        PSDBCloseForSearch(dbP);
         findParamsP->more = false;
         return;
     }
@@ -1256,8 +1256,9 @@ static void PSSearch(FindParamsPtr findParamsP)
                 done = FindSaveMatch(findParamsP, recordNum, matchPos, matchField,
                     matchLen, cardNo, dbID);
                 if (!done) {
+                    titleLen = PSFindTitleLength(recordP, recordSize);
                     FindGetLineBounds(findParamsP, &bounds);
-                    WinDrawTruncChars(titleP, (Int16)StrLen(titleP),
+                    WinDrawTruncChars(titleP, (Int16)titleLen,
                         (Coord)(bounds.topLeft.x + 1), bounds.topLeft.y,
                         (Coord)(bounds.extent.x - 2));
                     findParamsP->lineNumber++;
@@ -1270,7 +1271,7 @@ static void PSSearch(FindParamsPtr findParamsP)
     if (!done && !stopped) {
         findParamsP->more = false;
     }
-    DmCloseDatabase(dbP);
+    PSDBCloseForSearch(dbP);
 }
 
 static Err PSStartApplication(void)

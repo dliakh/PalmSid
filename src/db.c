@@ -121,9 +121,18 @@ static void PSDBBodyFromRecord(const void *recordP, UInt32 recordSize, Char *bod
 static Err PSDBCanonicalFromRecord(const void *recordP, UInt32 recordSize, Char *keyBuf, UInt16 keyCap)
 {
     Char titleBuf[PS_TITLE_MAX + 2];
+    Err err;
 
+    if (keyBuf == NULL || keyCap == 0) {
+        return PS_ERR_BAD_TITLE;
+    }
+    MemSet(keyBuf, keyCap, 0);
     PSDBTitleFromRecord(recordP, recordSize, titleBuf, sizeof(titleBuf));
-    return PSEngCanonicalize(titleBuf, keyBuf, keyCap);
+    err = PSEngCanonicalize(titleBuf, keyBuf, keyCap);
+    if (err != errNone) {
+        keyBuf[0] = '\0';
+    }
+    return err;
 }
 
 static Int16 PSDBCompareRecords(void *record1, void *record2, Int16 other,
@@ -204,19 +213,6 @@ static Err PSDBCheckDuplicate(const Char *title, UInt16 skipIndex)
         }
     }
     return errNone;
-}
-
-static Err PSDBDatabaseInfo(UInt16 *cardNoP, LocalID *dbIDP, UInt16 *attributesP,
-    UInt16 *versionP, LocalID *appInfoIDP)
-{
-    Err err;
-
-    err = DmOpenDatabaseInfo(gNoteDB, dbIDP, NULL, NULL, cardNoP, NULL);
-    if (err != errNone) {
-        return err;
-    }
-    return DmDatabaseInfo(*cardNoP, *dbIDP, NULL, attributesP, versionP,
-        NULL, NULL, NULL, NULL, appInfoIDP, NULL, NULL, NULL);
 }
 
 static Err PSDBReadAppInfo(UInt16 cardNo, LocalID appInfoID, UInt16 *versionP)
@@ -334,8 +330,9 @@ static Err PSDBCreateCategoriesAppInfo(UInt16 cardNo, LocalID dbID, UInt16 attri
     return err;
 }
 
-static Err PSDBCheckSchema(void)
+static Err PSDBValidateDatabase(DmOpenRef dbP, Boolean allowMigration)
 {
+    Char name[32];
     UInt16 cardNo;
     LocalID dbID;
     LocalID appInfoID;
@@ -344,9 +341,17 @@ static Err PSDBCheckSchema(void)
     UInt16 appInfoVersion;
     Err err;
 
-    err = PSDBDatabaseInfo(&cardNo, &dbID, &attributes, &headerVersion, &appInfoID);
+    err = DmOpenDatabaseInfo(dbP, &dbID, NULL, NULL, &cardNo, NULL);
     if (err != errNone) {
         return err;
+    }
+    err = DmDatabaseInfo(cardNo, dbID, name, &attributes, &headerVersion,
+        NULL, NULL, NULL, NULL, &appInfoID, NULL, NULL, NULL);
+    if (err != errNone) {
+        return err;
+    }
+    if (StrCompare(name, PS_DB_NAME) != 0) {
+        return PS_ERR_DATABASE;
     }
     if (headerVersion > PS_DB_SCHEMA_CURRENT) {
         return PS_ERR_UNSUPPORTED_SCHEMA;
@@ -354,6 +359,9 @@ static Err PSDBCheckSchema(void)
     if (headerVersion == PS_DB_VERSION_LEGACY) {
         if (appInfoID != 0) {
             return PS_ERR_CORRUPT_DATABASE;
+        }
+        if (!allowMigration) {
+            return errNone;
         }
         err = PSDBMigrateRecordCategories();
         if (err != errNone) {
@@ -374,10 +382,13 @@ static Err PSDBCheckSchema(void)
     return errNone;
 }
 
+static Err PSDBCheckSchema(void)
+{
+    return PSDBValidateDatabase(gNoteDB, true);
+}
+
 Err PSDBOpen(void)
 {
-    LocalID dbID;
-    Char name[32];
     Err err;
 
     if (gNoteDB != NULL) {
@@ -393,20 +404,6 @@ Err PSDBOpen(void)
         if (gNoteDB == NULL) {
             return PS_ERR_DATABASE;
         }
-    }
-    err = DmOpenDatabaseInfo(gNoteDB, &dbID, NULL, NULL, NULL, NULL);
-    if (err != errNone) {
-        PSDBClose();
-        return err;
-    }
-    err = DmDatabaseInfo(0, dbID, name, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-    if (err != errNone) {
-        PSDBClose();
-        return err;
-    }
-    if (StrCompare(name, PS_DB_NAME) != 0) {
-        PSDBClose();
-        return PS_ERR_DATABASE;
     }
     err = PSDBCheckSchema();
     if (err != errNone) {
@@ -486,6 +483,36 @@ Err PSDBFindRecordByID(UInt32 uniqueID, UInt16 *indexP)
         return PS_ERR_DATABASE;
     }
     return DmFindRecordByID(gNoteDB, uniqueID, indexP);
+}
+
+Err PSDBOpenForSearch(DmOpenRef *dbPP)
+{
+    DmOpenRef dbP;
+    Err err;
+
+    if (dbPP == NULL) {
+        return PS_ERR_DATABASE;
+    }
+    *dbPP = NULL;
+    dbP = DmOpenDatabaseByTypeCreator(PS_DB_TYPE, PS_DB_CREATOR, dmModeReadOnly);
+    if (dbP == NULL) {
+        return PS_ERR_DATABASE;
+    }
+    err = PSDBValidateDatabase(dbP, false);
+    if (err != errNone) {
+        DmCloseDatabase(dbP);
+        return err;
+    }
+    *dbPP = dbP;
+    return errNone;
+}
+
+Err PSDBCloseForSearch(DmOpenRef dbP)
+{
+    if (dbP != NULL) {
+        DmCloseDatabase(dbP);
+    }
+    return errNone;
 }
 
 UInt16 PSDBCount(void)

@@ -676,6 +676,41 @@ static void test_helpers_reject_missing_database(void)
     assert(PSDBFindRecordByID(1, &index) == PS_ERR_DATABASE);
 }
 
+static void test_search_open_rejects_foreign_database(void)
+{
+    DmOpenRef dbP;
+
+    fake_dm_reset();
+    fake_dm_create("OtherDB", PS_DB_CREATOR, PS_DB_TYPE);
+    dbP = NULL;
+    assert(PSDBOpenForSearch(&dbP) == PS_ERR_DATABASE);
+    assert(dbP == NULL);
+    assert(PSDBCloseForSearch(dbP) == errNone);
+}
+
+static void test_search_open_rejects_unknown_creator(void)
+{
+    DmOpenRef dbP;
+
+    fake_dm_reset();
+    fake_dm_create(PS_DB_NAME, 'Xxxx', PS_DB_TYPE);
+    dbP = NULL;
+    assert(PSDBOpenForSearch(&dbP) == PS_ERR_DATABASE);
+    assert(dbP == NULL);
+}
+
+static void test_search_open_accepts_valid_database(void)
+{
+    DmOpenRef dbP;
+
+    open_database();
+    PSDBClose();
+    dbP = NULL;
+    assert(PSDBOpenForSearch(&dbP) == errNone);
+    assert(dbP != NULL);
+    assert(PSDBCloseForSearch(dbP) == errNone);
+}
+
 int main(void)
 {
     test_open_creates_schema();
@@ -714,6 +749,9 @@ int main(void)
     test_record_info_and_lookup_helpers();
     test_database_identity_helper();
     test_helpers_reject_missing_database();
+    test_search_open_rejects_foreign_database();
+    test_search_open_rejects_unknown_creator();
+    test_search_open_accepts_valid_database();
     puts("database tests passed");
     return 0;
 }

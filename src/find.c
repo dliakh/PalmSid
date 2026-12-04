@@ -12,6 +12,14 @@ static Boolean PSFindIsWordByte(UInt8 c)
         (c >= '0' && c <= '9') || c >= 0x80;
 }
 
+static UInt8 PSFindFold(UInt8 c)
+{
+    if (c >= 'A' && c <= 'Z') {
+        return (UInt8)(c + ('a' - 'A'));
+    }
+    return c;
+}
+
 static Boolean PSFindIsBoundary(const Char *textP, UInt32 pos)
 {
     if (pos == 0) {
@@ -62,44 +70,40 @@ UInt16 PSFindTitleLength(const Char *recordP, UInt32 recordSize)
     return (UInt16)length;
 }
 
-static Boolean PSFindWordInField(const Char *fieldP, const Char *wordP,
-    UInt16 *posP, UInt16 *lenP)
+static Boolean PSFindWordInField(const Char *fieldP, UInt16 fieldLen,
+    const Char *wordP, UInt16 *posP, UInt16 *lenP)
 {
-    UInt32 fieldLen;
-    UInt32 base;
-    UInt32 found;
-    UInt32 pos;
-    UInt16 length;
+    UInt16 wordLen;
+    UInt16 offset;
+    UInt16 index;
 
-    if (fieldP == NULL || wordP == NULL || wordP[0] == '\0' || posP == NULL || lenP == NULL) {
+    if (fieldP == NULL || wordP == NULL || wordP[0] == '\0' ||
+            posP == NULL || lenP == NULL) {
         return false;
     }
-    fieldLen = (UInt32)StrLen(fieldP);
-    base = 0;
-    while (base < fieldLen) {
-        if (!TxtFindString(fieldP + base, wordP, &found, &length)) {
-            return false;
+    wordLen = StrLen(wordP);
+    if (wordLen == 0 || wordLen > fieldLen) {
+        return false;
+    }
+    for (offset = 0; offset + wordLen <= fieldLen; offset++) {
+        for (index = 0; index < wordLen; index++) {
+            if (PSFindFold((UInt8)fieldP[offset + index]) !=
+                    PSFindFold((UInt8)wordP[index])) {
+                break;
+            }
         }
-        if (found > fieldLen - base || length > fieldLen - base - found) {
-            return false;
-        }
-        pos = base + found;
-        if (PSFindIsBoundary(fieldP, pos)) {
-            *posP = (UInt16)pos;
-            *lenP = length;
+        if (index == wordLen && PSFindIsBoundary(fieldP, offset)) {
+            *posP = offset;
+            *lenP = wordLen;
             return true;
         }
-        if (pos >= fieldLen) {
-            return false;
-        }
-        base = pos + 1;
     }
     return false;
 }
 
-static Boolean PSFindMatchRecord(const Char *titleP, const Char *bodyP,
-    Char words[][maxFindStrLen + 1], UInt16 wordCount, UInt16 *posP,
-    UInt16 *fieldP, UInt16 *lenP)
+static Boolean PSFindMatchRecord(const Char *titleP, UInt16 titleLen,
+    const Char *bodyP, UInt16 bodyLen, Char words[][maxFindStrLen + 1],
+    UInt16 wordCount, UInt16 *posP, UInt16 *fieldP, UInt16 *lenP)
 {
     UInt16 wordIndex;
     UInt16 pos;
@@ -107,9 +111,9 @@ static Boolean PSFindMatchRecord(const Char *titleP, const Char *bodyP,
     UInt16 field;
 
     for (wordIndex = 0; wordIndex < wordCount; wordIndex++) {
-        if (PSFindWordInField(titleP, words[wordIndex], &pos, &length)) {
+        if (PSFindWordInField(titleP, titleLen, words[wordIndex], &pos, &length)) {
             field = 0;
-        } else if (PSFindWordInField(bodyP, words[wordIndex], &pos, &length)) {
+        } else if (PSFindWordInField(bodyP, bodyLen, words[wordIndex], &pos, &length)) {
             field = 1;
         } else {
             return false;
@@ -129,15 +133,28 @@ Boolean PSFindRecordMatches(const void *recordP, UInt32 recordSize,
 {
     const Char *titleP;
     const Char *bodyP;
-    Char emptyBody[1];
-    UInt16 titleLen;
+    UInt32 titleLen;
+    UInt32 bodyRoom;
+    UInt32 bodyLen;
+    UInt32 index;
 
     if (recordP == NULL) {
         return false;
     }
-    emptyBody[0] = '\0';
     titleP = (const Char *)recordP;
     titleLen = PSFindTitleLength(titleP, recordSize);
-    bodyP = titleLen + 1 < recordSize ? titleP + titleLen + 1 : emptyBody;
-    return PSFindMatchRecord(titleP, bodyP, words, wordCount, posP, fieldP, lenP);
+    if (titleLen >= recordSize) {
+        return false;
+    }
+    bodyP = titleP + titleLen + 1;
+    bodyRoom = recordSize - titleLen - 1;
+    bodyLen = 0;
+    for (index = 0; index < bodyRoom; index++) {
+        if (bodyP[index] == '\0') {
+            bodyLen = index;
+            break;
+        }
+    }
+    return PSFindMatchRecord(titleP, (UInt16)titleLen, bodyP, (UInt16)bodyLen,
+        words, wordCount, posP, fieldP, lenP);
 }

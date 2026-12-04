@@ -34,6 +34,7 @@ typedef UInt32 Err;
 #define dmAllCategories 0xff
 #define dmHdrAttrAppInfoDirty 0x0004
 #define dmModeReadWrite 0x0003
+#define dmModeReadOnly 0x0001
 #define memIDHandle 1
 #define maxFindStrLen 16
 

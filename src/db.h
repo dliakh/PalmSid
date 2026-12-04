@@ -12,6 +12,8 @@ Err PSDBGetCategoryName(UInt16 category, Char *nameBuf, UInt16 nameCap);
 Err PSDBGetDatabaseIdentity(LocalID *dbIDP, UInt16 *cardNoP);
 Err PSDBGetRecordInfo(UInt16 index, UInt16 *attributesP, UInt32 *uniqueIDP);
 Err PSDBFindRecordByID(UInt32 uniqueID, UInt16 *indexP);
+Err PSDBOpenForSearch(DmOpenRef *dbPP);
+Err PSDBCloseForSearch(DmOpenRef dbP);
 UInt16 PSDBCount(void);
 Err PSDBGetCategory(UInt16 index, UInt16 *categoryP);
 Err PSDBSetCategory(UInt16 index, UInt16 category);

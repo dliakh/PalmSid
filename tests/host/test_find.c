@@ -162,6 +162,32 @@ static void test_record_matches_rejects_null(void)
     assert(!PSFindRecordMatches(NULL, 10, words, 1, &pos, &field, &length));
 }
 
+static void test_record_without_title_terminator_does_not_match(void)
+{
+    static const Char record[] = {'T', 'i', 't', 'l', 'e'};
+    Char words[1][maxFindStrLen + 1];
+    UInt16 pos;
+    UInt16 field;
+    UInt16 length;
+
+    assert(PSFindParseWords("title", words, 1) == 1);
+    assert(!PSFindRecordMatches(record, sizeof(record), words, 1,
+        &pos, &field, &length));
+}
+
+static void test_record_without_body_terminator_does_not_match_body(void)
+{
+    static const Char record[] = {'T', 'i', 't', 'l', 'e', '\0', 'B', 'o', 'd', 'y'};
+    Char words[1][maxFindStrLen + 1];
+    UInt16 pos;
+    UInt16 field;
+    UInt16 length;
+
+    assert(PSFindParseWords("body", words, 1) == 1);
+    assert(!PSFindRecordMatches(record, sizeof(record), words, 1,
+        &pos, &field, &length));
+}
+
 int main(void)
 {
     test_parse_words_splits_on_whitespace();
@@ -176,6 +202,8 @@ int main(void)
     test_record_matches_whole_word_only();
     test_record_matches_reports_first_word_position();
     test_record_matches_rejects_null();
+    test_record_without_title_terminator_does_not_match();
+    test_record_without_body_terminator_does_not_match_body();
     puts("find tests passed");
     return 0;
 }
