@@ -392,6 +392,17 @@ class SyncTests(unittest.TestCase):
         _, stored = self.pdb_notes()
         self.assertEqual(stored[note.key].body, "body")
 
+    def test_no_change_sync_does_not_rewrite_pdb(self):
+        note = self.note("Idempotent", "body")
+        self.write_note_file("idempotent.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+        before_mtime = self.pdb.stat().st_mtime_ns
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.pdb_writes, 0)
+        self.assertEqual(self.pdb.stat().st_mtime_ns, before_mtime)
+
 
 class PackedRecordTests(unittest.TestCase):
     def test_packed_record_round_trip(self):

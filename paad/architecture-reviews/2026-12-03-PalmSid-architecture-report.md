@@ -347,6 +347,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** `sync()` unconditionally calls `write_pdb`, so even a no-change run replaces the file and dirties its timestamp.
 - **Evidence:** `sync/palmsid_sync.py:396-448`, `:832-833`
 - **Found by:** Integration & Data
+- **Status:** Fixed
+- **Status reason:** `write_pdb` now serializes the payload, compares it with the existing file, and skips the replace when identical; `sync()` reports `pdb_writes = 0` for a no-op run.
+- **Status date:** 2026-12-04 08:17 UTC
+- **Status commit:** <fill-after-commit>
 
 ### [F-32] Dead sync/engine code and unreachable guards
 - **Category:** 31 Dead code / unused dependencies

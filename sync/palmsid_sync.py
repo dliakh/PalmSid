@@ -444,10 +444,14 @@ def write_pdb(path, document, notes):
         chunks.append(struct.pack(">IB3s", offset, attrs, uid.to_bytes(3, "big")))
     chunks.append(bytes(data))
     chunks.append(app_info)
+    payload = b"".join(chunks)
+    if path.exists() and path.read_bytes() == payload:
+        return False
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".palmsid-tmp")
-    temporary.write_bytes(b"".join(chunks))
+    temporary.write_bytes(payload)
     os.replace(str(temporary), str(path))
+    return True
 
 
 def format_front_value(value):
@@ -858,8 +862,8 @@ def sync(vault, pdb_path, state_path):
 
     if result.warnings:
         result.warnings.sort()
-    write_pdb(pdb_path, document, list(output_notes.values()))
-    result.pdb_writes = 1
+    wrote_pdb = write_pdb(pdb_path, document, list(output_notes.values()))
+    result.pdb_writes = 1 if wrote_pdb else 0
     return result
 
 
