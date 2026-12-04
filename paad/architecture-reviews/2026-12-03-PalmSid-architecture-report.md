@@ -190,7 +190,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** The wrapper now derives the device/backup database name from the basename of `--pdb` for both fetch and push, so non-default note sets are transported under their own name; the default `PalmSidDB.pdb` behavior is unchanged.
 - **Status date:** 2026-12-04 07:37 UTC
-- **Status commit:** PENDING
+- **Status commit:** be229b9
 
 ### [F-12] Implementation-level cycle between DB and engine modules
 - **Category:** 5 Circular dependencies
@@ -352,7 +352,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Added a stdlib unittest suite that drives `sync/sync.sh` with fake `PYTHON` and `pilot-xfer` executables, covering usage, unknown arguments, `--help`, missing backup databases, the backup-dir round trip and `--state` forwarding.
 - **Status date:** 2026-12-04 07:30 UTC
-- **Status commit:** 62243e6
+- **Status commit:** a5e081f
 
 ### [F-34] Layout validator can silently skip unrecognized object lines
 - **Category:** 32 Missing or inadequate test coverage for critical paths
