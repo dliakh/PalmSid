@@ -458,6 +458,18 @@ class FrontMatterFormatTests(unittest.TestCase):
     def test_plain_values_stay_unquoted(self):
         self.assertEqual(sync.format_front_value("Plain Title"), "Plain Title")
 
+    def test_yaml_indicator_values_are_quoted(self):
+        for value in ("*important*", "[Draft]", "- item", "&anchor", "!tag",
+                      "|block", ">fold", "%dir", "@at", "`tick", "~null",
+                      "?key", "{map}"):
+            self.assertEqual(sync.format_front_value(value), json.dumps(value))
+
+    def test_indicator_title_round_trips_through_parser(self):
+        note = sync.Note("*important*", "body", "[Draft]")
+        front = sync.parse_front_matter(sync.render_note_text(note))
+        self.assertEqual(front.values[sync.FRONT_TITLE], "*important*")
+        self.assertEqual(front.values[sync.FRONT_CATEGORY], "[Draft]")
+
     def test_rendered_title_round_trips_through_parser(self):
         note = sync.Note("Colon: Title", "body", "Work")
         front = sync.parse_front_matter(sync.render_note_text(note))

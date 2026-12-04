@@ -459,6 +459,8 @@ def write_pdb(path, document, notes):
 def format_front_value(value):
     if value == "" or value != value.strip() or any(char in value for char in ":#\r\n"):
         return json.dumps(value, ensure_ascii=True)
+    if value[0] in "-?:,[]{}#&*!|>'\"%@`~":
+        return json.dumps(value, ensure_ascii=True)
     return value
 
 
