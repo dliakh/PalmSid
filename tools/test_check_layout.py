@@ -107,6 +107,63 @@ class CheckLayoutSafetyNetTests(unittest.TestCase):
         self.assertEqual(values["PS_TITLE_MAX"], 80)
         self.assertEqual(values["PS_BODY_MAX"], 4096)
 
+    def test_parse_constants_tolerates_whitespace_variants(self):
+        header = "\n".join([
+            "  #  define PS_TITLE_MAX\t80  ",
+            "\t#define\tPS_BODY_MAX\t4096",
+            "#define PS_VISIBLE_ITEMS  11",
+            "#define PS_SEPARATOR_X1   2",
+            "#define PS_SEPARATOR_X2   158",
+            "#define PS_SEPARATOR_Y    30",
+            "",
+        ])
+        values = check_layout.parse_constants(header)
+        self.assertEqual(values["PS_TITLE_MAX"], 80)
+        self.assertEqual(values["PS_BODY_MAX"], 4096)
+
+    def test_parse_constants_evaluates_integer_expressions(self):
+        header = "\n".join([
+            "#define PS_TITLE_MAX (40 * 2)",
+            "#define PS_BODY_MAX (0x1000)",
+            "#define PS_VISIBLE_ITEMS (10 + 1)",
+            "#define PS_SEPARATOR_X1 2",
+            "#define PS_SEPARATOR_X2 158",
+            "#define PS_SEPARATOR_Y 30",
+            "",
+        ])
+        values = check_layout.parse_constants(header)
+        self.assertEqual(values["PS_TITLE_MAX"], 80)
+        self.assertEqual(values["PS_BODY_MAX"], 4096)
+        self.assertEqual(values["PS_VISIBLE_ITEMS"], 11)
+
+    def test_parse_constants_handles_line_continuation(self):
+        header = "\n".join([
+            "#define PS_TITLE_MAX \\",
+            "    80",
+            "#define PS_BODY_MAX 4096",
+            "#define PS_VISIBLE_ITEMS 11",
+            "#define PS_SEPARATOR_X1 2",
+            "#define PS_SEPARATOR_X2 158",
+            "#define PS_SEPARATOR_Y 30",
+            "",
+        ])
+        values = check_layout.parse_constants(header)
+        self.assertEqual(values["PS_TITLE_MAX"], 80)
+
+    def test_parse_constants_rejects_conflicting_duplicates(self):
+        header = "\n".join([
+            "#define PS_TITLE_MAX 80",
+            "#define PS_TITLE_MAX 81",
+            "#define PS_BODY_MAX 4096",
+            "#define PS_VISIBLE_ITEMS 11",
+            "#define PS_SEPARATOR_X1 2",
+            "#define PS_SEPARATOR_X2 158",
+            "#define PS_SEPARATOR_Y 30",
+            "",
+        ])
+        with self.assertRaises(SystemExit):
+            check_layout.parse_constants(header)
+
 
 if __name__ == "__main__":
     unittest.main()

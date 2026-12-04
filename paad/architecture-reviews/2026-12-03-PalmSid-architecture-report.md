@@ -349,6 +349,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** The tool reads `src/app.h` as text and extracts numeric constants with a regex, so a formatting change can silently break validation.
 - **Evidence:** `tools/check_layout.py:29-37` (`parse_constants`), `:245-247`
 - **Found by:** Coupling & Dependencies
+- **Status:** Fixed
+- **Status reason:** `parse_constants` now removes line continuations and C comments, accepts flexible whitespace, evaluates integer expressions, and rejects conflicting duplicate definitions instead of silently taking the first match.
+- **Status date:** 2026-12-04 15:07 UTC
+- **Status commit:** PENDING
 
 ### [F-30] AppInfo unique IDs and rename flags are regenerated on every sync
 - **Category:** 17 No clear ownership of data
