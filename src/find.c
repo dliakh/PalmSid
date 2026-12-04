@@ -1,10 +1,7 @@
 #include "app.h"
+#include "db.h"
+#include "engine.h"
 #include "find.h"
-
-static Boolean PSFindIsSpace(UInt8 c)
-{
-    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == 0x0b;
-}
 
 static Boolean PSFindIsWordByte(UInt8 c)
 {
@@ -44,7 +41,7 @@ UInt16 PSFindParseWords(const Char *sourceP,
     }
     while (sourceP[index] != '\0' && count < maxWords) {
         c = (UInt8)sourceP[index++];
-        if (PSFindIsSpace(c)) {
+        if (PSEngIsSpace(c)) {
             if (length > 0) {
                 words[count][length] = '\0';
                 count++;
@@ -59,15 +56,6 @@ UInt16 PSFindParseWords(const Char *sourceP,
         count++;
     }
     return count;
-}
-
-UInt16 PSFindTitleLength(const Char *recordP, UInt32 recordSize)
-{
-    UInt32 length;
-
-    for (length = 0; length < recordSize && recordP[length] != '\0'; length++) {
-    }
-    return (UInt16)length;
 }
 
 static Boolean PSFindWordInField(const Char *fieldP, UInt16 fieldLen,
@@ -142,7 +130,7 @@ Boolean PSFindRecordMatches(const void *recordP, UInt32 recordSize,
         return false;
     }
     titleP = (const Char *)recordP;
-    titleLen = PSFindTitleLength(titleP, recordSize);
+    titleLen = PSDBTitleLength(titleP, recordSize);
     if (titleLen >= recordSize) {
         return false;
     }

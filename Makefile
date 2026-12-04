@@ -128,8 +128,8 @@ $(BUILD_DIR)/test_alerts: tests/host/test_alerts.c src/alerts.c src/alerts.h src
 $(BUILD_DIR)/test_navigation: tests/host/test_navigation.c src/navigation.c src/navigation.h src/app.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_navigation.c src/navigation.c -o $@
 
-$(BUILD_DIR)/test_find: tests/host/test_find.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/find.c src/find.h src/app.h | $(BUILD_DIR)
-	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_find.c tests/host/fake_dm.c src/find.c -o $@
+$(BUILD_DIR)/test_find: tests/host/test_find.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/find.c src/find.h src/db.c src/db.h src/engine.c src/engine.h src/app.h | $(BUILD_DIR)
+	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_find.c tests/host/fake_dm.c src/find.c src/db.c src/engine.c -o $@
 
 emulate run: build check-emulator
 	"$(EMULATOR)" $(EMU_ARGS) $(if $(ROM_IMAGE),-rom "$(ROM_IMAGE)",) -load_apps "$(abspath $(PRC))" -run_app "$(APP_NAME)"

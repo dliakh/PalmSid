@@ -56,20 +56,6 @@ static void test_parse_words_truncates_long_word(void)
     assert(strlen(words[0]) == (size_t)maxFindStrLen);
 }
 
-static void test_title_length_stops_at_terminator(void)
-{
-    static const Char record[] = "Title\0Body\0";
-
-    assert(PSFindTitleLength(record, sizeof(record) - 1) == 5);
-}
-
-static void test_title_length_is_bounded(void)
-{
-    static const Char record[] = "NoTerminator";
-
-    assert(PSFindTitleLength(record, 5) == 5);
-}
-
 static void test_record_matches_word_in_title(void)
 {
     static const Char record[] = "Hello\0world\0";
@@ -194,8 +180,6 @@ int main(void)
     test_parse_words_ignores_null_and_empty();
     test_parse_words_respects_max_words();
     test_parse_words_truncates_long_word();
-    test_title_length_stops_at_terminator();
-    test_title_length_is_bounded();
     test_record_matches_word_in_title();
     test_record_matches_word_in_body();
     test_record_matches_requires_every_word();

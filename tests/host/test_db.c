@@ -35,6 +35,20 @@ static void add_raw_note(const char *title, const char *body)
         (UInt32)bodyLength + 1U, dmUnfiledCategory) != NULL);
 }
 
+static void test_title_length_stops_at_terminator(void)
+{
+    static const Char record[] = "Title\0Body\0";
+
+    assert(PSDBTitleLength(record, sizeof(record) - 1) == 5);
+}
+
+static void test_title_length_is_bounded(void)
+{
+    static const Char record[] = "NoTerminator";
+
+    assert(PSDBTitleLength(record, 5) == 5);
+}
+
 static void test_open_creates_schema(void)
 {
     open_database();
@@ -713,6 +727,8 @@ static void test_search_open_accepts_valid_database(void)
 
 int main(void)
 {
+    test_title_length_stops_at_terminator();
+    test_title_length_is_bounded();
     test_open_creates_schema();
     test_open_reuses_existing_database();
     test_legacy_database_is_migrated();

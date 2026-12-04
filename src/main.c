@@ -1256,7 +1256,7 @@ static void PSSearch(FindParamsPtr findParamsP)
                 done = FindSaveMatch(findParamsP, recordNum, matchPos, matchField,
                     matchLen, cardNo, dbID);
                 if (!done) {
-                    titleLen = PSFindTitleLength(recordP, recordSize);
+                    titleLen = PSDBTitleLength(recordP, recordSize);
                     FindGetLineBounds(findParamsP, &bounds);
                     WinDrawTruncChars(titleP, (Int16)titleLen,
                         (Coord)(bounds.topLeft.x + 1), bounds.topLeft.y,
