@@ -272,6 +272,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** With `set -u`, a final option without a value triggers an unbound-variable error, but the `EXIT` trap runs successful cleanup and the shell returns status 0; automation can treat an invalid invocation as success.
 - **Evidence:** `sync/sync.sh:2`, `:21-28`, `:30-49`
 - **Found by:** Error Handling & Observability
+- **Status:** Fixed
+- **Status reason:** Value-taking options now check for a following argument before use, print a clear "missing value" error and exit 2 instead of reporting success.
+- **Status date:** 2026-12-04 07:39 UTC
+- **Status commit:** PENDING
 
 ### [F-23] Untitled-name generation duplicates filename collision policy
 - **Category:** 25 Business logic in the UI

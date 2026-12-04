@@ -7,6 +7,15 @@ Usage: sync.sh --vault DIR --pdb PATH [--state PATH] [--port PORT] [--backup-dir
 EOF
 }
 
+need_value() {
+    # $1 is the remaining argument count, $2 the option that needs a value.
+    if [ "$1" -lt 2 ]; then
+        echo "sync.sh: missing value for $2" >&2
+        usage
+        exit 2
+    fi
+}
+
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PYTHON=${PYTHON:-python3}
 PILOT_XFER=${PILOT_XFER:-pilot-xfer}
@@ -28,22 +37,27 @@ trap cleanup EXIT INT TERM
 while [ $# -gt 0 ]; do
     case "$1" in
         --vault)
+            need_value "$#" "--vault"
             VAULT=$2
             shift 2
             ;;
         --pdb)
+            need_value "$#" "--pdb"
             PDB=$2
             shift 2
             ;;
         --state)
+            need_value "$#" "--state"
             STATE=$2
             shift 2
             ;;
         --port)
+            need_value "$#" "--port"
             PORT=$2
             shift 2
             ;;
         --backup-dir)
+            need_value "$#" "--backup-dir"
             BACKUP_DIR=$2
             shift 2
             ;;
