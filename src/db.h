@@ -17,6 +17,7 @@ UInt16 PSDBCollectTitles(UInt16 category, Char *titles, UInt16 titleStride,
 UInt32 PSDBTitleLength(const void *recordP, UInt32 recordSize);
 Err PSDBLoadNote(UInt16 index, Char *titleBuf, UInt16 titleCap, Char *bodyBuf, UInt16 bodyCap);
 Err PSDBFindByTitle(const Char *title, UInt16 *indexP);
+Err PSDBNextUntitledTitle(Char *titleBuf, UInt16 titleCap);
 Err PSDBCreateNote(const Char *title, const Char *body, UInt16 *indexP);
 Err PSDBSaveNote(UInt16 index, const Char *title, const Char *body, UInt16 *indexP);
 Err PSDBDeleteNote(UInt16 index);

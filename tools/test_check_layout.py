@@ -78,5 +78,35 @@ class CheckLayoutSafetyNetTests(unittest.TestCase):
                     check_layout.main()
 
 
+    def test_parse_constants_rejects_commented_out_definition(self):
+        header = "\n".join([
+            "/* #define PS_TITLE_MAX 80 */",
+            "#define PS_BODY_MAX 4096",
+            "#define PS_VISIBLE_ITEMS 11",
+            "#define PS_SEPARATOR_X1 2",
+            "#define PS_SEPARATOR_X2 158",
+            "#define PS_SEPARATOR_Y 30",
+            "",
+        ])
+        with self.assertRaises(SystemExit):
+            check_layout.parse_constants(header)
+
+    def test_parse_constants_ignores_commented_duplicate(self):
+        header = "\n".join([
+            "/* #define PS_TITLE_MAX 999 */",
+            "// #define PS_BODY_MAX 1",
+            "#define PS_TITLE_MAX 80",
+            "#define PS_BODY_MAX 4096",
+            "#define PS_VISIBLE_ITEMS 11",
+            "#define PS_SEPARATOR_X1 2",
+            "#define PS_SEPARATOR_X2 158",
+            "#define PS_SEPARATOR_Y 30",
+            "",
+        ])
+        values = check_layout.parse_constants(header)
+        self.assertEqual(values["PS_TITLE_MAX"], 80)
+        self.assertEqual(values["PS_BODY_MAX"], 4096)
+
+
 if __name__ == "__main__":
     unittest.main()

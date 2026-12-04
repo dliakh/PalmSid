@@ -622,6 +622,32 @@ Err PSDBFindByTitle(const Char *title, UInt16 *indexP)
     return PS_ERR_NOT_FOUND;
 }
 
+Err PSDBNextUntitledTitle(Char *titleBuf, UInt16 titleCap)
+{
+    Char candidate[PS_TITLE_MAX + 2];
+    UInt16 existingIndex;
+    UInt16 suffix;
+
+    if (titleBuf == NULL || titleCap == 0) {
+        return PS_ERR_DATABASE;
+    }
+    StrCopy(candidate, "Untitled");
+    suffix = 1;
+    while (PSDBFindByTitle(candidate, &existingIndex) == errNone) {
+        suffix++;
+        StrCopy(candidate, "Untitled ");
+        StrIToA(candidate + StrLen(candidate), (Int32)suffix);
+        if (StrLen(candidate) > PS_TITLE_MAX) {
+            return PS_ERR_TITLE_TOO_LONG;
+        }
+    }
+    if ((UInt32)StrLen(candidate) + 1UL > (UInt32)titleCap) {
+        return PS_ERR_TITLE_TOO_LONG;
+    }
+    StrCopy(titleBuf, candidate);
+    return errNone;
+}
+
 Err PSDBCreateNote(const Char *title, const Char *body, UInt16 *indexP)
 {
     Err err;

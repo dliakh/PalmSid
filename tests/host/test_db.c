@@ -572,6 +572,44 @@ static void test_reset_reopens_database(void)
     PSDBClose();
 }
 
+static void test_next_untitled_title_numbers_around_collisions(void)
+{
+    Char title[PS_TITLE_MAX + 2];
+    UInt16 index;
+
+    open_database();
+    assert(PSDBNextUntitledTitle(title, sizeof(title)) == errNone);
+    assert(strcmp(title, "Untitled") == 0);
+    assert(PSDBCreateNote("Untitled", "one", &index) == errNone);
+    assert(PSDBNextUntitledTitle(title, sizeof(title)) == errNone);
+    assert(strcmp(title, "Untitled 2") == 0);
+    assert(PSDBCreateNote("Untitled 2", "two", &index) == errNone);
+    assert(PSDBNextUntitledTitle(title, sizeof(title)) == errNone);
+    assert(strcmp(title, "Untitled 3") == 0);
+    PSDBClose();
+}
+
+static void test_next_untitled_title_prefers_plain_name(void)
+{
+    Char title[PS_TITLE_MAX + 2];
+    UInt16 index;
+
+    open_database();
+    assert(PSDBCreateNote("Untitled 2", "two", &index) == errNone);
+    assert(PSDBNextUntitledTitle(title, sizeof(title)) == errNone);
+    assert(strcmp(title, "Untitled") == 0);
+    PSDBClose();
+}
+
+static void test_next_untitled_title_requires_room(void)
+{
+    Char title[4];
+
+    open_database();
+    assert(PSDBNextUntitledTitle(title, sizeof(title)) == PS_ERR_TITLE_TOO_LONG);
+    PSDBClose();
+}
+
 int main(void)
 {
     test_open_creates_schema();
@@ -602,6 +640,9 @@ int main(void)
     test_collect_titles_counts_unreadable_records();
     test_title_length_helper();
     test_reset_reopens_database();
+    test_next_untitled_title_numbers_around_collisions();
+    test_next_untitled_title_prefers_plain_name();
+    test_next_untitled_title_requires_room();
     puts("database tests passed");
     return 0;
 }

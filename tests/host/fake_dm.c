@@ -173,6 +173,34 @@ Char *StrCopy(Char *target, const Char *source)
     return result;
 }
 
+Char *StrIToA(Char *string, Int32 value)
+{
+    Char digits[12];
+    UInt16 count;
+    UInt32 magnitude;
+    Boolean negative;
+
+    count = 0;
+    negative = value < 0;
+    if (negative) {
+        magnitude = (UInt32)(-(value + 1)) + 1U;
+    } else {
+        magnitude = (UInt32)value;
+    }
+    do {
+        digits[count++] = (Char)('0' + (magnitude % 10U));
+        magnitude /= 10U;
+    } while (magnitude != 0U);
+    if (negative) {
+        *string++ = '-';
+    }
+    while (count > 0) {
+        *string++ = digits[--count];
+    }
+    *string = '\0';
+    return string;
+}
+
 Char *StrNCopy(Char *target, const Char *source, Int16 count)
 {
     Int16 index;

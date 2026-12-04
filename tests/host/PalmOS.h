@@ -9,6 +9,7 @@ typedef signed char Int8;
 typedef unsigned short UInt16;
 typedef signed short Int16;
 typedef unsigned int UInt32;
+typedef signed int Int32;
 typedef unsigned char Boolean;
 typedef unsigned long LocalID;
 typedef void *MemHandle;
@@ -57,6 +58,7 @@ extern UInt16 StrLen(const Char *string);
 extern Int16 StrCompare(const Char *first, const Char *second);
 extern Char *StrCopy(Char *target, const Char *source);
 extern Char *StrNCopy(Char *target, const Char *source, Int16 count);
+extern Char *StrIToA(Char *string, Int32 value);
 extern void *MemMove(void *target, const void *source, size_t count);
 extern void *MemSet(void *target, UInt32 size, UInt8 value);
 

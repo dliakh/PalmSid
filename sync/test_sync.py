@@ -69,6 +69,20 @@ class SyncTests(unittest.TestCase):
     def load_state(self):
         return json.loads(self.state.read_text(encoding="utf-8"))
 
+    def app_info_offset(self, data):
+        return struct.unpack_from(">I", data, 52)[0]
+
+    def assert_sync_rejects_without_writing(self, data, vault_name, message):
+        self.pdb.write_bytes(data)
+        before_pdb = bytes(data)
+        before_vault = (self.vault / vault_name).read_bytes()
+        with self.assertRaises(sync.SyncError) as raised:
+            sync.sync(self.vault, self.pdb, self.state)
+        self.assertIn(message, str(raised.exception))
+        self.assertEqual(self.pdb.read_bytes(), before_pdb)
+        self.assertEqual((self.vault / vault_name).read_bytes(), before_vault)
+        self.assertFalse(self.state.exists())
+
     def test_round_trip_markdown_to_pdb_to_markdown(self):
         original = self.note("Hello", "line one\nline two\n")
         path = self.write_note_file("hello.md", original)
@@ -246,6 +260,78 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.pdb.read_bytes(), before)
         self.assertEqual((self.vault / "future.md").read_bytes(), vault_before)
         self.assertFalse(self.state.exists())
+
+    def test_bad_database_name_refuses_before_writing(self):
+        note = self.note("Guard", "body")
+        self.write_note_file("guard.md", note)
+        self.write_pdb([note])
+        data = bytearray(self.pdb.read_bytes())
+        data[0:8] = b"NotHere\x00"
+        self.assert_sync_rejects_without_writing(
+            data, "guard.md", "not a PalmSidDB database")
+
+    def test_bad_app_info_guard_refuses_before_writing(self):
+        note = self.note("Guard", "body")
+        self.write_note_file("guard.md", note)
+        self.write_pdb([note])
+        data = bytearray(self.pdb.read_bytes())
+        info = self.app_info_offset(data)
+        data[info + sync.APP_INFO_BASE_SIZE:info + sync.APP_INFO_BASE_SIZE + 4] = b"XXXX"
+        self.assert_sync_rejects_without_writing(
+            data, "guard.md", "PDB AppInfo guard is invalid")
+
+    def test_unsupported_app_info_version_refuses_before_writing(self):
+        note = self.note("Guard", "body")
+        self.write_note_file("guard.md", note)
+        self.write_pdb([note])
+        data = bytearray(self.pdb.read_bytes())
+        info = self.app_info_offset(data)
+        struct.pack_into(">H", data, info + sync.APP_INFO_VERSION_OFFSET, 0)
+        self.assert_sync_rejects_without_writing(
+            data, "guard.md", "unsupported AppInfo schema version")
+
+    def test_app_info_reserved_field_refuses_before_writing(self):
+        note = self.note("Guard", "body")
+        self.write_note_file("guard.md", note)
+        self.write_pdb([note])
+        data = bytearray(self.pdb.read_bytes())
+        info = self.app_info_offset(data)
+        struct.pack_into(">H", data, info + sync.APP_INFO_VERSION_OFFSET + 2, 1)
+        self.assert_sync_rejects_without_writing(
+            data, "guard.md", "PDB header and AppInfo schema mismatch")
+
+    def test_missing_app_info_block_refuses_before_writing(self):
+        note = self.note("Guard", "body")
+        self.write_note_file("guard.md", note)
+        self.write_pdb([note])
+        data = bytearray(self.pdb.read_bytes())
+        struct.pack_into(">I", data, 52, 0)
+        self.assert_sync_rejects_without_writing(
+            data, "guard.md", "category PDB is missing its AppInfo block")
+
+    def test_duplicate_titles_in_pdb_refuse_before_writing(self):
+        note = self.note("Twin", "one")
+        self.write_note_file("twin.md", note)
+        self.write_pdb([self.note("Twin", "one"), self.note("Twin", "two")])
+        data = bytearray(self.pdb.read_bytes())
+        self.assert_sync_rejects_without_writing(
+            data, "twin.md", "duplicate note title")
+
+    def test_truncated_pdb_header_is_rejected(self):
+        self.pdb.write_bytes(b"\x00" * 40)
+        with self.assertRaises(sync.SyncError) as raised:
+            sync.read_pdb(self.pdb)
+        self.assertIn("PDB header is truncated", str(raised.exception))
+
+    def test_truncated_pdb_record_list_is_rejected(self):
+        note = self.note("Guard", "body")
+        self.write_pdb([note])
+        data = bytearray(self.pdb.read_bytes())
+        struct.pack_into(">H", data, 76, 9999)
+        self.pdb.write_bytes(data)
+        with self.assertRaises(sync.SyncError) as raised:
+            sync.read_pdb(self.pdb)
+        self.assertIn("PDB record list is truncated", str(raised.exception))
 
     def test_traversal_title_is_slugified_and_stays_in_vault(self):
         note = self.note("../../escape", "body")
