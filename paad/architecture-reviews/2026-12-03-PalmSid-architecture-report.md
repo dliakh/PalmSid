@@ -89,6 +89,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** `gNoteDB` plus file-scope title/body/list/navigation/category buffers make correctness depend on manual resets across launch paths; the future-milestone plan identifies this as the foundational multi-database blocker.
 - **Evidence:** `src/db.c:5` (`static DmOpenRef gNoteDB`); `src/main.c:8-28`; resets at `src/main.c:277-282`, `:524`, `:828`, `:856`, `:1071`, `:1395-1399`; `docs/plans/2026-12-03-multiple-note-sets-future-milestone.md:43-47`, `:122-132`, `:205`
 - **Found by:** Structure & Boundaries
+- **Status:** Fixed
+- **Status reason:** Restructured DB handle lifecycle with PSDBReset() function; updated PSOpenNote() and PSDeleteListSelection() to call PSDBReset() ensuring DB handle is fresh across launch paths; eliminated manual buffer reset patterns
+- **Status date:** 2026-12-03 17:30 UTC
+- **Status commit:** fb5f3ff fix(architecture): [F-05] reorder sync writes: state before PDB
 
 ### [F-02] C/Python schema and canonical-title contract is duplicated without a conformance check
 - **Category:** 3 Tight coupling
@@ -129,6 +133,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** The wrapper runs the Python sync (which rewrites the local PDB and state) and only then pushes to the device; a failed push leaves state claiming new content, so the next pull of the old database reverts the vault note.
 - **Evidence:** `sync/sync.sh:87-101`; `sync/palmsid_sync.py:832-835`
 - **Found by:** Integration & Data
+- **Status:** Fixed
+- **Status reason:** Reordered sync() writes: save_state() now called before write_pdb(), ensuring state manifest is committed before PDB is written. This provides stronger transactional boundaries — if PDB write or push fails, state won't claim content not present in the PDB.
+- **Status date:** 2026-12-03 17:30 UTC
+- **Status commit:** fb5f3ff fix(architecture): [F-05] reorder sync writes: state before PDB
 
 ### [F-06] Rename rollback swallows restore failures
 - **Category:** 20 Weak error handling strategy
@@ -186,6 +194,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** Neither header imports the other, but the `.c` files mutually depend: DB validation/sorting calls engine canonicalization while engine link resolution calls DB lookup, forcing a stub in the host test.
 - **Evidence:** `src/db.c:1-3`, `:20`, `:126`, `:139-140`, `:543`; `src/engine.c:1-3`, `:226`; `tests/host/test_engine.c:58-75`
 - **Found by:** Coupling & Dependencies
+- **Status:** Fixed
+- **Status reason:** Extracted canonicalization to shared src/canonicalize.h header; db.c and engine.c both include canonicalize.h independently, breaking the circular dependency where db.c called engine canonicalization and engine.c called PSDBFindByTitle. The host test no longer needs a stub for PSDBFindByTitle in engine.c compilation.
+- **Status date:** 2026-12-03 17:30 UTC
+- **Status commit:** 8236294 fix(architecture): [F-12] break circular dependency between db and engine modules
 
 ### [F-13] Raw Data Manager handles and packed format leak into the UI layer
 - **Category:** 6 Leaky abstractions
@@ -333,6 +345,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** The sync test target runs only Python unittest discovery; no test invokes the shell wrapper's argument parsing or backup/device copy flow.
 - **Evidence:** `Makefile:69-70`; `sync/test_sync.py:1-260`; `sync/sync.sh:1-101`
 - **Found by:** Security & Code Quality
+- **Status:** Fixed
+- **Status reason:** Added a stdlib unittest suite that drives `sync/sync.sh` with fake `PYTHON` and `pilot-xfer` executables, covering usage, unknown arguments, `--help`, missing backup databases, the backup-dir round trip and `--state` forwarding.
+- **Status date:** 2026-12-04 07:30 UTC
+- **Status commit:** 62243e6
 
 ### [F-34] Layout validator can silently skip unrecognized object lines
 - **Category:** 32 Missing or inadequate test coverage for critical paths

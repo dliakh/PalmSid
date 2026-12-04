@@ -1,0 +1,154 @@
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WRAPPER = ROOT / "sync" / "sync.sh"
+
+# Stand-in for palmsid_sync.py. Records its arguments and marks the PDB
+# it was asked to process, so the wrapper's file plumbing is visible.
+FAKE_SYNC = """#!/bin/sh
+printf '%s\\n' "$@" > "$PALMSID_FAKE_LOG"
+pdb=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --pdb)
+            pdb=$2
+            shift 2
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
+if [ -n "$pdb" ]; then
+    printf 'SYNCED' >> "$pdb"
+fi
+exit 0
+"""
+
+# Stand-in for pilot-xfer. A backup request creates the database name the
+# wrapper will look for; an install request records the pushed path.
+FAKE_PILOT = """#!/bin/sh
+printf '%s\\n' "$@" >> "$PALMSID_PILOT_LOG"
+mode=
+dir=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -b)
+            mode=backup
+            dir=$2
+            shift 2
+            ;;
+        -i)
+            mode=install
+            shift 2
+            ;;
+        -p)
+            shift 2
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
+if [ "$mode" = backup ]; then
+    : > "$dir/$PALMSID_FAKE_DB"
+fi
+exit 0
+"""
+
+
+class SyncWrapperTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.vault = self.root / "vault"
+        self.vault.mkdir()
+        self.backup = self.root / "backup"
+        self.backup.mkdir()
+        self.fake_log = self.root / "sync_args.txt"
+        self.pilot_log = self.root / "pilot_args.txt"
+        self.fake_sync = self.root / "fake_sync"
+        self.fake_sync.write_text(FAKE_SYNC, encoding="utf-8")
+        self.fake_sync.chmod(0o755)
+        self.fake_pilot = self.root / "fake_pilot_xfer"
+        self.fake_pilot.write_text(FAKE_PILOT, encoding="utf-8")
+        self.fake_pilot.chmod(0o755)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def run_wrapper(self, *args, fake_db="PalmSidDB.pdb"):
+        environment = os.environ.copy()
+        environment.update({
+            "PYTHON": str(self.fake_sync),
+            "PILOT_XFER": str(self.fake_pilot),
+            "PALMSID_FAKE_LOG": str(self.fake_log),
+            "PALMSID_PILOT_LOG": str(self.pilot_log),
+            "PALMSID_FAKE_DB": fake_db,
+        })
+        return subprocess.run(
+            ["sh", str(WRAPPER), *args],
+            cwd=str(self.root),
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_no_arguments_prints_usage_and_fails(self):
+        result = self.run_wrapper()
+        self.assertEqual(2, result.returncode)
+        self.assertIn("Usage:", result.stderr)
+
+    def test_unknown_argument_fails(self):
+        result = self.run_wrapper("--bogus")
+        self.assertEqual(2, result.returncode)
+        self.assertIn("unknown argument", result.stderr)
+
+    def test_help_succeeds(self):
+        result = self.run_wrapper("--help")
+        self.assertEqual(0, result.returncode)
+        self.assertIn("Usage:", result.stderr)
+
+    def test_missing_backup_database_fails(self):
+        result = self.run_wrapper(
+            "--vault", str(self.vault),
+            "--pdb", str(self.root / "PalmSidDB.pdb"),
+            "--backup-dir", str(self.backup),
+        )
+        self.assertEqual(1, result.returncode)
+        self.assertIn("missing", result.stderr)
+
+    def test_backup_directory_round_trip(self):
+        pdb = self.root / "PalmSidDB.pdb"
+        (self.backup / "PalmSidDB.pdb").write_bytes(b"ORIGINAL")
+        result = self.run_wrapper(
+            "--vault", str(self.vault),
+            "--pdb", str(pdb),
+            "--backup-dir", str(self.backup),
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(b"ORIGINALSYNCED", pdb.read_bytes())
+        self.assertEqual(b"ORIGINALSYNCED", (self.backup / "PalmSidDB.pdb").read_bytes())
+
+    def test_state_argument_is_forwarded(self):
+        pdb = self.root / "PalmSidDB.pdb"
+        state = self.root / "state.json"
+        (self.backup / "PalmSidDB.pdb").write_bytes(b"ORIGINAL")
+        result = self.run_wrapper(
+            "--vault", str(self.vault),
+            "--pdb", str(pdb),
+            "--state", str(state),
+            "--backup-dir", str(self.backup),
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        forwarded = self.fake_log.read_text(encoding="utf-8").splitlines()
+        self.assertIn("--state", forwarded)
+        self.assertIn(str(state), forwarded)
+
+
+if __name__ == "__main__":
+    unittest.main()
