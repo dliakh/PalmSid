@@ -268,7 +268,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** SDK discovery now tries `palmdev-prep` first, then compiler roots, then known install directories, so a configured SDK is no longer overridden by a stale hardcoded `sdk-3.5`.
 - **Status date:** 2026-12-04 08:09 UTC
-- **Status commit:** 66ec4d4772cdf694d186ded44e5b188a62a09bf0
+- **Status commit:** 520da835a4bb613c0b60477302fb69865addd4ea
 
 ### [F-22] Missing option value in `sync.sh` exits 0 after an error
 - **Category:** 20 Weak error handling strategy
