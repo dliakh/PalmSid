@@ -89,6 +89,14 @@ static void test_canonicalize(void)
     assert(PSEngCanonicalize("\177delete\177", output, sizeof(output)) == errNone);
     assert(StrCompare(output, "delete") == 0);
     assert(PSEngTitlesEqual("  The  Note ", "the note"));
+    assert(PSEngIsSpace((UInt8)' '));
+    assert(PSEngIsSpace((UInt8)'\t'));
+    assert(PSEngIsSpace((UInt8)'\r'));
+    assert(PSEngIsSpace((UInt8)'\n'));
+    assert(PSEngIsSpace((UInt8)'\f'));
+    assert(PSEngIsSpace((UInt8)0x0b));
+    assert(!PSEngIsSpace((UInt8)'A'));
+    assert(!PSEngIsSpace((UInt8)'0'));
 }
 
 static int hex_value(char c)

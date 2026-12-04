@@ -541,6 +541,20 @@ static void test_collect_titles_counts_unreadable_records(void)
     PSDBClose();
 }
 
+static void test_title_length_helper(void)
+{
+    const Char *record = "Hello\0world\0";
+    UInt32 len = PSDBTitleLength(record, 12);
+    assert(len == 5);
+
+    const Char *noTerm = "NoNull";
+    len = PSDBTitleLength(noTerm, 6);
+    assert(len == 6);
+
+    len = PSDBTitleLength("", 1);
+    assert(len == 0);
+}
+
 static void test_reset_reopens_database(void)
 {
     UInt16 index;
@@ -586,6 +600,7 @@ int main(void)
     test_canonical_roundtrip_through_db();
     test_collect_titles_lists_all_and_filters();
     test_collect_titles_counts_unreadable_records();
+    test_title_length_helper();
     test_reset_reopens_database();
     puts("database tests passed");
     return 0;

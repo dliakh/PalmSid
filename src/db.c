@@ -62,7 +62,7 @@ static Err PSDBWriteRecord(MemHandle recordH, const Char *title, const Char *bod
     return err;
 }
 
-static UInt32 PSDBTitleLength(const void *recordP, UInt32 recordSize)
+UInt32 PSDBTitleLength(const void *recordP, UInt32 recordSize)
 {
     const Char *dataP;
     UInt32 length;

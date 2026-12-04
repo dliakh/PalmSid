@@ -6,7 +6,7 @@ static Char sLinkKeys[PS_MAX_LINKS][PS_TITLE_MAX + 1];
 static Char sHistory[PS_HISTORY_DEPTH][PS_TITLE_MAX + 1];
 static UInt16 sHistoryCount = 0;
 
-static Boolean PSEngIsSpace(UInt8 c)
+Boolean PSEngIsSpace(UInt8 c)
 {
     return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == 0x0b;
 }

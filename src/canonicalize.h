@@ -11,6 +11,7 @@ Err PSEngValidateTitle(const Char *title);
 
 /* Title equality comparison (canonical) */
 Boolean PSEngTitlesEqual(const Char *a, const Char *b);
+Boolean PSEngIsSpace(UInt8 c);
 
 /* Link-related */
 Err PSEngLinkAtPosition(const Char *body, UInt16 position, Char *targetBuf, UInt16 targetCap);
