@@ -98,20 +98,6 @@ Err PSEngValidateTitle(const Char *title)
     return errNone;
 }
 
-Boolean PSEngTitlesEqual(const Char *a, const Char *b)
-{
-    Char keyA[PS_TITLE_MAX + 1];
-    Char keyB[PS_TITLE_MAX + 1];
-
-    if (PSEngCanonicalize(a, keyA, sizeof(keyA)) != errNone) {
-        return false;
-    }
-    if (PSEngCanonicalize(b, keyB, sizeof(keyB)) != errNone) {
-        return false;
-    }
-    return StrCompare(keyA, keyB) == 0;
-}
-
 static Boolean PSEngFindClosing(const Char *body, UInt16 bodyLength, UInt16 start, UInt16 *endP)
 {
     UInt16 index;
@@ -258,7 +244,3 @@ Boolean PSNavPop(Char *titleBuf, UInt16 titleCap)
     return true;
 }
 
-UInt16 PSNavDepth(void)
-{
-    return sHistoryCount;
-}

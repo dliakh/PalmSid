@@ -358,6 +358,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** `output_digests` and `shutil` are unused; two write-path guards are unreachable because offsets are always even/nonzero; `PS_FILTER_MAX`, `PSEngTitlesEqual` and `PSNavDepth` are unused outside tests.
 - **Evidence:** `sync/palmsid_sync.py:7`, `:706`, `:770`, `:782`, `:804`, `:813`, `:401-404`, `:420-422`; `src/app.h:22`; `src/engine.c:101`, `:261`
 - **Found by:** Security & Code Quality
+- **Status:** Fixed
+- **Status reason:** Removed unused sync import/state and unreachable PDB guards; deleted unused engine title-equality/nav-depth APIs and updated host tests to use live canonicalization/nav behavior.
+- **Status date:** 2026-12-04 00:00 UTC
+- **Status commit:** df6c57a
 
 ### [F-33] `sync.sh` wrapper has no automated tests
 - **Category:** 32 Missing or inadequate test coverage for critical paths

@@ -4,7 +4,7 @@ import hashlib
 import json
 import os
 import re
-import shutil
+
 import struct
 import sys
 import time
@@ -404,8 +404,6 @@ def write_pdb(path, document, notes):
     next_uid = allocate_record_ids(ordered, document.unique_id_seed)
     header_size = 78 + len(ordered) * 8
     data = bytearray()
-    if header_size % 2:
-        data.append(0)
     entries = []
     for note in ordered:
         offset = header_size + len(data)
@@ -422,8 +420,6 @@ def write_pdb(path, document, notes):
         if len(raw) % 2:
             data.append(0)
     app_info_id = header_size + len(data)
-    if app_info_id == 0:
-        app_info_id = header_size
     header = struct.pack(
         ">32sHHIIIIII4s4sIIH",
         DB_NAME.encode("ascii").ljust(32, b"\x00"),
@@ -741,7 +737,6 @@ def sync(vault, pdb_path, state_path):
         if filename and filename not in used_filenames:
             used_filenames[filename] = None
     output_notes = {key: note.clone() for key, note in palm_notes.items()}
-    output_digests = {key: record_hash(note) for key, note in output_notes.items()}
     display_digests = {}
     next_state = {}
     keys = sorted(set(palm_notes) | set(vault_notes) | set(state_notes))
@@ -801,7 +796,6 @@ def sync(vault, pdb_path, state_path):
                     active.filename = filename
                 display_digest = vault_digest
             output_notes[key] = active
-            output_digests[key] = record_hash(active)
             display_digests[key] = display_digest
             next_state[key] = note_state(active, vault, display_digest)
             next_state[key]["record_hash"] = record_hash(active)
@@ -813,7 +807,6 @@ def sync(vault, pdb_path, state_path):
                 write_trash_artifact(vault, (baseline.get("filename") or "note"), text,
                                      "vault-deleted", result)
                 output_notes.pop(key, None)
-                output_digests.pop(key, None)
                 next_state[key] = dict(baseline)
                 next_state[key]["tombstone"] = "vault"
             else:
@@ -835,7 +828,6 @@ def sync(vault, pdb_path, state_path):
                 if source_path.is_file():
                     source_path.unlink()
                 output_notes.pop(key, None)
-                output_digests.pop(key, None)
                 next_state[key] = dict(baseline)
                 next_state[key]["tombstone"] = "palm"
             else:
@@ -844,7 +836,6 @@ def sync(vault, pdb_path, state_path):
                 active = pdb_note_from_vault(vault_note)
                 active.filename = filename
                 output_notes[key] = active
-                output_digests[key] = record_hash(active)
                 display_digests[key] = vault_digest
                 next_state[key] = note_state(active, vault, vault_digest)
                 next_state[key]["record_hash"] = record_hash(active)

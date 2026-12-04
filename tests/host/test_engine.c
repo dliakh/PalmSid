@@ -88,7 +88,13 @@ static void test_canonicalize(void)
     assert(StrCompare(output, "keep-punctuation!?") == 0);
     assert(PSEngCanonicalize("\177delete\177", output, sizeof(output)) == errNone);
     assert(StrCompare(output, "delete") == 0);
-    assert(PSEngTitlesEqual("  The  Note ", "the note"));
+    {
+        Char a[PS_TITLE_MAX + 1];
+        Char b[PS_TITLE_MAX + 1];
+        assert(PSEngCanonicalize("  The  Note ", a, sizeof(a)) == errNone);
+        assert(PSEngCanonicalize("the note", b, sizeof(b)) == errNone);
+        assert(StrCompare(a, b) == 0);
+    }
     assert(PSEngIsSpace((UInt8)' '));
     assert(PSEngIsSpace((UInt8)'\t'));
     assert(PSEngIsSpace((UInt8)'\r'));
@@ -219,7 +225,7 @@ static void test_history(void)
     UInt16 index;
 
     PSNavReset();
-    assert(PSNavDepth() == 0);
+    assert(!PSNavPop(popped, sizeof(popped)));
     for (index = 0; index <= PS_HISTORY_DEPTH; index++) {
         StrCopy(key, "t0");
         key[1] = (Char)('0' + (index / 10));
@@ -227,7 +233,6 @@ static void test_history(void)
         key[3] = '\0';
         PSNavPush(key);
     }
-    assert(PSNavDepth() == PS_HISTORY_DEPTH);
     assert(PSNavPop(popped, sizeof(popped)));
     assert(StrCompare(popped, "t16") == 0);
     for (index = 0; index < PS_HISTORY_DEPTH - 1; index++) {
