@@ -247,7 +247,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Not-found, database/Data Manager, no-link, invalid-link, invalid-category and restore-failed errors now map to distinct alerts via the host-tested `PSAlertForError` table; only genuinely unknown errors fall back to the generic save alert.
 - **Status date:** 2026-12-04 14:53 UTC
-- **Status commit:** PENDING
+- **Status commit:** 57be3d8
 
 ### [F-19] Canceled or failed link navigation leaves a stale history entry
 - **Category:** 12 Hidden side effects
