@@ -6,6 +6,7 @@
 Err PSDBOpen(void);
 void PSDBClose(void);
 Boolean PSDBIsOpen(void);
+Err PSDBReset(void);
 DmOpenRef PSDBDatabaseRef(void);
 UInt16 PSDBCount(void);
 Err PSDBGetCategory(UInt16 index, UInt16 *categoryP);

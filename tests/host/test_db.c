@@ -541,6 +541,23 @@ static void test_collect_titles_counts_unreadable_records(void)
     PSDBClose();
 }
 
+static void test_reset_reopens_database(void)
+{
+    UInt16 index;
+
+    open_database();
+    assert(PSDBCreateNote("Reset", "body", &index) == errNone);
+    assert(PSDBReset() == errNone);
+    assert(PSDBIsOpen());
+    assert(PSDBCount() == 1);
+    PSDBClose();
+
+    assert(PSDBReset() == errNone);
+    assert(PSDBIsOpen());
+    assert(PSDBCount() == 1);
+    PSDBClose();
+}
+
 int main(void)
 {
     test_open_creates_schema();
@@ -569,6 +586,7 @@ int main(void)
     test_canonical_roundtrip_through_db();
     test_collect_titles_lists_all_and_filters();
     test_collect_titles_counts_unreadable_records();
+    test_reset_reopens_database();
     puts("database tests passed");
     return 0;
 }

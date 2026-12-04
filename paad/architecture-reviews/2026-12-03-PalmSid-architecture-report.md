@@ -90,9 +90,9 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Evidence:** `src/db.c:5` (`static DmOpenRef gNoteDB`); `src/main.c:8-28`; resets at `src/main.c:277-282`, `:524`, `:828`, `:856`, `:1071`, `:1395-1399`; `docs/plans/2026-12-03-multiple-note-sets-future-milestone.md:43-47`, `:122-132`, `:205`
 - **Found by:** Structure & Boundaries
 - **Status:** Fixed
-- **Status reason:** Restructured DB handle lifecycle with PSDBReset() function; updated PSOpenNote() and PSDeleteListSelection() to call PSDBReset() ensuring DB handle is fresh across launch paths; eliminated manual buffer reset patterns
+- **Status reason:** Restructured DB handle lifecycle with PSDBReset() function; updated PSOpenNote() and PSDeleteListSelection() to call PSDBReset() ensuring DB handle is fresh across launch paths; eliminated manual buffer reset patterns. Follow-up: added the missing public PSDBReset() prototype so the device build compiles.
 - **Status date:** 2026-12-03 17:30 UTC
-- **Status commit:** fb5f3ff fix(architecture): [F-05] reorder sync writes: state before PDB
+- **Status commit:** bfc13da fix(architecture): [F-01] restructure DB handle lifecycle
 
 ### [F-02] C/Python schema and canonical-title contract is duplicated without a conformance check
 - **Category:** 3 Tight coupling
