@@ -297,7 +297,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Main-list record collection moved into `PSDBCollectTitles`, which reports records it could not read; `PSRefreshMain` now appends the skipped count to the list count field instead of dropping records silently.
 - **Status date:** 2026-12-04 08:14 UTC
-- **Status commit:** <fill-after-commit>
+- **Status commit:** 37a4d28be02dd15333b7ada922caa704272c4a9c
 
 ### [F-25] Sync tests cover only one `read_pdb` rejection branch
 - **Category:** 32 Missing or inadequate test coverage for critical paths
