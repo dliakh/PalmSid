@@ -149,6 +149,38 @@ class SyncWrapperTests(unittest.TestCase):
         self.assertIn("--state", forwarded)
         self.assertIn(str(state), forwarded)
 
+    def test_custom_database_name_round_trip(self):
+        pdb = self.root / "Work.pdb"
+        (self.backup / "Work.pdb").write_bytes(b"ORIGINAL")
+        result = self.run_wrapper(
+            "--vault", str(self.vault),
+            "--pdb", str(pdb),
+            "--backup-dir", str(self.backup),
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(b"ORIGINALSYNCED", pdb.read_bytes())
+        self.assertEqual(b"ORIGINALSYNCED", (self.backup / "Work.pdb").read_bytes())
+
+    def test_custom_database_name_is_fetched_from_device_backup(self):
+        pdb = self.root / "Work.pdb"
+        result = self.run_wrapper(
+            "--vault", str(self.vault),
+            "--pdb", str(pdb),
+            fake_db="Work.pdb",
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(b"SYNCED", pdb.read_bytes())
+        installed = self.pilot_log.read_text(encoding="utf-8").splitlines()
+        self.assertIn("-i", installed)
+        self.assertIn(str(pdb), installed)
+
+    def test_missing_option_value_fails(self):
+        for option in ("--vault", "--pdb", "--state", "--port", "--backup-dir"):
+            with self.subTest(option=option):
+                result = self.run_wrapper(option)
+                self.assertEqual(2, result.returncode)
+                self.assertIn("missing value", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
