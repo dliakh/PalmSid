@@ -24,14 +24,11 @@ class SyncResult:
     warnings: list = field(default_factory=list)
 
 
-def pdb_note_from_vault(vault_note, template=None):
+def pdb_note_from_vault(vault_note):
     body, truncated = truncate_body(vault_note.body)
     note = vault_note.clone()
     note.body = body
     note.truncated = truncated
-    if template is not None:
-        note.attrs = template.attrs
-        note.uid = template.uid
     return note
 
 
@@ -86,7 +83,7 @@ def sync(vault, pdb_path, state_path):
             if palm_changed and vault_changed:
                 write_conflict_note(vault, palm, used_filenames, used_keys, result)
                 result.warnings.append("both sides changed %r; desktop kept and Palm conflict saved" % palm.title)
-                active = pdb_note_from_vault(vault_note, palm)
+                active = pdb_note_from_vault(vault_note)
                 active.filename = filename
                 display_digest = vault_digest
             elif palm_changed:
@@ -103,7 +100,7 @@ def sync(vault, pdb_path, state_path):
                     display_digest = palm_digest
             else:
                 if vault_changed:
-                    active = pdb_note_from_vault(vault_note, palm)
+                    active = pdb_note_from_vault(vault_note)
                     active.filename = filename
                 else:
                     active.filename = filename

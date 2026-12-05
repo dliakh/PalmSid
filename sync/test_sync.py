@@ -494,26 +494,26 @@ class SyncTests(unittest.TestCase):
     def test_vault_edit_preserves_palm_record_identity(self):
         note = self.note("Identity", "before")
         path = self.write_note_file("identity.md", note)
-        self.write_pdb([note], sync.PdbDocument(unique_id_seed=500))
+        self.write_pdb([note], sync.PdbDocument(sync.PdbHeader(unique_id_seed=500)))
         sync.sync(self.vault, self.pdb, self.state)
 
         document, notes = self.pdb_notes()
         palm = notes[note.key]
-        palm.attrs = 0x20
+        document.records[note.key].attrs = 0x20
         self.write_pdb([palm], document)
         sync.sync(self.vault, self.pdb, self.state)
-        _, stored_before = self.pdb_notes()
-        palm_uid = stored_before[note.key].uid
+        document, stored_before = self.pdb_notes()
+        palm_uid = document.records[note.key].uid
         self.assertNotEqual(palm_uid, 0)
 
         path.write_text(sync.render_note_text(self.note("Identity", "after")),
                         encoding="utf-8", errors="surrogateescape")
         result = sync.sync(self.vault, self.pdb, self.state)
         self.assertEqual(result.conflicts, 0)
-        _, stored_after = self.pdb_notes()
+        document, stored_after = self.pdb_notes()
         self.assertEqual(stored_after[note.key].body, "after")
-        self.assertEqual(stored_after[note.key].uid, palm_uid)
-        self.assertEqual(stored_after[note.key].attrs & 0x30, 0x20)
+        self.assertEqual(document.records[note.key].uid, palm_uid)
+        self.assertEqual(document.records[note.key].attrs & 0x30, 0x20)
 
     def test_vault_note_with_reserved_all_category_is_rejected(self):
         note = self.note("Reserved", "body", "All")

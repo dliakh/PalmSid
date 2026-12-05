@@ -39,7 +39,8 @@ __all__ = [
     "ASCII_SPACE_BYTES", "SyncError", "encode_text", "decode_text",
     "normalize_newlines", "canonicalize_title", "canonicalize_category",
     "display_category", "validate_title", "validate_body", "validate_category",
-    "truncate_body", "content_hash", "record_hash", "Note", "PdbDocument",
+    "truncate_body", "content_hash", "record_hash", "Note", "PdbHeader",
+    "RecordMeta", "PdbDocument",
     "read_exact", "parse_packed_record", "parse_categories", "read_pdb",
     "build_category_table", "build_app_info", "allocate_record_ids",
     "pack_note", "write_pdb",
@@ -145,11 +146,11 @@ def record_hash(note):
 
 @dataclass
 class Note:
+    """A note as the application understands it (no storage metadata)."""
+
     title: str
     body: str
     category: str = UNFILED
-    attrs: int = 0
-    uid: int = 0
     truncated: bool = False
     filename: str = ""
 
@@ -158,12 +159,14 @@ class Note:
         return canonicalize_title(self.title)
 
     def clone(self):
-        return Note(self.title, self.body, self.category, self.attrs, self.uid,
-                    self.truncated, self.filename)
+        return Note(self.title, self.body, self.category, self.truncated,
+                    self.filename)
 
 
 @dataclass
-class PdbDocument:
+class PdbHeader:
+    """Raw PDB header fields; owned by the codec, not the sync policy."""
+
     attributes: int = 0
     version: int = HEADER_LEGACY
     created: int = 0
@@ -173,8 +176,26 @@ class PdbDocument:
     app_info_id: int = 0
     sort_info_id: int = 0
     unique_id_seed: int = 1
+
+
+@dataclass
+class RecordMeta:
+    """Per-record storage metadata, keyed by canonical title in a document."""
+
+    attrs: int = 0
+    uid: int = 0
+
+
+@dataclass
+class PdbDocument:
+    header: PdbHeader = field(default_factory=PdbHeader)
     categories: list = field(default_factory=lambda: [UNFILED])
     notes: list = field(default_factory=list)
+    records: dict = field(default_factory=dict)
+
+    @property
+    def version(self):
+        return self.header.version
 
 
 def read_exact(data, offset, size, what):
@@ -274,8 +295,9 @@ def read_pdb(path):
             categories[0] = UNFILED
         if canonicalize_category(categories[0]) != canonicalize_category(UNFILED):
             raise SyncError("category 0 must be Unfiled")
-    document = PdbDocument(attributes, version, created, modified, backup, mod_num,
-                           app_info_id, sort_info_id, unique_id_seed, categories)
+    header = PdbHeader(attributes, version, created, modified, backup, mod_num,
+                       app_info_id, sort_info_id, unique_id_seed)
+    document = PdbDocument(header, categories)
     seen = {}
     for position, (offset, record_attrs, uid, entry_index) in enumerate(entries):
         candidates = []
@@ -297,11 +319,12 @@ def read_pdb(path):
             category = categories[category_index]
         if canonicalize_category(category) == canonicalize_category(ALL_CATEGORIES):
             raise SyncError("record uses the reserved All category")
-        note = Note(title, body, category, record_attrs, uid)
+        note = Note(title, body, category)
         key = note.key
         if key in seen:
             raise SyncError("duplicate note title in PDB: %r" % title)
         seen[key] = note
+        document.records[key] = RecordMeta(record_attrs, uid)
         document.notes.append(note)
     return document
 
@@ -354,20 +377,24 @@ def build_app_info(labels):
     return bytes(block) + extension
 
 
-def allocate_record_ids(notes, seed):
+def allocate_record_ids(notes, records, seed):
     used = set()
     next_uid = seed & 0xFFFFFF
     if next_uid == 0:
         next_uid = 1
     for note in notes:
-        if note.uid and note.uid not in used:
-            used.add(note.uid)
+        meta = records.get(note.key)
+        if meta is None:
+            meta = RecordMeta()
+            records[note.key] = meta
+        if meta.uid and meta.uid not in used:
+            used.add(meta.uid)
             continue
         while next_uid == 0 or next_uid in used:
             next_uid += 1
             if next_uid > 0xFFFFFF:
                 next_uid = 1
-        note.uid = next_uid
+        meta.uid = next_uid
         used.add(next_uid)
         next_uid += 1
     if used:
@@ -389,7 +416,8 @@ def write_pdb(path, document, notes):
     ordered = sorted(notes, key=lambda note: (note.key, encode_text(note.title)))
     categories = build_category_table(document.categories, ordered)
     app_info = build_app_info(categories)
-    next_uid = allocate_record_ids(ordered, document.unique_id_seed)
+    records = document.records
+    next_uid = allocate_record_ids(ordered, records, document.header.unique_id_seed)
     header_size = 78 + len(ordered) * 8
     data = bytearray()
     entries = []
@@ -402,21 +430,26 @@ def write_pdb(path, document, notes):
             if label and canonicalize_category(label) == key:
                 category_index = index
                 break
-        attrs = (note.attrs & ~CATEGORY_MASK) | category_index
-        entries.append((offset, attrs, note.uid))
+        meta = records[note.key]
+        attrs = (meta.attrs & ~CATEGORY_MASK) | category_index
+        entries.append((offset, attrs, meta.uid))
         data.extend(raw)
         if len(raw) % 2:
             data.append(0)
     app_info_id = header_size + len(data)
+    document.header.version = HEADER_CURRENT
+    document.header.app_info_id = app_info_id
+    document.header.sort_info_id = 0
+    document.header.unique_id_seed = next_uid
     header = struct.pack(
         ">32sHHIIIIII4s4sIIH",
         DB_NAME.encode("ascii").ljust(32, b"\x00"),
-        (document.attributes | HEADER_ATTR_APP_INFO_DIRTY) & 0xFFFF,
+        (document.header.attributes | HEADER_ATTR_APP_INFO_DIRTY) & 0xFFFF,
         HEADER_CURRENT,
-        document.created,
-        document.modified,
-        document.backup,
-        document.mod_num,
+        document.header.created,
+        document.header.modified,
+        document.header.backup,
+        document.header.mod_num,
         app_info_id,
         0,
         DB_TYPE,
