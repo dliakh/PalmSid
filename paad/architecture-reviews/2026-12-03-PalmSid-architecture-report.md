@@ -248,6 +248,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** `Note` is now domain-only (title, body, category, truncated, filename). Raw PDB header fields moved into a `PdbHeader` value and per-record attributes/UIDs into `RecordMeta`, both owned by the codec (`palmsid_pdb.py`) and keyed by note title; sync policy preserves record identity through the document instead of copying storage internals onto notes. Behavior unchanged; full C, tools and sync suites pass.
 - **Status date:** 2026-12-05 17:21 UTC
+- **Status commit:** 78f0052 fix(architecture): [F-17] separate PDB storage metadata from domain model
 
 ### [F-18] Error taxonomy exists but the default alert collapses most failures
 - **Category:** 20 Weak error handling strategy
