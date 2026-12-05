@@ -491,6 +491,31 @@ MemHandle DmQueryRecord(DmOpenRef dbP, UInt16 index)
     return gFakeDB.records[index].data;
 }
 
+MemHandle DmQueryNextInCategory(DmOpenRef dbP, UInt16 *indexP, UInt16 category)
+{
+    UInt16 index;
+
+    if (dbP != &gFakeDB || indexP == NULL) {
+        return NULL;
+    }
+    index = *indexP;
+    if (index >= gFakeDB.recordCount) {
+        return NULL;
+    }
+    if (category == dmAllCategories) {
+        *indexP = index;
+        return gFakeDB.records[index].data;
+    }
+    while (index < gFakeDB.recordCount) {
+        if ((gFakeDB.records[index].attributes & dmRecAttrCategoryMask) == category) {
+            *indexP = index;
+            return gFakeDB.records[index].data;
+        }
+        index++;
+    }
+    return NULL;
+}
+
 MemHandle DmGetRecord(DmOpenRef dbP, UInt16 index)
 {
     return DmQueryRecord(dbP, index);
@@ -745,4 +770,20 @@ void CategoryGetName(DmOpenRef dbP, UInt16 index, Char *name)
     appInfoP = (AppInfoPtr)(unsigned long)gFakeDB.appInfoID;
     strncpy(name, appInfoP->categoryLabels[index], dmCategoryLength - 1);
     name[dmCategoryLength - 1] = '\0';
+}
+
+Boolean CategorySelect(DmOpenRef dbP, const FormType *formP, UInt16 ctlID, UInt16 lstID,
+    Boolean showAll, UInt16 *categoryP, Char *categoryName, UInt8 numUneditable, UInt32 editingStrID)
+{
+    (void)dbP;
+    (void)formP;
+    (void)ctlID;
+    (void)lstID;
+    (void)showAll;
+    (void)numUneditable;
+    (void)editingStrID;
+    if (categoryName != NULL && categoryP != NULL) {
+        CategoryGetName(&gFakeDB, *categoryP, categoryName);
+    }
+    return false;
 }

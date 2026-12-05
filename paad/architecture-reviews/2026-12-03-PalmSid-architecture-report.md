@@ -209,6 +209,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** `db.h` exposes `DmOpenRef`, and `main.c` calls Data Manager and category APIs directly and reimplements packed-title extraction in Find/GoTo; Find can open a different database than `PSDBOpen` validates.
 - **Evidence:** `src/db.h:9`; `src/main.c:48`, `:482-483`, `:565-566`, `:1230-1237`, `:1333-1343`, `:1426-1455`
 - **Found by:** Coupling & Dependencies
+- **Status:** Fixed
+- **Status reason:** Removed `PSDBDatabaseRef()` from the public API, added `PSDBSelectCategory` and `PSDBVisitSearchRecords` wrappers, and refactored category selection, GoTo identity/lookup, and Find scanning in `main.c` to use DB-layer APIs only (no direct `DmOpenDatabaseInfo`/`DmRecordInfo`/`DmFindRecordByID`/`CategorySelect`/`CategoryGetName` handle plumbing).
+- **Status date:** 2026-12-05 08:59 UTC
+- **Status commit:** a70245fa59218fc12061e20c26b7ad104a5da609
 
 ### [F-14] Build and UI depend on undocumented Palm OS list internals
 - **Category:** 4 High/unstable dependencies
@@ -335,6 +339,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** System Find reimplements the whitespace predicate and packed-record title length instead of sharing the existing engine/DB rules.
 - **Evidence:** `src/main.c:1178-1181` vs `src/engine.c:9-12`; `src/main.c:1230-1237` vs `src/db.c:65-74`
 - **Found by:** Structure & Boundaries
+- **Status:** Fixed
+- **Status reason:** The extracted Find module now calls `PSEngIsSpace` for tokenization and `PSDBTitleLength` for bounded title reads; the local duplicates were deleted, and the title-length tests moved to the DB suite.
+- **Status date:** 2026-12-04 21:30 UTC
+- **Status commit:** af7816d17bb92e5a7c2b4ddf7eb161d4dfa72119
 
 ### [F-28] Shared header mixes unrelated constants and retains a dead filter constant
 - **Category:** 29 "Utility" dumping ground

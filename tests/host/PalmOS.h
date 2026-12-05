@@ -105,6 +105,7 @@ extern Err DmReleaseRecord(DmOpenRef dbP, UInt16 index, Boolean dirty);
 extern Err DmRemoveRecord(DmOpenRef dbP, UInt16 index);
 extern Err DmQuickSort(DmOpenRef dbP, DmComparF *compar, Int16 other);
 extern Err DmFindRecordByID(DmOpenRef dbP, UInt32 uniqueID, UInt16 *indexP);
+extern MemHandle DmQueryNextInCategory(DmOpenRef dbP, UInt16 *indexP, UInt16 category);
 extern Err DmWrite(void *recordP, UInt32 offset, const void *srcP, UInt32 bytes);
 extern Err DmSet(void *recordP, UInt32 offset, UInt32 bytes, UInt8 value);
 extern MemHandle DmNewHandle(DmOpenRef dbP, UInt32 size);
@@ -113,5 +114,12 @@ extern MemHandle MemLocalIDToGlobal(LocalID id, UInt16 cardNo);
 extern LocalID MemHandleToLocalID(MemHandle handle);
 extern void CategoryInitialize(AppInfoPtr appInfoP, UInt16 nameID);
 extern void CategoryGetName(DmOpenRef dbP, UInt16 index, Char *name);
+typedef struct { int dummy; } FormType;
+extern Boolean CategorySelect(DmOpenRef dbP, const FormType *formP, UInt16 ctlID, UInt16 lstID,
+    Boolean showAll, UInt16 *categoryP, Char *categoryName, UInt8 numUneditable, UInt32 editingStrID);
+extern void *MemMove(void *target, const void *source, size_t count);
+extern void *MemSet(void *target, UInt32 size, UInt8 value);
+extern Boolean TxtFindString(const Char *inSourceStr, const Char *inTargetStr,
+    UInt32 *outPos, UInt16 *outLength);
 
 #endif

@@ -435,9 +435,15 @@ Err PSDBReset(void)
     return errNone;
 }
 
-DmOpenRef PSDBDatabaseRef(void)
+Boolean PSDBSelectCategory(const void *formP, UInt16 ctlID, UInt16 lstID,
+    Boolean showAll, UInt16 *categoryP, Char *categoryName,
+    UInt8 numUneditable, UInt32 editingStrID)
 {
-    return gNoteDB;
+    if (gNoteDB == NULL || formP == NULL || categoryP == NULL || categoryName == NULL) {
+        return false;
+    }
+    return CategorySelect(gNoteDB, (const FormType *)formP, ctlID, lstID, showAll, categoryP,
+        categoryName, numUneditable, editingStrID);
 }
 
 Err PSDBGetCategoryName(UInt16 category, Char *nameBuf, UInt16 nameCap)
@@ -485,12 +491,17 @@ Err PSDBFindRecordByID(UInt32 uniqueID, UInt16 *indexP)
     return DmFindRecordByID(gNoteDB, uniqueID, indexP);
 }
 
-Err PSDBOpenForSearch(DmOpenRef *dbPP)
+typedef struct {
+    UInt16 cardNo;
+    LocalID dbID;
+} PSSearchDbInfo;
+
+static Err PSDBOpenForSearchInternal(DmOpenRef *dbPP, PSSearchDbInfo *infoP)
 {
     DmOpenRef dbP;
     Err err;
 
-    if (dbPP == NULL) {
+    if (dbPP == NULL || infoP == NULL) {
         return PS_ERR_DATABASE;
     }
     *dbPP = NULL;
@@ -503,15 +514,65 @@ Err PSDBOpenForSearch(DmOpenRef *dbPP)
         DmCloseDatabase(dbP);
         return err;
     }
+    err = DmOpenDatabaseInfo(dbP, &infoP->dbID, NULL, NULL, &infoP->cardNo, NULL);
+    if (err != errNone) {
+        DmCloseDatabase(dbP);
+        return err;
+    }
     *dbPP = dbP;
     return errNone;
 }
 
-Err PSDBCloseForSearch(DmOpenRef dbP)
+static Err PSDBCloseForSearch(DmOpenRef dbP)
 {
     if (dbP != NULL) {
         DmCloseDatabase(dbP);
     }
+    return errNone;
+}
+
+Err PSDBVisitSearchRecords(PSDBSearchRecordFn visitor, void *context, Boolean *stoppedP)
+{
+    DmOpenRef dbP;
+    PSSearchDbInfo info;
+    UInt16 recordNum;
+    MemHandle recordH;
+    Char *recordP;
+    Boolean stop;
+    Err err;
+
+    if (visitor == NULL) {
+        return PS_ERR_DATABASE;
+    }
+    if (stoppedP != NULL) {
+        *stoppedP = false;
+    }
+    err = PSDBOpenForSearchInternal(&dbP, &info);
+    if (err != errNone) {
+        return err;
+    }
+    recordNum = 0;
+    for (;;) {
+        recordH = DmQueryNextInCategory(dbP, &recordNum, dmAllCategories);
+        if (recordH == NULL) {
+            break;
+        }
+        recordP = (Char *)MemHandleLock(recordH);
+        if (recordP != NULL) {
+            stop = visitor(recordNum, recordP, (UInt32)MemHandleSize(recordH),
+                info.cardNo, info.dbID, context);
+            MemHandleUnlock(recordH);
+            if (stop) {
+                if (stoppedP != NULL) {
+                    *stoppedP = true;
+                }
+                PSDBCloseForSearch(dbP);
+                return errNone;
+            }
+        }
+        recordNum++;
+    }
+    PSDBCloseForSearch(dbP);
     return errNone;
 }
 

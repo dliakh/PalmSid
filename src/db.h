@@ -7,13 +7,16 @@ Err PSDBOpen(void);
 void PSDBClose(void);
 Boolean PSDBIsOpen(void);
 Err PSDBReset(void);
-DmOpenRef PSDBDatabaseRef(void);
 Err PSDBGetCategoryName(UInt16 category, Char *nameBuf, UInt16 nameCap);
+Boolean PSDBSelectCategory(const void *formP, UInt16 ctlID, UInt16 lstID,
+    Boolean showAll, UInt16 *categoryP, Char *categoryName,
+    UInt8 numUneditable, UInt32 editingStrID);
 Err PSDBGetDatabaseIdentity(LocalID *dbIDP, UInt16 *cardNoP);
 Err PSDBGetRecordInfo(UInt16 index, UInt16 *attributesP, UInt32 *uniqueIDP);
 Err PSDBFindRecordByID(UInt32 uniqueID, UInt16 *indexP);
-Err PSDBOpenForSearch(DmOpenRef *dbPP);
-Err PSDBCloseForSearch(DmOpenRef dbP);
+typedef Boolean (*PSDBSearchRecordFn)(UInt16 recordNum, const Char *recordP, UInt32 recordSize,
+    UInt16 cardNo, LocalID dbID, void *context);
+Err PSDBVisitSearchRecords(PSDBSearchRecordFn visitor, void *context, Boolean *stoppedP);
 UInt16 PSDBCount(void);
 Err PSDBGetCategory(UInt16 index, UInt16 *categoryP);
 Err PSDBSetCategory(UInt16 index, UInt16 category);

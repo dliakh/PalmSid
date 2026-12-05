@@ -48,7 +48,7 @@ static void PSSetCategoryTriggerLabel(FormType *formP, UInt16 triggerID, UInt16 
     } else if (category >= dmRecNumCategories) {
         nameP[0] = '\0';
     } else {
-        CategoryGetName(PSDBDatabaseRef(), category, nameP);
+        PSDBGetCategoryName(category, nameP, dmCategoryLength);
     }
     ctlP = (ControlType *)PSObject(formP, triggerID);
     CategorySetTriggerLabel(ctlP, nameP);
@@ -495,7 +495,7 @@ static void PSSelectMainCategory(void)
         return;
     }
     category = gMainCategory;
-    categoryEdited = CategorySelect(PSDBDatabaseRef(), formP, MainCategoryTrigger,
+    categoryEdited = PSDBSelectCategory(formP, MainCategoryTrigger,
         MainCategoryList, true, &category, gMainCategoryName, 1,
         categoryDefaultEditCategoryString);
     if (category != dmAllCategories && category >= dmRecNumCategories) {
@@ -579,7 +579,7 @@ static void PSSelectNoteCategory(void)
         return;
     }
     category = gNoteCategory;
-    categoryEdited = CategorySelect(PSDBDatabaseRef(), formP, NoteCategoryTrigger,
+    categoryEdited = PSDBSelectCategory(formP, NoteCategoryTrigger,
         NoteCategoryList, false, &category, gNoteCategoryName, 1,
         categoryDefaultEditCategoryString);
     if (category >= dmRecNumCategories) {
@@ -1193,85 +1193,76 @@ static void PSEventLoop(void)
     } while (event.eType != appStopEvent);
 }
 
-static void PSSearch(FindParamsPtr findParamsP)
-{
-    Char words[maxFindStrLen + 1][maxFindStrLen + 1];
-    RectangleType bounds;
-    UInt16 cardNo;
-    LocalID dbID;
-    UInt16 recordNum;
+typedef struct {
+    FindParamsPtr findParamsP;
+    Char (*words)[maxFindStrLen + 1];
     UInt16 wordCount;
+    Boolean done;
+    Boolean stopped;
+} PSSearchCtx;
+
+static Boolean PSSearchVisit(UInt16 recordNum, const Char *recordP, UInt32 recordSize,
+    UInt16 cardNo, LocalID dbID, void *context)
+{
+    PSSearchCtx *ctx;
+    RectangleType bounds;
     UInt16 matchPos;
     UInt16 matchField;
     UInt16 matchLen;
     UInt16 titleLen;
-    UInt32 recordSize;
-    Boolean done;
-    Boolean stopped;
+
+    ctx = (PSSearchCtx *)context;
+    if ((recordNum & 0x000f) == 0 && EvtSysEventAvail(true)) {
+        ctx->findParamsP->more = true;
+        ctx->stopped = true;
+        return true;
+    }
+    if (PSFindRecordMatches(recordP, recordSize, ctx->words, ctx->wordCount,
+            &matchPos, &matchField, &matchLen)) {
+        ctx->done = FindSaveMatch(ctx->findParamsP, recordNum, matchPos, matchField,
+            matchLen, cardNo, dbID);
+        if (!ctx->done) {
+            titleLen = PSDBTitleLength(recordP, recordSize);
+            FindGetLineBounds(ctx->findParamsP, &bounds);
+            WinDrawTruncChars(recordP, (Int16)titleLen,
+                (Coord)(bounds.topLeft.x + 1), bounds.topLeft.y,
+                (Coord)(bounds.extent.x - 2));
+            ctx->findParamsP->lineNumber++;
+        }
+    }
+    return ctx->done;
+}
+
+static void PSSearch(FindParamsPtr findParamsP)
+{
+    Char words[maxFindStrLen + 1][maxFindStrLen + 1];
+    PSSearchCtx ctx;
     Err err;
-    DmOpenRef dbP;
-    MemHandle recordH;
-    Char *recordP;
-    Char *titleP;
+    Boolean stopped;
 
     if (findParamsP == NULL) {
         return;
     }
-    wordCount = PSFindParseWords(findParamsP->strToFind, words,
+    ctx.words = words;
+    ctx.wordCount = PSFindParseWords(findParamsP->strToFind, words,
         (UInt16)(sizeof(words) / sizeof(words[0])));
-    if (wordCount == 0) {
+    if (ctx.wordCount == 0) {
         findParamsP->more = false;
         return;
     }
-    err = PSDBOpenForSearch(&dbP);
-    if (err != errNone) {
-        findParamsP->more = false;
-        return;
-    }
-    err = PSDBGetDatabaseIdentity(&dbID, &cardNo);
-    if (err != errNone) {
-        PSDBCloseForSearch(dbP);
-        findParamsP->more = false;
-        return;
-    }
-    done = FindDrawHeader(findParamsP, "PalmSid");
+    ctx.findParamsP = findParamsP;
+    ctx.done = FindDrawHeader(findParamsP, "PalmSid");
+    ctx.stopped = false;
     stopped = false;
-    recordNum = findParamsP->recordNum;
-    while (!done) {
-        if ((recordNum & 0x000f) == 0 && EvtSysEventAvail(true)) {
-            findParamsP->more = true;
-            stopped = true;
-            break;
-        }
-        recordH = DmQueryNextInCategory(dbP, &recordNum, dmAllCategories);
-        if (recordH == NULL) {
-            break;
-        }
-        recordP = (Char *)MemHandleLock(recordH);
-        if (recordP != NULL) {
-            recordSize = (UInt32)MemHandleSize(recordH);
-            titleP = recordP;
-            if (PSFindRecordMatches(recordP, recordSize, words, wordCount,
-                    &matchPos, &matchField, &matchLen)) {
-                done = FindSaveMatch(findParamsP, recordNum, matchPos, matchField,
-                    matchLen, cardNo, dbID);
-                if (!done) {
-                    titleLen = PSDBTitleLength(recordP, recordSize);
-                    FindGetLineBounds(findParamsP, &bounds);
-                    WinDrawTruncChars(titleP, (Int16)titleLen,
-                        (Coord)(bounds.topLeft.x + 1), bounds.topLeft.y,
-                        (Coord)(bounds.extent.x - 2));
-                    findParamsP->lineNumber++;
-                }
-            }
-            MemHandleUnlock(recordH);
-        }
-        recordNum++;
+    err = PSDBVisitSearchRecords(PSSearchVisit, &ctx, &stopped);
+    if (err != errNone) {
+        findParamsP->more = false;
+        return;
     }
-    if (!done && !stopped) {
+    ctx.stopped = stopped;
+    if (!ctx.done && !ctx.stopped) {
         findParamsP->more = false;
     }
-    PSDBCloseForSearch(dbP);
 }
 
 static Err PSStartApplication(void)
@@ -1314,14 +1305,14 @@ static void PSGoToRecord(GoToParamsPtr goToP)
     if (goToP == NULL) {
         return;
     }
-    err = DmOpenDatabaseInfo(PSDBDatabaseRef(), &dbID, NULL, NULL, &cardNo, NULL);
+    err = PSDBGetDatabaseIdentity(&dbID, &cardNo);
     if (err != errNone || goToP->dbID != dbID || goToP->dbCardNo != cardNo) {
         FrmAlert(AlertGoToInvalid);
         FrmGotoForm(MainForm);
         return;
     }
     recordNum = goToP->recordNum;
-    err = DmRecordInfo(PSDBDatabaseRef(), recordNum, &attributes, &uniqueID, NULL);
+    err = PSDBGetRecordInfo(recordNum, &attributes, &uniqueID);
     if (err != errNone) {
         FrmAlert(AlertGoToInvalid);
         FrmGotoForm(MainForm);
@@ -1334,16 +1325,15 @@ static void PSGoToRecord(GoToParamsPtr goToP)
             return;
         }
     }
-    err = DmFindRecordByID(PSDBDatabaseRef(), uniqueID, &index);
+    err = PSDBFindRecordByID(uniqueID, &index);
     if (err != errNone || index >= PSDBCount()) {
         FrmAlert(AlertGoToInvalid);
         FrmGotoForm(MainForm);
         return;
     }
     if (gMainCategory != dmAllCategories) {
-        err = DmRecordInfo(PSDBDatabaseRef(), index, &attributes, NULL, NULL);
+        err = PSDBGetCategory(index, &category);
         if (err == errNone) {
-            category = (UInt16)(attributes & dmRecAttrCategoryMask);
             gMainCategory = category < dmRecNumCategories ? category : dmAllCategories;
         }
     }
