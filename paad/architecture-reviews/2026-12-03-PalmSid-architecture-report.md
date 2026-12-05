@@ -173,6 +173,9 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** The Python tool is a single 865-line module owning PDB binary encoding, vault scanning/writes, conflict policy and CLI output, with no module seam beyond functions.
 - **Evidence:** `sync/palmsid_sync.py:191-865` (`read_pdb`, `write_pdb`, `scan_vault`, `sync`, `main`)
 - **Found by:** Structure & Boundaries
+- **Status:** Fixed
+- **Status reason:** Split the tool into focused modules: `palmsid_pdb.py` (binary codec, schema constants, `Note`/`PdbDocument`, canonicalization), `palmsid_vault.py` (frontmatter, rendering, paths, filenames, vault scanning/writes) and `palmsid_state.py` (state manifest), leaving `palmsid_sync.py` as orchestration/CLI with a stable re-export facade. Behavior unchanged; full C, tools and sync suites pass.
+- **Status date:** 2026-12-05 17:17 UTC
 
 ### [F-10] Note model is data-only; sync policy lives in free functions
 - **Category:** 10 Feature envy / anemic domain model
