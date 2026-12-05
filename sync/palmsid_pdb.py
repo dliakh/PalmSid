@@ -43,7 +43,7 @@ __all__ = [
     "RecordMeta", "PdbDocument",
     "read_exact", "parse_packed_record", "parse_categories", "read_pdb",
     "build_category_table", "build_app_info", "allocate_record_ids",
-    "pack_note", "write_pdb",
+    "ordered_notes", "prepare_record_ids", "pack_note", "write_pdb",
 ]
 
 
@@ -412,8 +412,17 @@ def pack_note(note):
     return title_raw + b"\x00" + body_raw + b"\x00"
 
 
+def ordered_notes(notes):
+    return sorted(notes, key=lambda note: (note.key, encode_text(note.title)))
+
+
+def prepare_record_ids(notes, records, seed):
+    """Assign record ids up front so callers can record the resulting seed."""
+    return allocate_record_ids(ordered_notes(notes), records, seed)
+
+
 def write_pdb(path, document, notes):
-    ordered = sorted(notes, key=lambda note: (note.key, encode_text(note.title)))
+    ordered = ordered_notes(notes)
     categories = build_category_table(document.categories, ordered)
     app_info = build_app_info(categories)
     records = document.records

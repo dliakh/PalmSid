@@ -32,6 +32,9 @@ def load_state(path):
     for key, entry in notes.items():
         if not isinstance(entry, dict):
             raise SyncError("invalid sync state entry for %s" % key)
+    pdb = data.get("pdb")
+    if pdb is not None and not isinstance(pdb, dict):
+        raise SyncError("sync state pdb must be an object")
     return data
 
 

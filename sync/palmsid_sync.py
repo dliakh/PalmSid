@@ -38,6 +38,12 @@ def sync(vault, pdb_path, state_path):
     if not pdb_path.exists() and state["notes"]:
         raise SyncError("database file is missing: %s" % pdb_path)
     document = read_pdb(pdb_path) if pdb_path.exists() else PdbDocument()
+    prior_seed = (state.get("pdb") or {}).get("unique_id_seed")
+    if prior_seed is not None and document.header.unique_id_seed < prior_seed:
+        raise SyncError(
+            "database %s looks older than the last sync (seed %d < %d); refusing "
+            "to modify the vault. Remove %s to import it as a new database."
+            % (pdb_path, document.header.unique_id_seed, prior_seed, state_path))
     palm_notes = {note.key: note for note in document.notes}
     state_notes = state["notes"]
     result = SyncResult()
@@ -161,8 +167,11 @@ def sync(vault, pdb_path, state_path):
         validate_title(note.title)
         validate_body(note.body)
     build_category_table(document.categories, planned_notes)
+    next_seed = prepare_record_ids(planned_notes, document.records,
+                                   document.header.unique_id_seed)
 
     state["notes"] = next_state
+    state["pdb"] = {"unique_id_seed": next_seed}
     save_state(state_path, state)
 
     if result.warnings:

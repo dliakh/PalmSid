@@ -380,6 +380,28 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(notes[note.key].body, "body")
         self.assertEqual(self.read_markdown(path).body, "body")
 
+    def test_sync_refuses_older_database_generation(self):
+        first = self.note("Alpha", "alpha body")
+        second = self.note("Beta", "beta body")
+        self.write_note_file("alpha.md", first)
+        self.write_note_file("beta.md", second)
+        self.write_pdb([first, second])
+        sync.sync(self.vault, self.pdb, self.state)
+        before_vault = {path.name: path.read_bytes() for path in self.active_markdown()}
+        before_state = self.state.read_bytes()
+
+        # Replace the database with an older generation that lacks a note.
+        self.write_pdb([first])
+
+        with self.assertRaises(sync.SyncError) as raised:
+            sync.sync(self.vault, self.pdb, self.state)
+        self.assertIn("older", str(raised.exception))
+        self.assertEqual(
+            {path.name: path.read_bytes() for path in self.active_markdown()},
+            before_vault)
+        self.assertEqual(self.state.read_bytes(), before_state)
+        self.assertFalse(self.load_state()["notes"][second.key].get("tombstone"))
+
 
     def test_conflict_artifact_can_be_synced_again(self):
         note = self.note("Repeat", "start")
