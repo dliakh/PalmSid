@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import re
 import struct
@@ -489,6 +491,41 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(result.pdb_writes, 0)
         self.assertEqual(self.pdb.stat().st_mtime_ns, before_mtime)
 
+    def test_vault_edit_preserves_palm_record_identity(self):
+        note = self.note("Identity", "before")
+        path = self.write_note_file("identity.md", note)
+        self.write_pdb([note], sync.PdbDocument(unique_id_seed=500))
+        sync.sync(self.vault, self.pdb, self.state)
+
+        document, notes = self.pdb_notes()
+        palm = notes[note.key]
+        palm.attrs = 0x20
+        self.write_pdb([palm], document)
+        sync.sync(self.vault, self.pdb, self.state)
+        _, stored_before = self.pdb_notes()
+        palm_uid = stored_before[note.key].uid
+        self.assertNotEqual(palm_uid, 0)
+
+        path.write_text(sync.render_note_text(self.note("Identity", "after")),
+                        encoding="utf-8", errors="surrogateescape")
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 0)
+        _, stored_after = self.pdb_notes()
+        self.assertEqual(stored_after[note.key].body, "after")
+        self.assertEqual(stored_after[note.key].uid, palm_uid)
+        self.assertEqual(stored_after[note.key].attrs & 0x30, 0x20)
+
+    def test_vault_note_with_reserved_all_category_is_rejected(self):
+        note = self.note("Reserved", "body", "All")
+        self.write_note_file("reserved.md", note)
+        self.write_pdb([self.note("Other", "body")])
+        before = self.pdb.read_bytes()
+        with self.assertRaises(sync.SyncError) as raised:
+            sync.sync(self.vault, self.pdb, self.state)
+        self.assertIn("reserved", str(raised.exception))
+        self.assertEqual(self.pdb.read_bytes(), before)
+        self.assertFalse(self.state.exists())
+
 
 class PackedRecordTests(unittest.TestCase):
     def test_packed_record_round_trip(self):
@@ -648,6 +685,48 @@ class TitleContractTests(unittest.TestCase):
 
     def test_note_key_uses_canonical_title(self):
         self.assertEqual(sync.Note("  Hello  WORLD ", "").key, "hello world")
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.vault = self.root / "vault"
+        self.vault.mkdir()
+        self.pdb = self.root / "PalmSidDB.pdb"
+        self.state = self.root / ".palmsid_state.json"
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def args(self):
+        return ["--vault", str(self.vault), "--pdb", str(self.pdb),
+                "--state", str(self.state)]
+
+    def test_main_reports_counts_and_succeeds(self):
+        note = sync.Note("Cli", "body")
+        (self.vault / "cli.md").write_text(sync.render_note_text(note),
+                                           encoding="utf-8", errors="surrogateescape")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = sync.main(self.args())
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        for label in ("vault writes:", "pdb writes:", "conflicts:", "trash artifacts:"):
+            self.assertIn(label, text)
+        self.assertTrue(self.pdb.exists())
+        self.assertTrue(self.state.exists())
+
+    def test_main_reports_sync_error(self):
+        missing = self.root / "no-such-vault"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = sync.main(["--vault", str(missing), "--pdb", str(self.pdb),
+                              "--state", str(self.state)])
+        self.assertEqual(code, 1)
+        self.assertIn("palmsid_sync:", err.getvalue())
+        self.assertFalse(self.pdb.exists())
+        self.assertFalse(self.state.exists())
 
 
 def test_state_pdb_consistency_after_sync(self):
