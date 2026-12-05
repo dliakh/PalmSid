@@ -45,7 +45,7 @@ static void PSSetCategoryTriggerLabel(FormType *formP, UInt16 triggerID, UInt16 
     }
     if (category == dmAllCategories) {
         StrCopy(nameP, "All");
-    } else if (category >= dmRecNumCategories) {
+    } else if (!PSDBCategoryIsValid(category)) {
         nameP[0] = '\0';
     } else {
         PSDBGetCategoryName(category, nameP, dmCategoryLength);
@@ -498,7 +498,7 @@ static void PSSelectMainCategory(void)
     categoryEdited = PSDBSelectCategory(formP, MainCategoryTrigger,
         MainCategoryList, true, &category, gMainCategoryName, 1,
         categoryDefaultEditCategoryString);
-    if (category != dmAllCategories && category >= dmRecNumCategories) {
+    if (category != dmAllCategories && !PSDBCategoryIsValid(category)) {
         category = dmAllCategories;
     }
     if (categoryEdited || category != gMainCategory) {
@@ -518,10 +518,10 @@ static Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)
         PSShowError(err);
         return false;
     }
-    if (PSDBGetCategory(index, &category) != errNone || category >= dmRecNumCategories) {
+    if (PSDBGetCategory(index, &category) != errNone) {
         category = dmUnfiledCategory;
     }
-    gNoteCategory = category;
+    gNoteCategory = PSDBCategoryOrUnfiled(category);
     gCurrentIndex = index;
     gCurrentValid = true;
     gMainHasSelection = true;
@@ -582,9 +582,7 @@ static void PSSelectNoteCategory(void)
     categoryEdited = PSDBSelectCategory(formP, NoteCategoryTrigger,
         NoteCategoryList, false, &category, gNoteCategoryName, 1,
         categoryDefaultEditCategoryString);
-    if (category >= dmRecNumCategories) {
-        category = dmUnfiledCategory;
-    }
+    category = PSDBCategoryOrUnfiled(category);
     if (categoryEdited || category != gNoteCategory) {
         err = PSDBSetCategory(gCurrentIndex, category);
         if (err == errNone) {
@@ -1334,7 +1332,7 @@ static void PSGoToRecord(GoToParamsPtr goToP)
     if (gMainCategory != dmAllCategories) {
         err = PSDBGetCategory(index, &category);
         if (err == errNone) {
-            gMainCategory = category < dmRecNumCategories ? category : dmAllCategories;
+            gMainCategory = PSDBCategoryIsValid(category) ? category : dmAllCategories;
         }
     }
     FrmCloseAllForms();

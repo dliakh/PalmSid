@@ -278,6 +278,9 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** The UI coerces invalid categories to `All`/`Unfiled`, the DB rejects them with `PS_ERR_INVALID_CATEGORY`, and Python invents `"Category N"` for out-of-range or empty labels.
 - **Evidence:** `src/main.c:485-487`, `:568-570`; `src/db.c:456-467`; `sync/palmsid_sync.py:301-304`
 - **Found by:** Error Handling & Observability
+- **Status:** Fixed
+- **Status reason:** Undefined, out-of-range and empty category slots now resolve to `Unfiled` consistently. Python `read_pdb` no longer invents `"Category N"` for an empty/undefined slot; the C UI normalizes through new `PSDBCategoryIsValid`/`PSDBCategoryOrUnfiled` helpers in `db.c`, and `PSDBSetCategory` uses the same validity rule to reject invalid writes. Added a Python read/round-trip test and host tests for the helpers; all suites pass.
+- **Status date:** 2026-12-05 17:49 UTC
 
 ### [F-21] SDK detection deprioritizes palmdev-prep behind hardcoded 3.5 roots
 - **Category:** 22 Configuration sprawl

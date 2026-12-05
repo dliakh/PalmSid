@@ -8,6 +8,8 @@ void PSDBClose(void);
 Boolean PSDBIsOpen(void);
 Err PSDBReset(void);
 Err PSDBGetCategoryName(UInt16 category, Char *nameBuf, UInt16 nameCap);
+Boolean PSDBCategoryIsValid(UInt16 category);
+UInt16 PSDBCategoryOrUnfiled(UInt16 category);
 Boolean PSDBSelectCategory(const void *formP, UInt16 ctlID, UInt16 lstID,
     Boolean showAll, UInt16 *categoryP, Char *categoryName,
     UInt8 numUneditable, UInt32 editingStrID);

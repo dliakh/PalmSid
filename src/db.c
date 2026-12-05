@@ -584,6 +584,16 @@ UInt16 PSDBCount(void)
     return DmNumRecords(gNoteDB);
 }
 
+Boolean PSDBCategoryIsValid(UInt16 category)
+{
+    return category < dmRecNumCategories;
+}
+
+UInt16 PSDBCategoryOrUnfiled(UInt16 category)
+{
+    return PSDBCategoryIsValid(category) ? category : dmUnfiledCategory;
+}
+
 Err PSDBGetCategory(UInt16 index, UInt16 *categoryP)
 {
     UInt16 attributes;
@@ -612,7 +622,7 @@ Err PSDBSetCategory(UInt16 index, UInt16 category)
     if (gNoteDB == NULL) {
         return PS_ERR_DATABASE;
     }
-    if (category >= dmRecNumCategories) {
+    if (!PSDBCategoryIsValid(category)) {
         return PS_ERR_INVALID_CATEGORY;
     }
     if (index >= DmNumRecords(gNoteDB)) {

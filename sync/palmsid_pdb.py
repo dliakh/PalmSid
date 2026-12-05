@@ -314,7 +314,7 @@ def read_pdb(path):
         title, body = parse_packed_record(data[offset:end])
         category_index = record_attrs & CATEGORY_MASK
         if category_index >= len(categories) or not categories[category_index]:
-            category = UNFILED if category_index == 0 else "Category %d" % (category_index + 1)
+            category = UNFILED
         else:
             category = categories[category_index]
         if canonicalize_category(category) == canonicalize_category(ALL_CATEGORIES):

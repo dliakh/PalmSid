@@ -135,6 +135,14 @@ static void test_category_read_write_and_validation(void)
     assert(PSDBSetCategory(index, dmRecNumCategories) == PS_ERR_INVALID_CATEGORY);
     assert(PSDBGetCategory(index, &category) == errNone);
     assert(category == 1);
+
+    assert(PSDBCategoryIsValid(0));
+    assert(PSDBCategoryIsValid(dmRecNumCategories - 1));
+    assert(!PSDBCategoryIsValid(dmRecNumCategories));
+    assert(!PSDBCategoryIsValid(dmAllCategories));
+    assert(PSDBCategoryOrUnfiled(1) == 1);
+    assert(PSDBCategoryOrUnfiled(dmRecNumCategories) == dmUnfiledCategory);
+    assert(PSDBCategoryOrUnfiled(dmAllCategories) == dmUnfiledCategory);
 }
 
 static void test_sort_and_find_are_canonical(void)

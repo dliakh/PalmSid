@@ -147,6 +147,26 @@ class SyncTests(unittest.TestCase):
         _, vault_note = self.find_note("Legacy")
         self.assertEqual(vault_note.category, sync.UNFILED)
 
+    def test_undefined_category_slot_reads_as_unfiled(self):
+        note = self.note("Orphan", "body", "Work")
+        self.write_pdb([note])
+        document, notes = self.pdb_notes()
+        category_index = document.records[note.key].attrs & sync.CATEGORY_MASK
+        self.assertNotEqual(category_index, 0)
+
+        data = bytearray(self.pdb.read_bytes())
+        start = self.app_info_offset(data) + 2 + category_index * sync.CATEGORY_LENGTH
+        data[start:start + sync.CATEGORY_LENGTH] = b"\x00" * sync.CATEGORY_LENGTH
+        self.pdb.write_bytes(data)
+
+        document, notes = self.pdb_notes()
+        self.assertEqual(notes[note.key].category, sync.UNFILED)
+
+        sync.write_pdb(self.pdb, document, document.notes)
+        rewritten, notes = self.pdb_notes()
+        self.assertEqual(notes[note.key].category, sync.UNFILED)
+        self.assertNotIn("Category 2", rewritten.categories)
+
     def test_both_changed_keeps_desktop_and_saves_palm_conflict(self):
         note = self.note("Shared", "start")
         path = self.write_note_file("shared.md", note)
