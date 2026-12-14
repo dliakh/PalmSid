@@ -1,0 +1,336 @@
+#include "mainform.h"
+
+#include "uistate.h"
+#include "uihelp.h"
+#include "notesession.h"
+#include "noteform.h"
+#include "db.h"
+#include "resource_ids.h"
+
+static void PSDrawMainList(FormType *formP, ListType *listP)
+{
+    RectangleType listBounds;
+
+    FrmGetObjectBounds(formP, FrmGetObjectIndex(formP, MainNoteList), &listBounds);
+    WinEraseRectangle(&listBounds, 0);
+    LstDrawList(listP);
+}
+
+static Int16 PSFindMainRow(UInt16 index)
+{
+    UInt16 row;
+
+    if (!gMainHasSelection) {
+        return -1;
+    }
+    for (row = 0; row < gListCount; row++) {
+        if (gListIndices[row] == index) {
+            return (Int16)row;
+        }
+    }
+    return -1;
+}
+
+static Int16 PSMainMaxTop(Int16 visible)
+{
+    if (visible <= 0 || gListCount <= (UInt16)visible) {
+        return 0;
+    }
+    return (Int16)(gListCount - (UInt16)visible);
+}
+
+static void PSScrollMainList(FormType *formP, ListType *listP, ScrollBarPtr barP,
+    Int16 newTop)
+{
+    Int16 visible;
+    Int16 maxValue;
+
+    visible = LstGetVisibleItems(listP);
+    if (visible <= 0) {
+        visible = 1;
+    }
+    maxValue = PSMainMaxTop(visible);
+    if (newTop < 0) {
+        newTop = 0;
+    }
+    if (newTop > maxValue) {
+        newTop = maxValue;
+    }
+    LstSetTopItem(listP, newTop);
+    gMainTopItem = newTop;
+    if (maxValue > 0) {
+        SclSetScrollBar(barP, newTop, 0, maxValue, visible);
+    }
+    PSDrawMainList(formP, listP);
+    if (maxValue > 0) {
+        SclDrawScrollBar(barP);
+    }
+}
+
+static void PSSelectMainRow(FormType *formP, ListType *listP, ScrollBarPtr barP,
+    Int16 newRow)
+{
+    Int16 visible;
+    Int16 maxValue;
+
+    if (gListCount == 0) {
+        return;
+    }
+    visible = LstGetVisibleItems(listP);
+    if (visible <= 0) {
+        visible = 1;
+    }
+    if (newRow < 0) {
+        newRow = 0;
+    }
+    if (newRow >= (Int16)gListCount) {
+        newRow = (Int16)gListCount - 1;
+    }
+    if (newRow < gMainTopItem) {
+        gMainTopItem = newRow;
+    } else if (newRow >= gMainTopItem + visible) {
+        gMainTopItem = (Int16)(newRow - visible + 1);
+    }
+    maxValue = PSMainMaxTop(visible);
+    if (gMainTopItem < 0) {
+        gMainTopItem = 0;
+    }
+    if (gMainTopItem > maxValue) {
+        gMainTopItem = maxValue;
+    }
+    gMainHasSelection = true;
+    gMainSelectedIndex = gListIndices[newRow];
+    LstSetSelection(listP, newRow);
+    LstSetTopItem(listP, gMainTopItem);
+    if (maxValue > 0) {
+        SclSetScrollBar(barP, gMainTopItem, 0, maxValue, visible);
+    }
+    PSDrawMainList(formP, listP);
+    if (maxValue > 0) {
+        SclDrawScrollBar(barP);
+    }
+}
+
+static void PSSetMainScrollBarVisible(FormType *formP, Boolean visible)
+{
+    RectangleType bounds;
+    UInt16 index;
+
+    index = FrmGetObjectIndex(formP, MainListScrollBar);
+    FrmGetObjectBounds(formP, index, &bounds);
+    if (visible) {
+        FrmShowObject(formP, index);
+    } else {
+        FrmHideObject(formP, index);
+        WinEraseRectangle(&bounds, 0);
+    }
+}
+
+static void PSRefreshMain(void)
+{
+    FormType *formP;
+    ListType *listP;
+    ScrollBarPtr barP;
+    FieldType *countP;
+    UInt16 total;
+    UInt16 index;
+    UInt16 count;
+    UInt16 skipped;
+    Int16 visible;
+    Int16 maxValue;
+    Int16 selectedRow;
+
+    formP = FrmGetFormPtr(MainForm);
+    if (formP == NULL) {
+        return;
+    }
+    listP = (ListType *)PSObject(formP, MainNoteList);
+    barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
+    countP = (FieldType *)PSObject(formP, MainCountField);
+    PSFreeList();
+    total = PSDBCount();
+    if (total > 0) {
+        gListTitles = (Char *)MemPtrNew((UInt32)total * (PS_TITLE_MAX + 1));
+        gListIndices = (UInt16 *)MemPtrNew((UInt32)total * sizeof(UInt16));
+        gListChoices = (Char **)MemPtrNew((UInt32)total * sizeof(Char *));
+        if (gListTitles == NULL || gListIndices == NULL || gListChoices == NULL) {
+            PSFreeList();
+            FrmAlert(AlertSaveFailed);
+            return;
+        }
+    }
+    skipped = 0;
+    count = PSDBCollectTitles(gMainCategory, gListTitles, PS_TITLE_MAX + 1,
+        gListIndices, total, &skipped);
+    for (index = 0; index < count; index++) {
+        gListChoices[index] = gListTitles + (UInt32)index * (PS_TITLE_MAX + 1);
+    }
+    gListCount = count;
+    LstSetListChoices(listP, gListChoices, (Int16)count);
+    visible = LstGetVisibleItems(listP);
+    if (visible <= 0) {
+        visible = 1;
+    }
+    maxValue = PSMainMaxTop(visible);
+    selectedRow = PSFindMainRow(gMainSelectedIndex);
+    if (gMainHasSelection && selectedRow < 0) {
+        gMainHasSelection = false;
+        gMainSelectedIndex = 0;
+    }
+    if (gMainHasSelection) {
+        if (selectedRow < gMainTopItem) {
+            gMainTopItem = selectedRow;
+        } else if (selectedRow >= gMainTopItem + visible) {
+            gMainTopItem = (Int16)(selectedRow - visible + 1);
+        }
+    }
+    if (gMainTopItem < 0) {
+        gMainTopItem = 0;
+    }
+    if (gMainTopItem > maxValue) {
+        gMainTopItem = maxValue;
+    }
+    LstSetSelection(listP, gMainHasSelection ? selectedRow : -1);
+    LstSetTopItem(listP, gMainTopItem);
+    PSSetMainScrollBarVisible(formP, maxValue > 0);
+    if (maxValue > 0) {
+        SclSetScrollBar(barP, gMainTopItem, 0, maxValue, visible);
+    }
+    StrIToA(gCountText, (Int32)count);
+    StrCat(gCountText, " notes");
+    if (skipped > 0) {
+        StrCat(gCountText, " (");
+        StrIToA(gCountText + StrLen(gCountText), (Int32)skipped);
+        StrCat(gCountText, " bad)");
+    }
+    PSSetField(countP, gCountText, sizeof(gCountText));
+    FldDrawField(countP);
+    PSSetCategoryTriggerLabel(formP, MainCategoryTrigger, gMainCategory, gMainCategoryName);
+    PSDrawMainList(formP, listP);
+    if (maxValue > 0) {
+        SclDrawScrollBar(barP);
+    }
+}
+
+static void PSSelectMainCategory(void)
+{
+    FormType *formP;
+    UInt16 category;
+    Boolean categoryEdited;
+
+    formP = FrmGetActiveForm();
+    if (formP == NULL) {
+        return;
+    }
+    category = gMainCategory;
+    categoryEdited = PSDBSelectCategory(formP, MainCategoryTrigger,
+        MainCategoryList, true, &category, gMainCategoryName, 1,
+        categoryDefaultEditCategoryString);
+    if (category != dmAllCategories && !PSDBCategoryIsValid(category)) {
+        category = dmAllCategories;
+    }
+    if (categoryEdited || category != gMainCategory) {
+        gMainCategory = category;
+        PSResetMainState();
+        PSRefreshMain();
+    }
+}
+
+void PSDeleteListSelection(void)
+{
+    Int16 selection;
+    Err err;
+
+    if (gListCount == 0) {
+        return;
+    }
+    selection = PSFindMainRow(gMainSelectedIndex);
+    if (selection < 0 || selection >= (Int16)gListCount) {
+        return;
+    }
+    if (FrmAlert(AlertDeleteConfirm) != 0) {
+        return;
+    }
+    err = PSDBDeleteNote(gListIndices[selection]);
+    if (err != errNone) {
+        PSShowError(err);
+        return;
+    }
+    PSDBReset();
+    PSRefreshMain();
+}
+
+Boolean PSMainFormHandleEvent(EventType *eventP)
+{
+    FormType *formP;
+    ListType *listP;
+    ScrollBarPtr barP;
+    Int16 selection;
+    Int16 newTop;
+    Boolean upward;
+
+    switch (eventP->eType) {
+    case frmOpenEvent:
+        formP = FrmGetActiveForm();
+        FrmDrawForm(formP);
+        PSRefreshMain();
+        return true;
+    case frmUpdateEvent:
+        formP = FrmGetActiveForm();
+        FrmDrawForm(formP);
+        PSRefreshMain();
+        return true;
+    case ctlSelectEvent:
+        switch (eventP->data.ctlSelect.controlID) {
+        case MainNewButton:
+            PSNewNote();
+            return true;
+        case MainCategoryTrigger:
+            PSSelectMainCategory();
+            return true;
+        default:
+            break;
+        }
+        break;
+    case lstSelectEvent:
+        selection = eventP->data.lstSelect.selection;
+        if (selection >= 0 && selection < (Int16)gListCount) {
+            PSOpenNote(gListIndices[selection]);
+        }
+        return true;
+    case keyDownEvent:
+        if (eventP->data.keyDown.chr != vchrPageUp &&
+            eventP->data.keyDown.chr != vchrPageDown &&
+            eventP->data.keyDown.chr != chrUpArrow &&
+            eventP->data.keyDown.chr != chrDownArrow) {
+            break;
+        }
+        formP = FrmGetActiveForm();
+        listP = (ListType *)PSObject(formP, MainNoteList);
+        barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
+        upward = (eventP->data.keyDown.chr == vchrPageUp ||
+            eventP->data.keyDown.chr == chrUpArrow);
+        if (gMainHasSelection) {
+            selection = PSFindMainRow(gMainSelectedIndex);
+            if (selection >= 0) {
+                PSSelectMainRow(formP, listP, barP,
+                    (Int16)(selection + (upward ? -1 : 1)));
+                return true;
+            }
+            gMainHasSelection = false;
+        }
+        newTop = (Int16)(gMainTopItem +
+            (upward ? -(PS_VISIBLE_ITEMS - 1) : (PS_VISIBLE_ITEMS - 1)));
+        PSScrollMainList(formP, listP, barP, newTop);
+        return true;
+    case sclRepeatEvent:
+        formP = FrmGetActiveForm();
+        listP = (ListType *)PSObject(formP, MainNoteList);
+        barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
+        PSScrollMainList(formP, listP, barP, eventP->data.sclRepeat.newValue);
+        return true;
+    default:
+        break;
+    }
+    return false;
+}

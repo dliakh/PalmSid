@@ -1,0 +1,424 @@
+#include "noteform.h"
+
+#include "uistate.h"
+#include "uihelp.h"
+#include "notesession.h"
+#include "db.h"
+#include "engine.h"
+#include "navstate.h"
+#include "resource_ids.h"
+
+static Boolean PSActiveField(FieldType **fieldP, UInt16 *fieldID)
+{
+    FormType *formP;
+    UInt16 focus;
+    void *focusP;
+
+    formP = FrmGetActiveForm();
+    if (formP == NULL || FrmGetActiveFormID() != NoteForm) {
+        return false;
+    }
+    focus = FrmGetFocus(formP);
+    if (focus != noFocus) {
+        focusP = FrmGetObjectPtr(formP, focus);
+        if (focusP == PSObject(formP, NoteTitleField)) {
+            *fieldID = NoteTitleField;
+            *fieldP = (FieldType *)focusP;
+            return true;
+        }
+        if (focusP == PSObject(formP, NoteBodyField)) {
+            *fieldID = NoteBodyField;
+            *fieldP = (FieldType *)focusP;
+            return true;
+        }
+    }
+    *fieldID = NoteBodyField;
+    *fieldP = (FieldType *)PSObject(formP, NoteBodyField);
+    return true;
+}
+
+static void PSSyncFieldAfterEdit(FieldType *fieldP, UInt16 fieldID)
+{
+    FormType *formP;
+    ScrollBarPtr barP;
+
+    formP = FrmGetFormPtr(NoteForm);
+    FrmSetActiveForm(formP);
+    FldRecalculateField(fieldP, true);
+    if (fieldID == NoteBodyField) {
+        barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+        PSUpdateBodyScrollBar(fieldP, barP);
+        SclDrawScrollBar(barP);
+    }
+    FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+}
+
+static void PSFocusFieldAt(FieldType *fieldP, UInt16 fieldID, UInt16 pos)
+{
+    FormType *formP;
+
+    formP = FrmGetFormPtr(NoteForm);
+    FrmSetActiveForm(formP);
+    FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+    FldSetInsPtPosition(fieldP, pos);
+    FldGrabFocus(fieldP);
+    InsPtEnable(true);
+    FldDrawField(fieldP);
+}
+
+void PSApplyEditCommand(UInt16 command)
+{
+    FieldType *fieldP;
+    FormType *formP;
+    UInt16 fieldID;
+    UInt16 start;
+    UInt16 end;
+    UInt16 length;
+
+    if (!PSActiveField(&fieldP, &fieldID)) {
+        return;
+    }
+    FldGetSelection(fieldP, &start, &end);
+    switch (command) {
+    case MenuUndo:
+        FldUndo(fieldP);
+        break;
+    case MenuCut:
+        if (start == end) {
+            return;
+        }
+        FldCut(fieldP);
+        break;
+    case MenuCopy:
+        if (start == end) {
+            return;
+        }
+        FldCopy(fieldP);
+        break;
+    case MenuPaste:
+        FldPaste(fieldP);
+        break;
+    case MenuSelectAll:
+        length = FldGetTextLength(fieldP);
+        if (length == 0) {
+            return;
+        }
+        FldSetSelection(fieldP, 0, length);
+        break;
+    default:
+        return;
+    }
+    if (command == MenuCopy || command == MenuSelectAll) {
+        formP = FrmGetFormPtr(NoteForm);
+        FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+        FldDrawField(fieldP);
+    } else {
+        PSSyncFieldAfterEdit(fieldP, fieldID);
+    }
+}
+
+void PSInsertLinkPlaceholder(void)
+{
+    enum { linkCursorOffset = 2 };
+    static const Char placeholder[] = "[[]]";
+    FieldType *fieldP;
+    UInt16 fieldID;
+    UInt16 start;
+    UInt16 end;
+    UInt16 length;
+
+    if (!PSActiveField(&fieldP, &fieldID)) {
+        return;
+    }
+    length = (UInt16)(sizeof(placeholder) - 1);
+    FldGetSelection(fieldP, &start, &end);
+    if ((UInt16)(FldGetTextLength(fieldP) - (end - start) + length) >
+        FldGetMaxChars(fieldP)) {
+        FrmAlert(AlertInsertFailed);
+        return;
+    }
+    if (!FldInsert(fieldP, placeholder, length)) {
+        FrmAlert(AlertInsertFailed);
+        return;
+    }
+    PSSyncFieldAfterEdit(fieldP, fieldID);
+    PSFocusFieldAt(fieldP, fieldID, (UInt16)(start + linkCursorOffset));
+}
+
+void PSInsertLinkMenu(void)
+{
+    FieldType *fieldP;
+    FormType *formP;
+    FormType *dialogP;
+    ListType *listP;
+    Char title[PS_TITLE_MAX + 2];
+    Char link[PS_TITLE_MAX + 5];
+    Char *titles;
+    Char **choices;
+    UInt16 fieldID;
+    UInt16 total;
+    UInt16 index;
+    UInt16 count;
+    UInt16 button;
+    UInt16 start;
+    UInt16 end;
+    UInt16 length;
+    UInt16 maxChars;
+    Int16 selection;
+
+    if (!PSActiveField(&fieldP, &fieldID)) {
+        return;
+    }
+    total = PSDBCount();
+    if (total == 0) {
+        FrmAlert(AlertNoNotes);
+        return;
+    }
+    titles = (Char *)MemPtrNew((UInt32)total * (PS_TITLE_MAX + 1));
+    choices = (Char **)MemPtrNew((UInt32)total * sizeof(Char *));
+    if (titles == NULL || choices == NULL) {
+        if (choices != NULL) {
+            MemPtrFree(choices);
+        }
+        if (titles != NULL) {
+            MemPtrFree(titles);
+        }
+        FrmAlert(AlertSaveFailed);
+        return;
+    }
+    count = 0;
+    for (index = 0; index < total; index++) {
+        if (PSDBGetTitle(index, title, sizeof(title)) != errNone) {
+            continue;
+        }
+        StrCopy(titles + (UInt32)count * (PS_TITLE_MAX + 1), title);
+        choices[count] = titles + (UInt32)count * (PS_TITLE_MAX + 1);
+        count++;
+    }
+    if (count == 0) {
+        MemPtrFree(choices);
+        MemPtrFree(titles);
+        FrmAlert(AlertNoNotes);
+        return;
+    }
+    dialogP = FrmInitForm(InsertLinkForm);
+    listP = (ListType *)PSObject(dialogP, InsertLinkList);
+    LstSetListChoices(listP, choices, (Int16)count);
+    LstSetSelection(listP, -1);
+    LstSetTopItem(listP, 0);
+    button = FrmDoDialog(dialogP);
+    selection = LstGetSelection(listP);
+    FrmDeleteForm(dialogP);
+    formP = FrmGetFormPtr(NoteForm);
+    FrmSetActiveForm(formP);
+    fieldP = (FieldType *)PSObject(formP, fieldID);
+    if (button != InsertLinkSelectButton || selection < 0 || selection >= (Int16)count) {
+        MemPtrFree(choices);
+        MemPtrFree(titles);
+        return;
+    }
+    link[0] = '[';
+    link[1] = '[';
+    StrCopy(link + 2, choices[selection]);
+    StrCat(link, "]]");
+    length = (UInt16)StrLen(link);
+    FldGetSelection(fieldP, &start, &end);
+    maxChars = FldGetMaxChars(fieldP);
+    if ((UInt16)(FldGetTextLength(fieldP) - (end - start) + length) > maxChars) {
+        FrmAlert(AlertInsertFailed);
+        MemPtrFree(choices);
+        MemPtrFree(titles);
+        return;
+    }
+    if (!FldInsert(fieldP, link, length)) {
+        FrmAlert(AlertInsertFailed);
+        MemPtrFree(choices);
+        MemPtrFree(titles);
+        return;
+    }
+    PSSyncFieldAfterEdit(fieldP, fieldID);
+    PSFocusFieldAt(fieldP, fieldID, (UInt16)(start + length));
+    MemPtrFree(choices);
+    MemPtrFree(titles);
+}
+
+void PSDeleteCurrent(void)
+{
+    Err err;
+
+    if (!gCurrentValid) {
+        return;
+    }
+    if (FrmAlert(AlertDeleteConfirm) != 0) {
+        return;
+    }
+    err = PSDBDeleteNote(gCurrentIndex);
+    if (err != errNone) {
+        PSShowError(err);
+        return;
+    }
+    gCurrentValid = false;
+    gTitle[0] = '\0';
+    gBody[0] = '\0';
+    PSNavReset();
+    PSResetMainState();
+    FrmGotoForm(MainForm);
+}
+
+static void PSHandleLinkButton(void)
+{
+    FormType *formP;
+    FieldType *bodyP;
+    ListType *listP;
+    Char target[PS_TITLE_MAX + 1];
+    UInt16 cursor;
+    UInt16 index;
+    Int16 selection;
+    UInt16 button;
+
+    if (!gCurrentValid) {
+        return;
+    }
+    formP = FrmGetFormPtr(NoteForm);
+    bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+    PSReadField(bodyP, gNewBody, sizeof(gNewBody));
+    cursor = FldGetInsPtPosition(bodyP);
+    if (PSEngLinkAtPosition(gNewBody, cursor, target, sizeof(target)) == errNone) {
+        PSFollowLink(target);
+        return;
+    }
+    gLinkCount = PSEngCollectLinks(gNewBody, gLinkTargets, PS_MAX_LINKS);
+    if (gLinkCount == 0) {
+        FrmAlert(AlertNoLinks);
+        return;
+    }
+    if (gLinkCount == 1) {
+        PSFollowLink(gLinkTargets[0]);
+        return;
+    }
+    for (index = 0; index < gLinkCount; index++) {
+        gLinkChoices[index] = gLinkTargets[index];
+    }
+    formP = FrmInitForm(LinkForm);
+    listP = (ListType *)PSObject(formP, LinkList);
+    LstSetListChoices(listP, gLinkChoices, (Int16)gLinkCount);
+    LstSetSelection(listP, 0);
+    LstSetTopItem(listP, 0);
+    button = FrmDoDialog(formP);
+    selection = LstGetSelection(listP);
+    FrmDeleteForm(formP);
+    if (button == LinkOpenButton && selection >= 0 && selection < (Int16)gLinkCount) {
+        PSFollowLink(gLinkTargets[selection]);
+    }
+}
+
+void PSNewNote(void)
+{
+    Char candidate[PS_TITLE_MAX + 2];
+    UInt16 newIndex;
+    Err err;
+
+    err = PSDBNextUntitledTitle(candidate, sizeof(candidate));
+    if (err != errNone) {
+        PSShowError(err);
+        return;
+    }
+    err = PSDBCreateNote(candidate, "", &newIndex);
+    if (err != errNone) {
+        PSShowError(err);
+        return;
+    }
+    PSOpenNote(newIndex);
+}
+
+Boolean PSNoteFormHandleEvent(EventType *eventP)
+{
+    FormType *formP;
+    FieldType *fieldP;
+    FieldType *bodyP;
+    ScrollBarPtr barP;
+    UInt16 fieldID;
+    UInt16 matchPos;
+    UInt16 matchLen;
+    UInt16 matchEnd;
+    UInt16 textLen;
+    UInt16 newIndex;
+    Err err;
+
+    switch (eventP->eType) {
+    case frmOpenEvent:
+        formP = FrmGetActiveForm();
+        FrmDrawForm(formP);
+        PSPopulateNoteForm(formP);
+        return true;
+    case frmGotoEvent:
+        formP = FrmGetActiveForm();
+        FrmDrawForm(formP);
+        if (!PSLoadNote(eventP->data.frmGoto.recordNum, true)) {
+            return true;
+        }
+        fieldID = eventP->data.frmGoto.matchFieldNum == 0 ? NoteTitleField : NoteBodyField;
+        fieldP = (FieldType *)PSObject(formP, fieldID);
+        matchPos = eventP->data.frmGoto.matchPos;
+        matchLen = eventP->data.frmGoto.matchLen;
+        textLen = FldGetTextLength(fieldP);
+        if (matchPos < textLen) {
+            matchEnd = (UInt16)(matchPos + matchLen);
+            if (matchEnd > textLen) {
+                matchEnd = textLen;
+            }
+            FldSetSelection(fieldP, matchPos, matchEnd);
+        }
+        if (fieldID == NoteBodyField) {
+            bodyP = fieldP;
+            barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+            FldSetScrollPosition(bodyP, matchPos);
+            PSUpdateBodyScrollBar(bodyP, barP);
+            SclDrawScrollBar(barP);
+        }
+        FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+        FldDrawField(fieldP);
+        return true;
+    case frmUpdateEvent:
+        formP = FrmGetActiveForm();
+        FrmDrawForm(formP);
+        WinDrawLine(PS_SEPARATOR_X1, PS_SEPARATOR_Y, PS_SEPARATOR_X2, PS_SEPARATOR_Y);
+        return true;
+    case ctlSelectEvent:
+        switch (eventP->data.ctlSelect.controlID) {
+        case NoteDoneCommand:
+            err = PSSaveCurrent(&newIndex);
+            if (err != errNone) {
+                PSShowError(err);
+                return true;
+            }
+            PSNavReset();
+            FrmGotoForm(MainForm);
+            return true;
+        case NoteCategoryTrigger:
+            PSSelectNoteCategory();
+            return true;
+        case NoteLinkButton:
+            PSHandleLinkButton();
+            return true;
+        case NoteBackButton:
+            PSGoBack();
+            return true;
+        default:
+            break;
+        }
+        break;
+    case sclRepeatEvent:
+        formP = FrmGetActiveForm();
+        bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+        barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+        FldSetScrollPosition(bodyP, eventP->data.sclRepeat.newValue);
+        PSUpdateBodyScrollBar(bodyP, barP);
+        FldDrawField(bodyP);
+        SclDrawScrollBar(barP);
+        return true;
+    default:
+        break;
+    }
+    return false;
+}
