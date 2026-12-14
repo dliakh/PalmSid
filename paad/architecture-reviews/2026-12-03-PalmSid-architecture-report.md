@@ -187,7 +187,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** `Note` now owns `validate()` (title, body, category), `content_hash()`, `record_hash()`, `fit_to_storage()` (normalize and truncate) and `packed()` (PDB record payload). `sync()` calls `note.validate()` and `vault_note.fit_to_storage()`; the old module-level functions remain as thin compatibility wrappers for the codec, state and vault layers. Behavior unchanged; safety-net digest, newline, category and truncation tests plus the full C, tools and sync suites pass.
 - **Status date:** 2026-12-14 10:01 UTC
-- **Status commit:** ae3d443 fix(architecture): [F-10] move note behavior onto the domain model
+- **Status commit:** 292e637 fix(architecture): [F-10] move note behavior onto the domain model
 
 ### [F-11] `sync.sh` accepts `--pdb` but fetches and restores a hardcoded filename
 - **Category:** 13 Inconsistent boundaries
