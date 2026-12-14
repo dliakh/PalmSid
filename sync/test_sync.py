@@ -568,6 +568,23 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.pdb.read_bytes(), before)
         self.assertFalse(self.state.exists())
 
+    def test_vault_update_is_not_committed_when_later_note_is_rejected(self):
+        self.write_note_file("alpha.md", self.note("Alpha", "original"))
+        self.write_note_file("beta.md", self.note("Beta", "body", "Work"))
+        sync.sync(self.vault, self.pdb, self.state)
+        alpha = self.vault / "alpha.md"
+        beta = self.vault / "beta.md"
+        self.write_note_file("alpha.md", self.note("Alpha", "updated"))
+        self.write_note_file("beta.md", self.note("Beta", "body", "All"))
+        before_pdb = self.pdb.read_bytes()
+        before_state = self.state.read_bytes()
+        with self.assertRaises(sync.SyncError):
+            sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(self.read_markdown(alpha).body, "original")
+        self.assertEqual(self.read_markdown(beta).body, "body")
+        self.assertEqual(self.pdb.read_bytes(), before_pdb)
+        self.assertEqual(self.state.read_bytes(), before_state)
+
 
 class PackedRecordTests(unittest.TestCase):
     def test_packed_record_round_trip(self):
@@ -680,6 +697,31 @@ class TitleContractTests(unittest.TestCase):
                          self.header_bytes("PS_APP_INFO_MAGIC"))
         self.assertEqual(sync.TITLE_MAX, self.header_int("PS_TITLE_MAX"))
         self.assertEqual(sync.BODY_MAX, self.header_int("PS_BODY_MAX"))
+
+    def test_preserved_header_constants_keep_their_values(self):
+        expected = {
+            "PS_DB_NAME": '"PalmSidDB"',
+            "PS_DB_CREATOR": "'PlmS'",
+            "PS_DB_TYPE": "'DATA'",
+            "PS_DB_VERSION_LEGACY": "0",
+            "PS_DB_VERSION_CATEGORIES": "1",
+            "PS_APP_INFO_MAGIC": "'PS01'",
+            "PS_APP_INFO_MAGIC_OFFSET": "276",
+            "PS_APP_INFO_VERSION_OFFSET": "280",
+            "PS_APP_INFO_EXT_SIZE": "8",
+            "PS_CATEGORY_STRINGS": "1000",
+            "PS_TITLE_MAX": "80",
+            "PS_BODY_MAX": "4096",
+            "PS_HISTORY_DEPTH": "16",
+            "PS_MAX_LINKS": "32",
+            "PS_VISIBLE_ITEMS": "11",
+            "PS_SEPARATOR_X1": "2",
+            "PS_SEPARATOR_X2": "158",
+            "PS_SEPARATOR_Y": "30",
+        }
+        for name, value in expected.items():
+            self.assertEqual(self.header_define(name), value,
+                             "constant %s changed during refactor" % name)
 
     def test_canonical_fixture_matches_device_output(self):
         lines = CANONICAL_FIXTURE.read_text(encoding="utf-8").splitlines()

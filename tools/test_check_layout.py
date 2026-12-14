@@ -57,6 +57,18 @@ class CheckLayoutSafetyNetTests(unittest.TestCase):
         self.assertEqual(note["maxchars"].get("NoteTitleField"), 80)
         self.assertEqual(note["maxchars"].get("NoteBodyField"), 4096)
 
+    def test_parse_forms_rejects_unrecognized_object_line(self):
+        rcp = "\n".join([
+            "FORM ID Sample AT (0 0 160 160)",
+            "BEGIN",
+            "  LIST ID GoodList AT (0 16 150 121) VISIBLEITEMS 11",
+            "  LISTX ID TypoList AT (0 16 150 121)",
+            "END",
+            "",
+        ])
+        with self.assertRaises(SystemExit):
+            check_layout.parse_forms(rcp)
+
     def test_main_accepts_current_repo_layout(self):
         with tempfile.TemporaryDirectory() as name:
             root = self.write_repo(Path(name))
