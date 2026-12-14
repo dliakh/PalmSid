@@ -32,6 +32,26 @@ def pdb_note_from_vault(vault_note):
     return note
 
 
+def plan_conflict_note(vault, note, used_filenames, used_keys, pending, result):
+    filename, conflict = conflict_note(vault, note, used_filenames, used_keys)
+    pending.append(("note", filename, conflict))
+    result.conflicts += 1
+    return filename
+
+
+def apply_vault_ops(vault, pending, result):
+    """Apply staged vault mutations once state and PDB are committed."""
+    for op in pending:
+        if op[0] == "note":
+            write_vault_note(vault, op[1], op[2], result)
+        elif op[0] == "trash":
+            write_trash_artifact(vault, op[1], op[2], op[3], result)
+        elif op[0] == "remove":
+            path = safe_vault_path(vault, op[1])
+            if path.is_file():
+                path.unlink()
+
+
 def sync(vault, pdb_path, state_path):
     vault_notes, vault_paths = scan_vault(vault)
     state = load_state(state_path)
@@ -55,6 +75,7 @@ def sync(vault, pdb_path, state_path):
     output_notes = {key: note.clone() for key, note in palm_notes.items()}
     display_digests = {}
     next_state = {}
+    pending = []
     keys = sorted(set(palm_notes) | set(vault_notes) | set(state_notes))
     used_keys = set(keys)
 
@@ -87,7 +108,7 @@ def sync(vault, pdb_path, state_path):
             active = palm.clone()
             active.filename = filename
             if palm_changed and vault_changed:
-                write_conflict_note(vault, palm, used_filenames, used_keys, result)
+                plan_conflict_note(vault, palm, used_filenames, used_keys, pending, result)
                 result.warnings.append("both sides changed %r; desktop kept and Palm conflict saved" % palm.title)
                 active = pdb_note_from_vault(vault_note)
                 active.filename = filename
@@ -95,12 +116,12 @@ def sync(vault, pdb_path, state_path):
             elif palm_changed:
                 was_truncated = bool((baseline or {}).get("truncated") or palm.truncated)
                 if was_truncated:
-                    write_conflict_note(vault, palm, used_filenames, used_keys, result)
+                    plan_conflict_note(vault, palm, used_filenames, used_keys, pending, result)
                     result.warnings.append("Palm edit of truncated %r saved as a conflict" % palm.title)
                     display_digest = baseline_content or vault_digest
                     active.truncated = was_truncated
                 else:
-                    write_vault_note(vault, filename, palm, result)
+                    pending.append(("note", filename, palm.clone()))
                     active = palm.clone()
                     active.filename = filename
                     display_digest = palm_digest
@@ -120,8 +141,8 @@ def sync(vault, pdb_path, state_path):
         elif palm is not None:
             if baseline and not revived:
                 text = source_text_for_note(vault, palm) or render_note_text(palm)
-                write_trash_artifact(vault, (baseline.get("filename") or "note"), text,
-                                     "vault-deleted", result)
+                pending.append(("trash", (baseline.get("filename") or "note"), text,
+                                "vault-deleted"))
                 output_notes.pop(key, None)
                 next_state[key] = dict(baseline)
                 next_state[key]["tombstone"] = "vault"
@@ -131,7 +152,7 @@ def sync(vault, pdb_path, state_path):
                     filename = choose_filename(vault, palm.title, used_filenames)
                 palm.filename = filename
                 used_filenames[filename] = key
-                write_vault_note(vault, filename, palm, result)
+                pending.append(("note", filename, palm.clone()))
                 output_notes[key].filename = filename
                 display_digests[key] = palm_digest
                 next_state[key] = note_state(palm, vault, palm_digest)
@@ -139,10 +160,8 @@ def sync(vault, pdb_path, state_path):
             if baseline and not revived:
                 source_name = vault_note.filename or baseline.get("filename") or "note"
                 text = render_note_text(vault_note, source_text_for_note(vault, vault_note))
-                write_trash_artifact(vault, source_name, text, "palm-deleted", result)
-                source_path = safe_vault_path(vault, source_name)
-                if source_path.is_file():
-                    source_path.unlink()
+                pending.append(("trash", source_name, text, "palm-deleted"))
+                pending.append(("remove", source_name))
                 output_notes.pop(key, None)
                 next_state[key] = dict(baseline)
                 next_state[key]["tombstone"] = "palm"
@@ -178,6 +197,7 @@ def sync(vault, pdb_path, state_path):
         result.warnings.sort()
     wrote_pdb = write_pdb(pdb_path, document, list(output_notes.values()))
     result.pdb_writes = 1 if wrote_pdb else 0
+    apply_vault_ops(vault, pending, result)
     return result
 
 

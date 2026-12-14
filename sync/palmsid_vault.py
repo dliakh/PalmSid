@@ -2,6 +2,7 @@
 """Obsidian vault I/O: frontmatter, rendering, paths and filenames."""
 
 import json
+import os
 import re
 import time
 import unicodedata
@@ -32,7 +33,7 @@ __all__ = [
     "FRONT_TITLE", "FRONT_CATEGORY", "FRONT_TRUNCATED", "FrontMatter",
     "format_front_value", "parse_front_matter", "render_note_text",
     "safe_vault_path", "slugify_title", "choose_filename",
-    "choose_conflict_filename", "choose_conflict_title", "write_conflict_note",
+    "choose_conflict_filename", "choose_conflict_title", "conflict_note",
     "scan_vault", "source_text_for_note", "write_vault_note",
     "write_trash_artifact",
 ]
@@ -179,16 +180,15 @@ def choose_conflict_title(title, used_keys):
         counter += 1
 
 
-def write_conflict_note(vault, note, used_filenames, used_keys, result):
+def conflict_note(vault, note, used_filenames, used_keys):
+    """Allocate a conflict filename and title without writing to the vault."""
     conflict_name = choose_conflict_filename(vault, note.title, used_filenames)
     conflict_note = note.clone()
     conflict_note.title = choose_conflict_title(note.title, used_keys)
     conflict_note.filename = conflict_name
     used_filenames[conflict_name] = conflict_note.key
     used_keys.add(conflict_note.key)
-    write_vault_note(vault, conflict_name, conflict_note, result)
-    result.conflicts += 1
-    return conflict_name
+    return conflict_name, conflict_note
 
 
 def scan_vault(vault):
@@ -237,7 +237,10 @@ def write_vault_note(vault, relative, note, result):
     existing = None
     if path.is_file():
         existing = path.read_text(encoding="utf-8", errors="surrogateescape")
-    path.write_text(render_note_text(note, existing), encoding="utf-8", errors="surrogateescape")
+    text = render_note_text(note, existing)
+    temporary = path.with_name(path.name + ".palmsid-tmp")
+    temporary.write_text(text, encoding="utf-8", errors="surrogateescape")
+    os.replace(str(temporary), str(path))
     result.vault_writes += 1
 
 
