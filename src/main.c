@@ -418,7 +418,6 @@ static void PSRefreshMain(void)
     }
     listP = (ListType *)PSObject(formP, MainNoteList);
     barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
-    listP->attr.hasScrollBar = 1;
     countP = (FieldType *)PSObject(formP, MainCountField);
     PSFreeList();
     total = PSDBCount();

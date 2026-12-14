@@ -41,12 +41,11 @@ SDK_INCLUDES := -isystem $(PALMOS_SDK)/include \
 	-isystem $(PALMOS_SDK)/include/Core/System/Unix \
 	-isystem $(PALMOS_SDK)/include/Dynamic
 
-# SDK 4.0 and later hide list internals unless this is defined; SDK 3.5 ignores it.
+# SDK 4.0 and later hide list internals; the UI uses the public list API only.
 CFLAGS := -O2 -m68000 -Wall -Werror -Wstrict-prototypes -Wmissing-prototypes \
 	-palmos-none -nostdinc \
 	-D__palmos__ -D__m68000__ -D__mc68000__ -D__m68k__ \
 	-Dm68000 -Dmc68000 -Dm68k -DERROR_CHECK_LEVEL=1 \
-	-DALLOW_ACCESS_TO_INTERNALS_OF_LISTS \
 	$(SDK_INCLUDES) -I$(BUILD_DIR) $(CFLAGS_EXTRA)
 LDFLAGS := -palmos-none -L$(PALMOS_SDK)/lib/m68k-palmos-coff $(LDFLAGS_EXTRA)
 
