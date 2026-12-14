@@ -129,21 +129,6 @@ def truncate_body(body):
     return decode_text(raw[:BODY_MAX]), True
 
 
-def content_hash(note):
-    digest = hashlib.sha256()
-    digest.update(encode_text(note.title))
-    digest.update(b"\x00")
-    digest.update(encode_text(normalize_newlines(note.body)))
-    digest.update(b"\x00")
-    digest.update(encode_text(canonicalize_category(note.category)))
-    digest.update(b"\x00")
-    return digest.hexdigest()
-
-
-def record_hash(note):
-    return content_hash(note)
-
-
 @dataclass
 class Note:
     """A note as the application understands it (no storage metadata)."""
@@ -161,6 +146,52 @@ class Note:
     def clone(self):
         return Note(self.title, self.body, self.category, self.truncated,
                     self.filename)
+
+    def validate(self):
+        """Check this note's domain invariants and return its canonical key."""
+        key = validate_title(self.title)
+        validate_body(self.body)
+        validate_category(self.category)
+        return key
+
+    def content_hash(self):
+        digest = hashlib.sha256()
+        digest.update(encode_text(self.title))
+        digest.update(b"\x00")
+        digest.update(encode_text(normalize_newlines(self.body)))
+        digest.update(b"\x00")
+        digest.update(encode_text(canonicalize_category(self.category)))
+        digest.update(b"\x00")
+        return digest.hexdigest()
+
+    def record_hash(self):
+        return self.content_hash()
+
+    def fit_to_storage(self):
+        """Return a clone with the body normalized and truncated to fit."""
+        body, truncated = truncate_body(self.body)
+        note = self.clone()
+        note.body = body
+        note.truncated = truncated
+        return note
+
+    def packed(self):
+        """Serialize this note as a packed PDB record payload."""
+        title_raw = encode_text(self.title)
+        body_raw = encode_text(normalize_newlines(self.body))
+        if len(title_raw) > TITLE_MAX or not title_raw or b"\x00" in title_raw:
+            raise SyncError("invalid title for PDB: %r" % self.title)
+        if len(body_raw) > BODY_MAX or b"\x00" in body_raw:
+            raise SyncError("invalid body for PDB: %r" % self.title)
+        return title_raw + b"\x00" + body_raw + b"\x00"
+
+
+def content_hash(note):
+    return note.content_hash()
+
+
+def record_hash(note):
+    return note.record_hash()
 
 
 @dataclass
@@ -403,13 +434,7 @@ def allocate_record_ids(notes, records, seed):
 
 
 def pack_note(note):
-    title_raw = encode_text(note.title)
-    body_raw = encode_text(normalize_newlines(note.body))
-    if len(title_raw) > TITLE_MAX or not title_raw or b"\x00" in title_raw:
-        raise SyncError("invalid title for PDB: %r" % note.title)
-    if len(body_raw) > BODY_MAX or b"\x00" in body_raw:
-        raise SyncError("invalid body for PDB: %r" % note.title)
-    return title_raw + b"\x00" + body_raw + b"\x00"
+    return note.packed()
 
 
 def ordered_notes(notes):
@@ -432,7 +457,7 @@ def write_pdb(path, document, notes):
     entries = []
     for note in ordered:
         offset = header_size + len(data)
-        raw = pack_note(note)
+        raw = note.packed()
         category_index = 0
         key = canonicalize_category(note.category)
         for index, label in enumerate(categories):

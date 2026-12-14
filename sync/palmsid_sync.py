@@ -25,11 +25,7 @@ class SyncResult:
 
 
 def pdb_note_from_vault(vault_note):
-    body, truncated = truncate_body(vault_note.body)
-    note = vault_note.clone()
-    note.body = body
-    note.truncated = truncated
-    return note
+    return vault_note.fit_to_storage()
 
 
 def plan_conflict_note(vault, note, used_filenames, used_keys, pending, result):
@@ -183,8 +179,7 @@ def sync(vault, pdb_path, state_path):
 
     planned_notes = list(output_notes.values())
     for note in planned_notes:
-        validate_title(note.title)
-        validate_body(note.body)
+        note.validate()
     build_category_table(document.categories, planned_notes)
     next_seed = prepare_record_ids(planned_notes, document.records,
                                    document.header.unique_id_seed)
