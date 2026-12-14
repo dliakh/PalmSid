@@ -250,6 +250,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** Link navigation pushes the title copied by `PSSaveCurrent`; GoTo saves the current note and relies on `gNoteDB` being open in the non-new-globals launch path.
 - **Evidence:** `src/main.c:528-550`, `:594-611`, `:620-632`, `:1489-1499`
 - **Found by:** Coupling & Dependencies
+- **Status:** Fixed
+- **Status reason:** Added `PSCommitCurrentNote()` in `notesession.c`, a single gate that checks `gCurrentValid` and the active NoteForm before delegating to `PSSaveCurrent`; its comment records that history and GoTo use the `gTitle` refreshed by that save. `PSFollowLink`, `PSGoBack` and `PSGoToRecord` now call the gate instead of duplicating the save condition. `PilotMain` no longer silently skips GoTo when globals exist but the DB is closed: it opens the DB with `PSDBOpen()` and surfaces an error on failure. Added navigation-contract tests for the shared gate and closed-DB reopen; full `make check` passes (device build, 6 host suites, tools 29/29, sync 70/70).
+- **Status date:** 2026-12-14 19:11 UTC
+- **Status commit:** pending
 
 ### [F-17] PDB attributes, UIDs and header fields leak into Python domain objects
 - **Category:** 6 Leaky abstractions

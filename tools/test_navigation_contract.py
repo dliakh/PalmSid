@@ -77,6 +77,32 @@ class NavigationOrderContractTests(unittest.TestCase):
         branch = body[body.find("cmd == sysAppLaunchCmdGoTo") :]
         self.assertIn("PSDBIsOpen()", branch)
 
+    def test_goto_reopens_a_closed_database(self):
+        body = function_body(LIFECYCLE, "PilotMain")
+        branch = body[body.find("cmd == sysAppLaunchCmdGoTo") :]
+        open_call = branch.find("PSDBOpen()")
+        self.assertGreater(open_call, -1)
+        goto_call = branch.find("PSGoToRecord(", open_call + 1)
+        self.assertGreater(goto_call, -1)
+
+    def test_navigation_paths_share_the_commit_gate(self):
+        header = (ROOT / "src" / "notesession.h").read_text(encoding="utf-8")
+        self.assertIn("PSCommitCurrentNote(", header)
+        for path, name in (
+            (NOTESESSION, "PSFollowLink"),
+            (NOTESESSION, "PSGoBack"),
+            (LIFECYCLE, "PSGoToRecord"),
+        ):
+            body = function_body(path, name)
+            self.assertIn("PSCommitCurrentNote(", body)
+            self.assertNotIn("PSSaveCurrent(", body)
+
+    def test_commit_gate_guards_valid_note_and_active_form(self):
+        body = function_body(NOTESESSION, "PSCommitCurrentNote")
+        self.assertIn("gCurrentValid", body)
+        self.assertIn("NoteForm", body)
+        self.assertIn("PSSaveCurrent(", body)
+
 
 if __name__ == "__main__":
     unittest.main()

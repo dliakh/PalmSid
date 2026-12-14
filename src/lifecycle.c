@@ -211,12 +211,10 @@ static void PSGoToRecord(GoToParamsPtr goToP)
         FrmGotoForm(MainForm);
         return;
     }
-    if (gCurrentValid && FrmGetActiveFormID() == NoteForm) {
-        err = PSSaveCurrent(&savedIndex);
-        if (err != errNone) {
-            PSShowError(err);
-            return;
-        }
+    err = PSCommitCurrentNote(&savedIndex);
+    if (err != errNone) {
+        PSShowError(err);
+        return;
     }
     err = PSDBFindRecordByID(uniqueID, &index);
     if (err != errNone || index >= PSDBCount()) {
@@ -268,7 +266,14 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
             PSGoToRecord((GoToParamsPtr)cmdPBP);
             PSEventLoop();
             PSStopApplication();
-        } else if (PSDBIsOpen()) {
+        } else {
+            if (!PSDBIsOpen()) {
+                err = PSDBOpen();
+                if (err != errNone) {
+                    PSShowError(err);
+                    return err;
+                }
+            }
             PSGoToRecord((GoToParamsPtr)cmdPBP);
         }
     }

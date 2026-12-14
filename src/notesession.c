@@ -93,6 +93,19 @@ Err PSSaveCurrent(UInt16 *indexP)
     return err;
 }
 
+/* Navigation and GoTo must use the title produced by this save: PSSaveCurrent
+   refreshes gTitle from the active form before those callers read it. */
+Err PSCommitCurrentNote(UInt16 *indexP)
+{
+    if (indexP != NULL) {
+        *indexP = gCurrentIndex;
+    }
+    if (!gCurrentValid || FrmGetActiveFormID() != NoteForm) {
+        return errNone;
+    }
+    return PSSaveCurrent(indexP);
+}
+
 void PSSelectNoteCategory(void)
 {
     FormType *formP;
@@ -154,7 +167,7 @@ void PSFollowLink(const Char *target)
     }
     StrNCopy(targetCopy, target, PS_TITLE_MAX);
     targetCopy[PS_TITLE_MAX] = '\0';
-    err = PSSaveCurrent(&savedIndex);
+    err = PSCommitCurrentNote(&savedIndex);
     if (err != errNone) {
         PSShowError(err);
         return;
@@ -171,7 +184,7 @@ void PSGoBack(void)
     UInt16 targetIndex;
     Err err;
 
-    err = PSSaveCurrent(&savedIndex);
+    err = PSCommitCurrentNote(&savedIndex);
     if (err != errNone) {
         PSShowError(err);
         return;
