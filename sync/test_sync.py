@@ -568,20 +568,21 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.pdb.read_bytes(), before)
         self.assertFalse(self.state.exists())
 
-    def test_vault_update_is_not_committed_when_later_note_is_rejected(self):
-        self.write_note_file("alpha.md", self.note("Alpha", "original"))
-        self.write_note_file("beta.md", self.note("Beta", "body", "Work"))
+    def test_failed_sync_leaves_vault_unchanged(self):
+        alpha = self.note("Alpha", "original")
+        self.write_pdb([alpha])
         sync.sync(self.vault, self.pdb, self.state)
-        alpha = self.vault / "alpha.md"
-        beta = self.vault / "beta.md"
-        self.write_note_file("alpha.md", self.note("Alpha", "updated"))
-        self.write_note_file("beta.md", self.note("Beta", "body", "All"))
+        alpha_path = self.vault / "alpha.md"
+        self.assertTrue(alpha_path.is_file())
+        before_alpha = alpha_path.read_bytes()
+        self.write_pdb([self.note("Aardvark", "new on palm"), alpha])
+        self.write_note_file("bad.md", self.note("Bad", "corrupt\x00body"))
         before_pdb = self.pdb.read_bytes()
         before_state = self.state.read_bytes()
         with self.assertRaises(sync.SyncError):
             sync.sync(self.vault, self.pdb, self.state)
-        self.assertEqual(self.read_markdown(alpha).body, "original")
-        self.assertEqual(self.read_markdown(beta).body, "body")
+        self.assertFalse((self.vault / "aardvark.md").exists())
+        self.assertEqual(alpha_path.read_bytes(), before_alpha)
         self.assertEqual(self.pdb.read_bytes(), before_pdb)
         self.assertEqual(self.state.read_bytes(), before_state)
 
