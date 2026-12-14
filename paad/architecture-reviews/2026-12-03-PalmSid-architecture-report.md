@@ -169,7 +169,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Split the 1381-line `main.c` into `lifecycle.c` (event loop, Find/GoTo, startup/shutdown, `PilotMain`), `notesession.c` (current-note load/save and link follow/back ordering), `noteform.c` (NoteForm rendering and editing), `mainform.c` (main list rendering/selection), `uihelp.c` (form/field helpers) and `uistate.c` (shared UI state). Form handlers were renamed to `PSMainFormHandleEvent`/`PSNoteFormHandleEvent`, and Makefile sources/headers updated. All 46 original functions are preserved; clean device build and full C, tools and sync suites pass.
 - **Status date:** 2026-12-14 19:06 UTC
-- **Status commit:** pending
+- **Status commit:** 69b4ebb fix(architecture): [F-08] split main.c into focused modules
 
 ### [F-09] Desktop sync module concentrates codec, vault I/O, policy and CLI
 - **Category:** 2 God object
