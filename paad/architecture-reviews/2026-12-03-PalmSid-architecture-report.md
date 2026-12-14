@@ -231,7 +231,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Removed the direct `ListType.attr.hasScrollBar` write; the main list already uses the public list API plus its own external scrollbar object, so the internal bit was redundant. Dropped `-DALLOW_ACCESS_TO_INTERNALS_OF_LISTS` from the build and added a build-contract test that fails if the macro or a list-internals reference returns. A clean device build without the macro compiles, proving no internals access remains.
 - **Status date:** 2026-12-14 10:08 UTC
-- **Status commit:** pending
+- **Status commit:** 802c2b7 fix(architecture): [F-14] drop Palm OS list-internals dependency
 
 ### [F-15] Palm OS SDK types are embedded in core module interfaces
 - **Category:** 4 High/unstable dependencies
