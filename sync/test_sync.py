@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import palmsid_sync as sync
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_HEADER = ROOT / "src" / "app.h"
+APP_HEADER_DIR = ROOT / "src"
 CANONICAL_FIXTURE = ROOT / "tests" / "contract" / "canonical_cases.tsv"
 
 
@@ -661,14 +661,15 @@ class FrontMatterFormatTests(unittest.TestCase):
 
 class TitleContractTests(unittest.TestCase):
     def header_define(self, name):
-        text = APP_HEADER.read_text(encoding="utf-8")
-        match = re.search(
+        pattern = re.compile(
             r"^#define\s+" + re.escape(name) + r"\s+(\S+)\s*$",
-            text,
             re.MULTILINE,
         )
-        self.assertIsNotNone(match, "missing %s in src/app.h" % name)
-        return match.group(1)
+        for path in sorted(APP_HEADER_DIR.glob("*.h")):
+            match = pattern.search(path.read_text(encoding="utf-8"))
+            if match:
+                return match.group(1)
+        self.fail("missing %s in src headers" % name)
 
     def header_int(self, name):
         return int(self.header_define(name), 0)

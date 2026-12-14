@@ -366,6 +366,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** `app.h` combines DB identity, schema layout, UI geometry, error codes and sizes; `PS_FILTER_MAX` has no references after the app-local filter UI was removed.
 - **Evidence:** `src/app.h:6-39`, `:22`; `git grep -n PS_FILTER_MAX HEAD` (definition only)
 - **Found by:** Structure & Boundaries
+- **Status:** Fixed
+- **Status reason:** Split the shared header into `src/schema.h` (DB identity, schema layout, record sizes), `src/ui.h` (screen geometry) and `src/errors.h` (error codes); `app.h` is now an umbrella that includes them and keeps only cross-module runtime limits. Removed the dead `PS_FILTER_MAX`. Updated `check_layout.py` and the sync header contract test to read the split headers.
+- **Status date:** 2026-12-14 09:33 UTC
+- **Status commit:** cff49b2 fix(architecture): [F-28] split app.h into focused headers
 
 ### [F-29] Layout validator regex-parses C header source
 - **Category:** 4 High/unstable dependencies

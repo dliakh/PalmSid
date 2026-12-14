@@ -101,7 +101,7 @@ def _parse_integer_expression(expression, name):
     try:
         tree = ast.parse(expression.strip(), mode="eval")
     except SyntaxError:
-        raise SystemExit("non-integer constant " + name + " in src/app.h")
+        raise SystemExit("non-integer constant " + name + " in src headers")
 
     def evaluate(node):
         if isinstance(node, ast.Expression):
@@ -112,7 +112,7 @@ def _parse_integer_expression(expression, name):
             return UNARY_OPS[type(node.op)](evaluate(node.operand))
         if isinstance(node, ast.BinOp) and type(node.op) in BINARY_OPS:
             return BINARY_OPS[type(node.op)](evaluate(node.left), evaluate(node.right))
-        raise SystemExit("non-integer constant " + name + " in src/app.h")
+        raise SystemExit("non-integer constant " + name + " in src headers")
 
     return evaluate(tree)
 
@@ -126,11 +126,11 @@ def parse_constants(header_text):
             continue
         value = _parse_integer_expression(match.group(2), name)
         if name in values and values[name] != value:
-            raise SystemExit("conflicting definition for " + name + " in src/app.h")
+            raise SystemExit("conflicting definition for " + name + " in src headers")
         values[name] = value
     for name in CONSTANT_NAMES:
         if name not in values:
-            raise SystemExit("missing constant " + name + " in src/app.h")
+            raise SystemExit("missing constant " + name + " in src headers")
     return values
 
 
@@ -340,7 +340,8 @@ def check_note(form, constants):
 def main():
     root = Path(__file__).resolve().parent.parent
     rcp_text = (root / "src" / "app.rcp").read_text()
-    header_text = (root / "src" / "app.h").read_text()
+    header_text = "\n".join(
+        path.read_text() for path in sorted((root / "src").glob("*.h")))
     constants = parse_constants(header_text)
     forms = parse_forms(rcp_text)
     menus = parse_menus(rcp_text)
