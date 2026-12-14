@@ -428,6 +428,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** `parse_forms` ignores any line inside a form that does not match one of its regexes, so a typo or new PilRC syntax bypasses bounds/overlap checks; the validator itself has no tests.
 - **Evidence:** `tools/check_layout.py:40-90`, `:141-158`; `Makefile:82-84`
 - **Found by:** Security & Code Quality
+- **Status:** Fixed
+- **Status reason:** `parse_forms` now whitelists only form structure (`BEGIN`, `MENUID`, `TITLE`, blank lines, known objects/POPUPLISTs) and raises `SystemExit` on any unrecognized line inside a form; added a test that a typo'd object line is rejected.
+- **Status date:** 2026-12-14 09:34 UTC
+- **Status commit:** 852589e fix(architecture): [F-34] reject unrecognized lines in layout validator
 
 ## Coverage Checklist
 

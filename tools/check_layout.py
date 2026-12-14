@@ -25,6 +25,8 @@ OBJECT_RES = (
 )
 POPUPLIST_RE = re.compile(r"^POPUPLIST\s+ID\s+(\w+)\s+(\w+)\s*$")
 MENUITEM_RE = re.compile(r'^MENUITEM\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+"(.)"\s*$')
+FORM_TITLE_RE = re.compile(r'^TITLE\s+"(?:[^"\\]|\\.)*"\s*$')
+FORM_MENUID_RE = re.compile(r"^MENUID\s+\w+\s*$")
 
 
 CONSTANT_NAMES = ("PS_TITLE_MAX", "PS_BODY_MAX", "PS_VISIBLE_ITEMS", "PS_SEPARATOR_X1", "PS_SEPARATOR_X2", "PS_SEPARATOR_Y")
@@ -155,14 +157,19 @@ def parse_forms(rcp_text):
             continue
         if current is None:
             continue
+        if line == "" or line == "BEGIN" or FORM_MENUID_RE.match(line) \
+                or FORM_TITLE_RE.match(line):
+            continue
         poplist_match = POPUPLIST_RE.match(line)
         if poplist_match:
             forms[current]["poplists"].append(poplist_match.groups())
             continue
+        recognized = False
         for kind, regex in OBJECT_RES:
             match = regex.match(line)
             if not match:
                 continue
+            recognized = True
             if kind == "GRAFFITI":
                 x, y = (int(part) for part in match.group(1).split())
                 name = "GraffitiIndicator@" + current
@@ -184,6 +191,9 @@ def parse_forms(rcp_text):
                     forms[current]["nonusable"].add(name)
             forms[current]["objects"].append({"name": name, "kind": kind, "rect": rect})
             break
+        if not recognized:
+            raise SystemExit(
+                "unrecognized line in form " + current + ": " + line)
     return forms
 
 
