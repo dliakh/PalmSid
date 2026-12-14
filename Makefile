@@ -26,7 +26,7 @@ ELF := $(BUILD_DIR)/$(APP_NAME)
 RESOURCE_STAMP := $(BUILD_DIR)/.resources.stamp
 RESOURCE_IDS := $(BUILD_DIR)/resource_ids.h
 
-SOURCES := src/db.c src/engine.c src/main.c src/alerts.c src/navigation.c src/find.c
+SOURCES := src/db.c src/engine.c src/main.c src/alerts.c src/navigation.c src/find.c src/navstate.c
 HEADERS := src/app.h src/db.h src/engine.h src/find.h
 OBJECTS := $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(SOURCES))
 
@@ -63,12 +63,13 @@ check: build test sync-test
 install: build check-pilot-xfer
 	"$(PILOT_XFER)" -p "$(PILOT_PORT)" $(PILOT_INSTALL_ARGS) -i "$(abspath $(PRC))"
 
-test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db $(BUILD_DIR)/test_alerts $(BUILD_DIR)/test_navigation $(BUILD_DIR)/test_find
+test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db $(BUILD_DIR)/test_alerts $(BUILD_DIR)/test_navigation $(BUILD_DIR)/test_find $(BUILD_DIR)/test_navstate
 	./$(BUILD_DIR)/test_engine tests/contract/canonical_cases.tsv
 	./$(BUILD_DIR)/test_db
 	./$(BUILD_DIR)/test_alerts
 	./$(BUILD_DIR)/test_navigation
 	./$(BUILD_DIR)/test_find
+	./$(BUILD_DIR)/test_navstate
 	$(PYTHON) -m unittest discover -s tools -p 'test_*.py'
 
 sync-test:
@@ -130,6 +131,8 @@ $(BUILD_DIR)/test_navigation: tests/host/test_navigation.c src/navigation.c src/
 
 $(BUILD_DIR)/test_find: tests/host/test_find.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/find.c src/find.h src/db.c src/db.h src/engine.c src/engine.h src/app.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_find.c tests/host/fake_dm.c src/find.c src/db.c src/engine.c -o $@
+$(BUILD_DIR)/test_navstate: tests/host/test_navstate.c tests/host/PalmOS.h src/navstate.c src/navstate.h src/engine.c src/engine.h src/app.h src/db.h | $(BUILD_DIR)
+	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_navstate.c src/navstate.c src/engine.c -o $@
 
 emulate run: build check-emulator
 	"$(EMULATOR)" $(EMU_ARGS) $(if $(ROM_IMAGE),-rom "$(ROM_IMAGE)",) -load_apps "$(abspath $(PRC))" -run_app "$(APP_NAME)"

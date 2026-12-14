@@ -344,6 +344,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** The same header and module expose canonicalization/link helpers and back-navigation state, which have different callers and lifetimes.
 - **Evidence:** `src/engine.h:6-15`; `src/engine.c:5-7`; `src/main.c:599`, `:625`
 - **Found by:** Structure & Boundaries
+- **Status:** Fixed
+- **Status reason:** Moved the navigation history state and `PSNavReset`/`PSNavPush`/`PSNavPop` into a dedicated `src/navstate.{c,h}` module; `engine.{c,h}` now expose only canonicalization/link helpers, and `main.c` includes `navstate.h`. The host `test_history` moved to a new `test_navstate` target. Behavior unchanged.
+- **Status date:** 2026-12-14 09:30 UTC
+- **Status commit:** 7fd0c0c fix(architecture): [F-26] move navigation history into its own module
 
 ### [F-27] Find path duplicates canonicalization and record helpers
 - **Category:** 11 Low cohesion

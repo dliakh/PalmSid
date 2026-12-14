@@ -6,6 +6,7 @@
 #include "engine.h"
 #include "find.h"
 #include "navigation.h"
+#include "navstate.h"
 #include "resource_ids.h"
 
 static Char gTitle[PS_TITLE_MAX + 2];

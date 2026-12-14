@@ -218,29 +218,6 @@ static void test_resolve(void)
     assert(PSEngResolveLink("missing", &index) == PS_ERR_NOT_FOUND);
 }
 
-static void test_history(void)
-{
-    Char key[8];
-    Char popped[PS_TITLE_MAX + 1];
-    UInt16 index;
-
-    PSNavReset();
-    assert(!PSNavPop(popped, sizeof(popped)));
-    for (index = 0; index <= PS_HISTORY_DEPTH; index++) {
-        StrCopy(key, "t0");
-        key[1] = (Char)('0' + (index / 10));
-        key[2] = (Char)('0' + (index % 10));
-        key[3] = '\0';
-        PSNavPush(key);
-    }
-    assert(PSNavPop(popped, sizeof(popped)));
-    assert(StrCompare(popped, "t16") == 0);
-    for (index = 0; index < PS_HISTORY_DEPTH - 1; index++) {
-        assert(PSNavPop(popped, sizeof(popped)));
-    }
-    assert(!PSNavPop(popped, sizeof(popped)));
-}
-
 int main(int argc, char **argv)
 {
     test_canonicalize();
@@ -250,7 +227,6 @@ int main(int argc, char **argv)
     test_validate();
     test_links();
     test_resolve();
-    test_history();
     puts("engine tests passed");
     return 0;
 }
