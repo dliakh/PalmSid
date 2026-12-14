@@ -347,7 +347,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Moved the navigation history state and `PSNavReset`/`PSNavPush`/`PSNavPop` into a dedicated `src/navstate.{c,h}` module; `engine.{c,h}` now expose only canonicalization/link helpers, and `main.c` includes `navstate.h`. The host `test_history` moved to a new `test_navstate` target. Behavior unchanged.
 - **Status date:** 2026-12-14 09:30 UTC
-- **Status commit:** 7fd0c0c fix(architecture): [F-26] move navigation history into its own module
+- **Status commit:** 069fd34 fix(architecture): [F-26] move navigation history into its own module
 
 ### [F-27] Find path duplicates canonicalization and record helpers
 - **Category:** 11 Low cohesion
@@ -369,7 +369,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** Split the shared header into `src/schema.h` (DB identity, schema layout, record sizes), `src/ui.h` (screen geometry) and `src/errors.h` (error codes); `app.h` is now an umbrella that includes them and keeps only cross-module runtime limits. Removed the dead `PS_FILTER_MAX`. Updated `check_layout.py` and the sync header contract test to read the split headers.
 - **Status date:** 2026-12-14 09:33 UTC
-- **Status commit:** cff49b2 fix(architecture): [F-28] split app.h into focused headers
+- **Status commit:** 3f12150 fix(architecture): [F-28] split app.h into focused headers
 
 ### [F-29] Layout validator regex-parses C header source
 - **Category:** 4 High/unstable dependencies
@@ -431,7 +431,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** `parse_forms` now whitelists only form structure (`BEGIN`, `MENUID`, `TITLE`, blank lines, known objects/POPUPLISTs) and raises `SystemExit` on any unrecognized line inside a form; added a test that a typo'd object line is rejected.
 - **Status date:** 2026-12-14 09:34 UTC
-- **Status commit:** 852589e fix(architecture): [F-34] reject unrecognized lines in layout validator
+- **Status commit:** 5ab75fe fix(architecture): [F-34] reject unrecognized lines in layout validator
 
 ## Coverage Checklist
 
