@@ -411,7 +411,7 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Status:** Fixed
 - **Status reason:** `read_pdb` now captures the existing AppInfo identity bytes (renamed-category bitmask, per-category unique IDs and last-unique-ID) on the codec-owned `PdbDocument`; `build_app_info` carries those bytes into the rewritten block and only allocates IDs for newly used slots. Distinctive identity bytes survive a sync while labels, record categories and the AppInfo guard remain valid.
 - **Status date:** 2026-12-15 08:10 UTC
-- **Status commit:** 167b895
+- **Status commit:** 58e4825
 
 ### [F-31] No-op sync still rewrites the PDB and changes mtime
 - **Category:** 19 Lack of idempotency
