@@ -6,6 +6,7 @@ change what gets persisted or what users see.
 """
 
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -51,6 +52,32 @@ class DomainModelTests(unittest.TestCase):
         entry = state["notes"]["safety net"]
         self.assertEqual(entry["content_hash"], SAFETY_NET_DIGEST)
         self.assertEqual(entry["record_hash"], SAFETY_NET_DIGEST)
+
+    def test_written_pdb_uses_palm_compatible_record_layout(self):
+        note = sync.Note("Layout", "body")
+        sync.write_pdb(self.pdb, sync.PdbDocument(), [note])
+        data = self.pdb.read_bytes()
+        app_info_id = struct.unpack_from(">I", data, 52)[0]
+        record_count = struct.unpack_from(">H", data, 76)[0]
+        record_list_end = 78 + record_count * 8
+        first_record = struct.unpack_from(">I", data, 78)[0]
+
+        self.assertGreaterEqual(app_info_id, record_list_end)
+        self.assertLess(app_info_id - record_list_end, 4)
+        self.assertEqual(app_info_id + sync.APP_INFO_SIZE, first_record)
+
+        used = set()
+        end = len(data)
+        for index in range(record_count):
+            offset, _attrs, uid = struct.unpack_from(">IB3s", data, 78 + index * 8)
+            raw = data[offset:end]
+            title, body = sync.parse_packed_record(raw)
+            self.assertEqual("Layout", title)
+            self.assertEqual("body", body)
+            self.assertEqual(1, len(raw) - len(raw.rstrip(b"\x00")))
+            used.add(int.from_bytes(uid[:3], "big"))
+            end = offset
+        self.assertEqual(record_count, len(used))
 
     def test_digest_is_stable_across_newline_styles(self):
         lf = sync.Note("Safety Net", "line one\nline two", "Work")
