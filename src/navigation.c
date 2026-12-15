@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "navigation.h"
 
 Err PSNavFollowLink(const PSNavLinkOps *ops, const Char *target,

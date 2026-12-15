@@ -1,8 +1,7 @@
 #ifndef PS_APP_H
 #define PS_APP_H
 
-#include <PalmOS.h>
-
+#include "ps_types.h"
 #include "errors.h"
 #include "schema.h"
 #include "ui.h"

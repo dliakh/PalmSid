@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "app.h"
 #include "db.h"
 #include "canonicalize.h"

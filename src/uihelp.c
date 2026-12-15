@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "uihelp.h"
 
 #include "alerts.h"

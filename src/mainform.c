@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "mainform.h"
 
 #include "uistate.h"

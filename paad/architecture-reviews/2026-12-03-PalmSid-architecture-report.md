@@ -243,6 +243,10 @@ PalmSid is a single-user Palm OS 3.5 note-taking app: a 68k C device application
 - **Explanation:** `app.h` includes `PalmOS.h`, so `db.h` and `engine.h` inherit SDK-specific `Err`, `DmOpenRef` and `Char` types; host testing requires a shim and a stub.
 - **Evidence:** `src/app.h:4`; `src/db.h:4-9`; `src/engine.h:4-6`; `tests/host/PalmOS.h:6-27`
 - **Found by:** Coupling & Dependencies
+- **Status:** Fixed
+- **Status reason:** Introduced `src/ps_types.h` as the portable type contract for core interfaces and made `app.h` include it instead of `<PalmOS.h>`. Device `.c` files now include `<PalmOS.h>` explicitly (implementation dependency), and the host shim defers common types to `ps_types.h`. A build-contract test enforces that no `src/*.h` includes the Palm OS SDK header. Full `make check` passes.
+- **Status date:** 2026-12-15 07:59 UTC
+- **Status commit:** 934bf13 fix(architecture): [F-15] remove Palm OS SDK types from core interfaces
 
 ### [F-16] Save/load ordering and an already-open DB are load-bearing
 - **Category:** 27 Temporal coupling

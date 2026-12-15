@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "app.h"
 #include "engine.h"
 #include "navstate.h"

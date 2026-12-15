@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "notesession.h"
 
 #include "uistate.h"

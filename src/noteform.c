@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "noteform.h"
 
 #include "uistate.h"

@@ -1,42 +1,9 @@
 #ifndef PALMOS_H
 #define PALMOS_H
 
-#include <stddef.h>
+#include "ps_types.h"
 
-typedef char Char;
-typedef unsigned char UInt8;
-typedef signed char Int8;
-typedef unsigned short UInt16;
-typedef signed short Int16;
-typedef unsigned int UInt32;
-typedef signed int Int32;
-typedef unsigned char Boolean;
-typedef unsigned long LocalID;
-typedef void *MemHandle;
-typedef void *MemPtr;
 typedef void *DmOpenRef;
-
-#define true 1
-#define false 0
-
-typedef UInt32 Err;
-#define errNone 0
-#define appErrorClass 0x8000
-#define dmErrorClass 0x0200
-#define dmMaxRecordIndex 0xffff
-#define dmErrMemError (dmErrorClass | 1)
-#define dmErrNotFound (dmErrorClass | 7)
-#define dmErrAlreadyExists (dmErrorClass | 25)
-#define dmRecNumCategories 16
-#define dmCategoryLength 16
-#define dmRecAttrCategoryMask 0x000f
-#define dmUnfiledCategory 0
-#define dmAllCategories 0xff
-#define dmHdrAttrAppInfoDirty 0x0004
-#define dmModeReadWrite 0x0003
-#define dmModeReadOnly 0x0001
-#define memIDHandle 1
-#define maxFindStrLen 16
 
 typedef struct AppInfoTag {
     UInt16 renamedCategories;

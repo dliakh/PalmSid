@@ -21,6 +21,14 @@ class BuildContractTests(unittest.TestCase):
                 offenders.append(str(path.relative_to(ROOT)))
         self.assertEqual(offenders, [])
 
+    def test_core_interfaces_do_not_include_palm_os_sdk_header(self):
+        offenders = []
+        for path in sorted(SOURCE_DIR.glob("*.h")):
+            text = path.read_text(encoding="utf-8")
+            if "#include <PalmOS.h>" in text or '#include "PalmOS.h"' in text:
+                offenders.append(str(path.relative_to(ROOT)))
+        self.assertEqual(offenders, [])
+
 
 if __name__ == "__main__":
     unittest.main()

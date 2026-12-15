@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "uistate.h"
 
 Char gTitle[PS_TITLE_MAX + 2];

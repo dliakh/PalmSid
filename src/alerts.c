@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "alerts.h"
 
 PSAlertKind PSAlertForError(Err err)

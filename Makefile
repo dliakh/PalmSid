@@ -27,7 +27,7 @@ RESOURCE_STAMP := $(BUILD_DIR)/.resources.stamp
 RESOURCE_IDS := $(BUILD_DIR)/resource_ids.h
 
 SOURCES := src/db.c src/engine.c src/lifecycle.c src/alerts.c src/navigation.c src/find.c src/navstate.c src/uistate.c src/uihelp.c src/notesession.c src/noteform.c src/mainform.c
-HEADERS := src/app.h src/schema.h src/ui.h src/errors.h src/db.h src/engine.h src/find.h src/navstate.h src/uistate.h src/uihelp.h src/notesession.h src/noteform.h src/mainform.h
+HEADERS := src/app.h src/ps_types.h src/schema.h src/ui.h src/errors.h src/db.h src/engine.h src/find.h src/navstate.h src/uistate.h src/uihelp.h src/notesession.h src/noteform.h src/mainform.h
 OBJECTS := $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(SOURCES))
 
 SDK_INCLUDES := -isystem $(PALMOS_SDK)/include \
@@ -116,21 +116,21 @@ $(PRC): $(ELF) $(RESOURCE_STAMP) | check-tools
 	cd $(BUILD_DIR) && "$(BUILD_PRC)" $(APP_NAME).prc "$(APP_NAME)" $(APP_CREATOR) *.grc *.bin
 	@test -f $@
 
-$(BUILD_DIR)/test_engine: tests/host/test_engine.c tests/host/PalmOS.h src/engine.c src/engine.h src/app.h src/db.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_engine: tests/host/test_engine.c tests/host/PalmOS.h src/engine.c src/engine.h src/app.h src/ps_types.h src/db.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc $< src/engine.c -o $@
 
-$(BUILD_DIR)/test_db: tests/host/test_db.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/db.c src/engine.c src/db.h src/engine.h src/app.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_db: tests/host/test_db.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/db.c src/engine.c src/db.h src/engine.h src/app.h src/ps_types.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_db.c tests/host/fake_dm.c src/db.c src/engine.c -o $@
 
-$(BUILD_DIR)/test_alerts: tests/host/test_alerts.c src/alerts.c src/alerts.h src/app.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_alerts: tests/host/test_alerts.c src/alerts.c src/alerts.h src/app.h src/ps_types.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_alerts.c src/alerts.c -o $@
 
-$(BUILD_DIR)/test_navigation: tests/host/test_navigation.c src/navigation.c src/navigation.h src/app.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_navigation: tests/host/test_navigation.c src/navigation.c src/navigation.h src/app.h src/ps_types.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_navigation.c src/navigation.c -o $@
 
-$(BUILD_DIR)/test_find: tests/host/test_find.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/find.c src/find.h src/db.c src/db.h src/engine.c src/engine.h src/app.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_find: tests/host/test_find.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/find.c src/find.h src/db.c src/db.h src/engine.c src/engine.h src/app.h src/ps_types.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_find.c tests/host/fake_dm.c src/find.c src/db.c src/engine.c -o $@
-$(BUILD_DIR)/test_navstate: tests/host/test_navstate.c tests/host/PalmOS.h src/navstate.c src/navstate.h src/engine.c src/engine.h src/app.h src/db.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_navstate: tests/host/test_navstate.c tests/host/PalmOS.h src/navstate.c src/navstate.h src/engine.c src/engine.h src/app.h src/ps_types.h src/db.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Itests/host -Isrc tests/host/test_navstate.c src/navstate.c src/engine.c -o $@
 
 emulate run: build check-emulator
