@@ -6,7 +6,6 @@ import sys
 DEFAULT_CC = "m68k-palmos-gcc"
 SDK_HEADER = os.path.join("include", "PalmOS.h")
 SDK_LIBDIR = os.path.join("lib", "m68k-palmos-coff")
-PREFERRED_SDK = "sdk-3.5"
 
 
 def is_sdk(path):
@@ -98,16 +97,11 @@ def roots_from_known_dirs(roots):
 def find_sdk(cc):
     roots = known_roots()
 
-    for root in roots:
-        candidate = os.path.join(root, PREFERRED_SDK)
+    for candidate in roots_from_palmdev_prep():
         if is_sdk(candidate):
             return candidate
 
     for candidate in roots_from_compiler(cc):
-        if is_sdk(candidate):
-            return candidate
-
-    for candidate in roots_from_palmdev_prep():
         if is_sdk(candidate):
             return candidate
 

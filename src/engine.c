@@ -1,12 +1,11 @@
+#include <PalmOS.h>
 #include "app.h"
+#include "canonicalize.h"
 #include "db.h"
-#include "engine.h"
 
 static Char sLinkKeys[PS_MAX_LINKS][PS_TITLE_MAX + 1];
-static Char sHistory[PS_HISTORY_DEPTH][PS_TITLE_MAX + 1];
-static UInt16 sHistoryCount = 0;
 
-static Boolean PSEngIsSpace(UInt8 c)
+Boolean PSEngIsSpace(UInt8 c)
 {
     return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == 0x0b;
 }
@@ -96,20 +95,6 @@ Err PSEngValidateTitle(const Char *title)
         return PS_ERR_BAD_TITLE;
     }
     return errNone;
-}
-
-Boolean PSEngTitlesEqual(const Char *a, const Char *b)
-{
-    Char keyA[PS_TITLE_MAX + 1];
-    Char keyB[PS_TITLE_MAX + 1];
-
-    if (PSEngCanonicalize(a, keyA, sizeof(keyA)) != errNone) {
-        return false;
-    }
-    if (PSEngCanonicalize(b, keyB, sizeof(keyB)) != errNone) {
-        return false;
-    }
-    return StrCompare(keyA, keyB) == 0;
 }
 
 static Boolean PSEngFindClosing(const Char *body, UInt16 bodyLength, UInt16 start, UInt16 *endP)
@@ -226,39 +211,4 @@ Err PSEngResolveLink(const Char *target, UInt16 *indexP)
     return PSDBFindByTitle(target, indexP);
 }
 
-void PSNavReset(void)
-{
-    sHistoryCount = 0;
-}
 
-void PSNavPush(const Char *title)
-{
-    Char key[PS_TITLE_MAX + 1];
-
-    if (PSEngCanonicalize(title, key, sizeof(key)) != errNone || key[0] == '\0') {
-        return;
-    }
-    if (sHistoryCount == PS_HISTORY_DEPTH) {
-        MemMove(sHistory[0], sHistory[1],
-            (PS_HISTORY_DEPTH - 1) * (PS_TITLE_MAX + 1));
-        sHistoryCount--;
-    }
-    StrCopy(sHistory[sHistoryCount], key);
-    sHistoryCount++;
-}
-
-Boolean PSNavPop(Char *titleBuf, UInt16 titleCap)
-{
-    if (sHistoryCount == 0 || titleBuf == NULL || titleCap == 0) {
-        return false;
-    }
-    sHistoryCount--;
-    StrNCopy(titleBuf, sHistory[sHistoryCount], titleCap);
-    titleBuf[titleCap - 1] = '\0';
-    return true;
-}
-
-UInt16 PSNavDepth(void)
-{
-    return sHistoryCount;
-}

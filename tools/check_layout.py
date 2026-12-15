@@ -1,3 +1,4 @@
+import ast
 import re
 import sys
 from pathlib import Path
@@ -24,16 +25,114 @@ OBJECT_RES = (
 )
 POPUPLIST_RE = re.compile(r"^POPUPLIST\s+ID\s+(\w+)\s+(\w+)\s*$")
 MENUITEM_RE = re.compile(r'^MENUITEM\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+"(.)"\s*$')
+FORM_TITLE_RE = re.compile(r'^TITLE\s+"(?:[^"\\]|\\.)*"\s*$')
+FORM_MENUID_RE = re.compile(r"^MENUID\s+\w+\s*$")
+
+
+CONSTANT_NAMES = ("PS_TITLE_MAX", "PS_BODY_MAX", "PS_VISIBLE_ITEMS", "PS_SEPARATOR_X1", "PS_SEPARATOR_X2", "PS_SEPARATOR_Y")
+DEFINE_RE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)[ \t]+(.+?)[ \t]*$", re.MULTILINE)
+BINARY_OPS = {
+    ast.Add: lambda left, right: left + right,
+    ast.Sub: lambda left, right: left - right,
+    ast.Mult: lambda left, right: left * right,
+    ast.Div: lambda left, right: left // right,
+    ast.FloorDiv: lambda left, right: left // right,
+    ast.Mod: lambda left, right: left % right,
+    ast.LShift: lambda left, right: left << right,
+    ast.RShift: lambda left, right: left >> right,
+    ast.BitOr: lambda left, right: left | right,
+    ast.BitAnd: lambda left, right: left & right,
+    ast.BitXor: lambda left, right: left ^ right,
+}
+UNARY_OPS = {
+    ast.UAdd: lambda value: value,
+    ast.USub: lambda value: -value,
+    ast.Invert: lambda value: ~value,
+}
+
+
+def _strip_line_continuations(text):
+    return text.replace("\\\r\n", " ").replace("\\\n", " ")
+
+
+def _strip_c_comments(text):
+    result = []
+    index = 0
+    length = len(text)
+    while index < length:
+        char = text[index]
+        next_char = text[index + 1] if index + 1 < length else ""
+        if char == "/" and next_char == "*":
+            index += 2
+            while index < length:
+                if text[index] == "*" and index + 1 < length and text[index + 1] == "/":
+                    index += 2
+                    break
+                if text[index] == "\n":
+                    result.append("\n")
+                index += 1
+            result.append(" ")
+            continue
+        if char == "/" and next_char == "/":
+            while index < length and text[index] != "\n":
+                index += 1
+            continue
+        if char in ('"', "'"):
+            quote = char
+            result.append(char)
+            index += 1
+            while index < length:
+                result.append(text[index])
+                if text[index] == "\\" and index + 1 < length:
+                    result.append(text[index + 1])
+                    index += 2
+                    continue
+                if text[index] == quote:
+                    index += 1
+                    break
+                index += 1
+            continue
+        result.append(char)
+        index += 1
+    return "".join(result)
+
+
+def _parse_integer_expression(expression, name):
+    expression = re.sub(r"\b0([0-7]+)\b", r"0o\1", expression)
+    expression = re.sub(r"(?<=\d)[uUlL]+\b", "", expression)
+    try:
+        tree = ast.parse(expression.strip(), mode="eval")
+    except SyntaxError:
+        raise SystemExit("non-integer constant " + name + " in src headers")
+
+    def evaluate(node):
+        if isinstance(node, ast.Expression):
+            return evaluate(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
+            return node.value
+        if isinstance(node, ast.UnaryOp) and type(node.op) in UNARY_OPS:
+            return UNARY_OPS[type(node.op)](evaluate(node.operand))
+        if isinstance(node, ast.BinOp) and type(node.op) in BINARY_OPS:
+            return BINARY_OPS[type(node.op)](evaluate(node.left), evaluate(node.right))
+        raise SystemExit("non-integer constant " + name + " in src headers")
+
+    return evaluate(tree)
 
 
 def parse_constants(header_text):
-    names = ("PS_TITLE_MAX", "PS_BODY_MAX", "PS_VISIBLE_ITEMS", "PS_SEPARATOR_X1", "PS_SEPARATOR_X2", "PS_SEPARATOR_Y")
+    cleaned = _strip_c_comments(_strip_line_continuations(header_text))
     values = {}
-    for name in names:
-        match = re.search(r"^#define\s+" + name + r"\s+(\d+)\s*$", header_text, re.MULTILINE)
-        if not match:
-            raise SystemExit("missing constant " + name + " in src/app.h")
-        values[name] = int(match.group(1))
+    for match in DEFINE_RE.finditer(cleaned):
+        name = match.group(1)
+        if name not in CONSTANT_NAMES:
+            continue
+        value = _parse_integer_expression(match.group(2), name)
+        if name in values and values[name] != value:
+            raise SystemExit("conflicting definition for " + name + " in src headers")
+        values[name] = value
+    for name in CONSTANT_NAMES:
+        if name not in values:
+            raise SystemExit("missing constant " + name + " in src headers")
     return values
 
 
@@ -58,14 +157,19 @@ def parse_forms(rcp_text):
             continue
         if current is None:
             continue
+        if line == "" or line == "BEGIN" or FORM_MENUID_RE.match(line) \
+                or FORM_TITLE_RE.match(line):
+            continue
         poplist_match = POPUPLIST_RE.match(line)
         if poplist_match:
             forms[current]["poplists"].append(poplist_match.groups())
             continue
+        recognized = False
         for kind, regex in OBJECT_RES:
             match = regex.match(line)
             if not match:
                 continue
+            recognized = True
             if kind == "GRAFFITI":
                 x, y = (int(part) for part in match.group(1).split())
                 name = "GraffitiIndicator@" + current
@@ -87,6 +191,9 @@ def parse_forms(rcp_text):
                     forms[current]["nonusable"].add(name)
             forms[current]["objects"].append({"name": name, "kind": kind, "rect": rect})
             break
+        if not recognized:
+            raise SystemExit(
+                "unrecognized line in form " + current + ": " + line)
     return forms
 
 
@@ -243,7 +350,8 @@ def check_note(form, constants):
 def main():
     root = Path(__file__).resolve().parent.parent
     rcp_text = (root / "src" / "app.rcp").read_text()
-    header_text = (root / "src" / "app.h").read_text()
+    header_text = "\n".join(
+        path.read_text() for path in sorted((root / "src").glob("*.h")))
     constants = parse_constants(header_text)
     forms = parse_forms(rcp_text)
     menus = parse_menus(rcp_text)

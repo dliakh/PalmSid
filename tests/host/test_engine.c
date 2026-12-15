@@ -84,7 +84,96 @@ static void test_canonicalize(void)
     assert(StrCompare(output, "abc") == 0);
     assert(PSEngCanonicalize("   ", output, sizeof(output)) == errNone);
     assert(output[0] == '\0');
-    assert(PSEngTitlesEqual("  The  Note ", "the note"));
+    assert(PSEngCanonicalize("keep-punctuation!?", output, sizeof(output)) == errNone);
+    assert(StrCompare(output, "keep-punctuation!?") == 0);
+    assert(PSEngCanonicalize("\177delete\177", output, sizeof(output)) == errNone);
+    assert(StrCompare(output, "delete") == 0);
+    {
+        Char a[PS_TITLE_MAX + 1];
+        Char b[PS_TITLE_MAX + 1];
+        assert(PSEngCanonicalize("  The  Note ", a, sizeof(a)) == errNone);
+        assert(PSEngCanonicalize("the note", b, sizeof(b)) == errNone);
+        assert(StrCompare(a, b) == 0);
+    }
+    assert(PSEngIsSpace((UInt8)' '));
+    assert(PSEngIsSpace((UInt8)'\t'));
+    assert(PSEngIsSpace((UInt8)'\r'));
+    assert(PSEngIsSpace((UInt8)'\n'));
+    assert(PSEngIsSpace((UInt8)'\f'));
+    assert(PSEngIsSpace((UInt8)0x0b));
+    assert(!PSEngIsSpace((UInt8)'A'));
+    assert(!PSEngIsSpace((UInt8)'0'));
+}
+
+static int hex_value(char c)
+{
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+static int parse_hex(const char *text, unsigned char *out, UInt16 cap)
+{
+    UInt16 count;
+    int high;
+    int low;
+
+    count = 0;
+    while (*text != '\0' && *text != '\n' && *text != '\r' && *text != '\t') {
+        high = hex_value(text[0]);
+        low = text[1] != '\0' ? hex_value(text[1]) : -1;
+        if (high < 0 || low < 0 || count >= cap) {
+            return -1;
+        }
+        out[count++] = (unsigned char)((high << 4) | low);
+        text += 2;
+    }
+    return (int)count;
+}
+
+static void test_canonical_fixture(const char *path)
+{
+    FILE *file;
+    char line[512];
+    char *tab;
+    unsigned char raw[PS_TITLE_MAX + 1];
+    unsigned char expected[PS_TITLE_MAX + 1];
+    Char source[PS_TITLE_MAX + 1];
+    Char output[PS_TITLE_MAX + 1];
+    int rawLength;
+    int expectedLength;
+    int outputLength;
+    UInt16 index;
+
+    file = fopen(path, "r");
+    assert(file != NULL);
+    while (fgets(line, sizeof(line), file) != NULL) {
+        if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') {
+            continue;
+        }
+        tab = strchr(line, '\t');
+        assert(tab != NULL);
+        *tab = '\0';
+        rawLength = parse_hex(line, raw, PS_TITLE_MAX);
+        expectedLength = parse_hex(tab + 1, expected, PS_TITLE_MAX);
+        assert(rawLength >= 0 && expectedLength >= 0);
+        for (index = 0; index < (UInt16)rawLength; index++) {
+            source[index] = (Char)raw[index];
+        }
+        source[rawLength] = '\0';
+        assert(PSEngCanonicalize(source, output, sizeof(output)) == errNone);
+        outputLength = (int)StrLen(output);
+        assert(outputLength == expectedLength);
+        assert(memcmp(output, expected, (size_t)outputLength) == 0);
+    }
+    fclose(file);
 }
 
 static void test_validate(void)
@@ -129,37 +218,15 @@ static void test_resolve(void)
     assert(PSEngResolveLink("missing", &index) == PS_ERR_NOT_FOUND);
 }
 
-static void test_history(void)
-{
-    Char key[8];
-    Char popped[PS_TITLE_MAX + 1];
-    UInt16 index;
-
-    PSNavReset();
-    assert(PSNavDepth() == 0);
-    for (index = 0; index <= PS_HISTORY_DEPTH; index++) {
-        StrCopy(key, "t0");
-        key[1] = (Char)('0' + (index / 10));
-        key[2] = (Char)('0' + (index % 10));
-        key[3] = '\0';
-        PSNavPush(key);
-    }
-    assert(PSNavDepth() == PS_HISTORY_DEPTH);
-    assert(PSNavPop(popped, sizeof(popped)));
-    assert(StrCompare(popped, "t16") == 0);
-    for (index = 0; index < PS_HISTORY_DEPTH - 1; index++) {
-        assert(PSNavPop(popped, sizeof(popped)));
-    }
-    assert(!PSNavPop(popped, sizeof(popped)));
-}
-
-int main(void)
+int main(int argc, char **argv)
 {
     test_canonicalize();
+    if (argc > 1) {
+        test_canonical_fixture(argv[1]);
+    }
     test_validate();
     test_links();
     test_resolve();
-    test_history();
     puts("engine tests passed");
     return 0;
 }
