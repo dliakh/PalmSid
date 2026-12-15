@@ -557,6 +557,31 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(document.records[note.key].uid, palm_uid)
         self.assertEqual(document.records[note.key].attrs & 0x30, 0x20)
 
+    def test_custom_category_identity_bytes_still_produce_a_readable_database(self):
+        note = self.note("Identity", "first", "Work")
+        self.write_note_file("identity.md", note)
+        sync.sync(self.vault, self.pdb, self.state)
+
+        data = bytearray(self.pdb.read_bytes())
+        info = self.app_info_offset(data)
+        for index in range(1, sync.CATEGORY_COUNT):
+            data[info + 258 + index] = index + 100
+        data[info + 274] = 251
+        self.pdb.write_bytes(data)
+
+        changed = self.note("Identity", "second", "Work")
+        (self.vault / "identity.md").write_text(sync.render_note_text(changed),
+                                                encoding="utf-8", errors="surrogateescape")
+        sync.sync(self.vault, self.pdb, self.state)
+
+        result = bytearray(self.pdb.read_bytes())
+        result_info = self.app_info_offset(result)
+        self.assertEqual(b"PS01", result[result_info + 276:result_info + 280])
+        self.assertEqual(0, struct.unpack_from(">H", result, result_info + sync.APP_INFO_VERSION_OFFSET + 2)[0])
+        document, notes = self.pdb_notes()
+        self.assertEqual("Work", notes[changed.key].category)
+        self.assertEqual("second", notes[changed.key].body)
+
     def test_vault_note_with_reserved_all_category_is_rejected(self):
         note = self.note("Reserved", "body", "All")
         self.write_note_file("reserved.md", note)
@@ -802,6 +827,28 @@ class CliTests(unittest.TestCase):
             self.assertIn(label, text)
         self.assertTrue(self.pdb.exists())
         self.assertTrue(self.state.exists())
+
+    def test_conflict_warning_and_counts_are_printed(self):
+        note = sync.Note("SharedCli", "start")
+        (self.vault / "shared.md").write_text(sync.render_note_text(note),
+                                              encoding="utf-8", errors="surrogateescape")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, sync.main(self.args()))
+
+        document = sync.read_pdb(self.pdb)
+        palm = document.notes[0].clone()
+        palm.body = "palm edit"
+        sync.write_pdb(self.pdb, document, [palm])
+        (self.vault / "shared.md").write_text(sync.render_note_text(sync.Note("SharedCli", "desktop edit")),
+                                              encoding="utf-8", errors="surrogateescape")
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = sync.main(self.args())
+        self.assertEqual(0, code)
+        self.assertIn("vault writes:", out.getvalue())
+        self.assertIn("pdb writes:", out.getvalue())
+        self.assertIn("warning:", err.getvalue())
 
     def test_main_reports_sync_error(self):
         missing = self.root / "no-such-vault"
