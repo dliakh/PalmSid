@@ -207,6 +207,34 @@ static void test_links(void)
     assert(StrCompare(links[1], "Bob") == 0);
 }
 
+static void test_link_cursor_boundaries(void)
+{
+    const Char *body = "[[Hello]]\n[[Another Note]]";
+    Char target[PS_TITLE_MAX + 1];
+
+    /* Opening a note puts the cursor at 0; a cursor before [[ is not on a link. */
+    assert(PSEngLinkAtPosition(body, 0, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkAtPosition(body, 1, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkAtPosition(body, 10, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkAtPosition(body, 11, target, sizeof(target)) == PS_ERR_NO_LINK);
+
+    /* A cursor on the link title or before the closing ]] is on the link. */
+    assert(PSEngLinkAtPosition(body, 2, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Hello") == 0);
+    assert(PSEngLinkAtPosition(body, 7, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Hello") == 0);
+    assert(PSEngLinkAtPosition(body, 12, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Another Note") == 0);
+    assert(PSEngLinkAtPosition(body, 24, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Another Note") == 0);
+
+    /* A cursor between or after the closing ]] is outside the link. */
+    assert(PSEngLinkAtPosition(body, 8, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkAtPosition(body, 9, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkAtPosition(body, 25, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkAtPosition(body, 26, target, sizeof(target)) == PS_ERR_NO_LINK);
+}
+
 static void test_resolve(void)
 {
     UInt16 index;
@@ -226,6 +254,7 @@ int main(int argc, char **argv)
     }
     test_validate();
     test_links();
+    test_link_cursor_boundaries();
     test_resolve();
     puts("engine tests passed");
     return 0;

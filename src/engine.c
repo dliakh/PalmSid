@@ -144,7 +144,7 @@ Err PSEngLinkAtPosition(const Char *body, UInt16 position, Char *targetBuf, UInt
     if (start == bodyLength || !PSEngFindClosing(body, bodyLength, start + 2, &end)) {
         return PS_ERR_NO_LINK;
     }
-    if (position < start || position > end + 1) {
+    if (position < start + 2 || position > end) {
         return PS_ERR_NO_LINK;
     }
     if (PSEngTrimCopy(body + start + 2, end - start - 2, targetBuf, targetCap) == 0) {
