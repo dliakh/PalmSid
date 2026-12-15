@@ -16,6 +16,7 @@ static int loadCalls;
 static int pushCalls;
 static UInt16 loadedIndex;
 static Char pushedTitle[PS_TITLE_MAX + 1];
+static Char mutableTitle[PS_TITLE_MAX + 1];
 
 static void reset_recorder(void)
 {
@@ -67,6 +68,14 @@ static Err fake_load(UInt16 index)
     return loadResult;
 }
 
+static Err fake_load_mutating(UInt16 index)
+{
+    loadCalls++;
+    loadedIndex = index;
+    strcpy(mutableTitle, "Target");
+    return loadResult;
+}
+
 static void fake_push(const Char *title)
 {
     pushCalls++;
@@ -78,6 +87,14 @@ static const PSNavLinkOps ops = {
     fake_confirm,
     fake_create,
     fake_load,
+    fake_push
+};
+
+static const PSNavLinkOps mutatingOps = {
+    fake_resolve,
+    fake_confirm,
+    fake_create,
+    fake_load_mutating,
     fake_push
 };
 
@@ -94,6 +111,22 @@ static void test_successful_follow_loads_and_navigates(void)
     assert(createCalls == 0);
     assert(loadCalls == 1);
     assert(loadedIndex == 5);
+    assert(pushCalls == 1);
+    assert(strcmp(pushedTitle, "Current") == 0);
+}
+
+/* A fake load that overwrites gTitle, as PSLoadNote does on device. */
+static void test_follow_pushes_origin_title_after_load_overwrites_buffer(void)
+{
+    Boolean navigated;
+
+    reset_recorder();
+    strcpy(mutableTitle, "Current");
+    resolveIndex = 5;
+    assert(PSNavFollowLink(&mutatingOps, "Target", mutableTitle, &navigated)
+        == errNone);
+    assert(navigated == true);
+    assert(loadCalls == 1);
     assert(pushCalls == 1);
     assert(strcmp(pushedTitle, "Current") == 0);
 }
@@ -218,6 +251,7 @@ static void test_load_failure_does_not_push_history(void)
 int main(void)
 {
     test_successful_follow_loads_and_navigates();
+    test_follow_pushes_origin_title_after_load_overwrites_buffer();
     test_resolve_failure_is_returned_without_loading();
     test_cancelled_create_returns_without_loading();
     test_confirmed_create_then_loads();
