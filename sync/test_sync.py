@@ -557,6 +557,31 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(document.records[note.key].uid, palm_uid)
         self.assertEqual(document.records[note.key].attrs & 0x30, 0x20)
 
+    def test_existing_category_identity_bytes_are_preserved(self):
+        note = self.note("Identity", "first", "Work")
+        self.write_note_file("identity.md", note)
+        sync.sync(self.vault, self.pdb, self.state)
+
+        data = bytearray(self.pdb.read_bytes())
+        info = self.app_info_offset(data)
+        struct.pack_into(">H", data, info, 0xA0)
+        for index in range(1, sync.CATEGORY_COUNT):
+            data[info + 258 + index] = index + 100
+        data[info + 274] = 251
+        self.pdb.write_bytes(data)
+
+        changed = self.note("Identity", "second", "Work")
+        (self.vault / "identity.md").write_text(sync.render_note_text(changed),
+                                                encoding="utf-8", errors="surrogateescape")
+        sync.sync(self.vault, self.pdb, self.state)
+
+        result = self.pdb.read_bytes()
+        result_info = self.app_info_offset(result)
+        self.assertEqual(0xA0, struct.unpack_from(">H", result, result_info)[0])
+        self.assertEqual([index + 100 for index in range(1, sync.CATEGORY_COUNT)],
+                         list(result[result_info + 259:result_info + 274]))
+        self.assertEqual(251, result[result_info + 274])
+
     def test_custom_category_identity_bytes_still_produce_a_readable_database(self):
         note = self.note("Identity", "first", "Work")
         self.write_note_file("identity.md", note)

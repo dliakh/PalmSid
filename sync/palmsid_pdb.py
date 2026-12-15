@@ -223,6 +223,7 @@ class PdbDocument:
     categories: list = field(default_factory=lambda: [UNFILED])
     notes: list = field(default_factory=list)
     records: dict = field(default_factory=dict)
+    category_identity: bytes = b""
 
     @property
     def version(self):
@@ -303,6 +304,7 @@ def read_pdb(path):
             raise SyncError("PDB record offsets are invalid")
         entries.append((offset, record_attrs, uid, index))
         previous_offset = offset
+    category_identity = b""
     if version == HEADER_LEGACY:
         if app_info_id != 0:
             raise SyncError("legacy PDB has an unexpected AppInfo block")
@@ -321,14 +323,15 @@ def read_pdb(path):
             raise SyncError("unsupported AppInfo schema version %d" % app_version)
         if app_version != version or reserved != 0:
             raise SyncError("PDB header and AppInfo schema mismatch")
-        categories = parse_categories(data[app_info_id:app_info_id + APP_INFO_BASE_SIZE])
+        category_identity = bytes(data[app_info_id:app_info_id + APP_INFO_BASE_SIZE])
+        categories = parse_categories(category_identity)
         if not categories[0]:
             categories[0] = UNFILED
         if canonicalize_category(categories[0]) != canonicalize_category(UNFILED):
             raise SyncError("category 0 must be Unfiled")
     header = PdbHeader(attributes, version, created, modified, backup, mod_num,
                        app_info_id, sort_info_id, unique_id_seed)
-    document = PdbDocument(header, categories)
+    document = PdbDocument(header, categories, category_identity=category_identity)
     seen = {}
     for position, (offset, record_attrs, uid, entry_index) in enumerate(entries):
         candidates = []
@@ -389,9 +392,33 @@ def build_category_table(existing, notes):
     return labels
 
 
-def build_app_info(labels):
+def build_app_info(labels, existing=None):
+    """Build AppInfo, carrying category identity bytes from an existing block."""
     block = bytearray(APP_INFO_BASE_SIZE)
-    struct.pack_into(">H", block, 0, 0)
+    if existing and len(existing) >= APP_INFO_BASE_SIZE:
+        block[:2] = existing[:2]
+        block[258:276] = existing[258:276]
+    else:
+        struct.pack_into(">H", block, 0, 0)
+        for index in range(CATEGORY_COUNT):
+            block[258 + index] = 0 if index == 0 else 128 + index
+        block[274] = 128 + (CATEGORY_COUNT - 1)
+        block[275] = 0
+
+    used = {value for value in block[258:274] if value}
+    next_id = block[274] or 128 + (CATEGORY_COUNT - 1)
+    for index in range(1, CATEGORY_COUNT):
+        if block[258 + index] or not labels[index]:
+            continue
+        while next_id == 0 or next_id in used:
+            next_id += 1
+            if next_id > 255:
+                next_id = 128
+        block[258 + index] = next_id
+        used.add(next_id)
+        next_id = 128 if next_id >= 255 else next_id + 1
+    if used:
+        block[274] = max(block[274], max(used))
     for index, label in enumerate(labels[:CATEGORY_COUNT]):
         if index == 0:
             label = UNFILED
@@ -400,10 +427,6 @@ def build_app_info(labels):
         raw = encode_text(label)
         start = 2 + index * CATEGORY_LENGTH
         block[start:start + len(raw)] = raw
-    for index in range(CATEGORY_COUNT):
-        block[258 + index] = 0 if index == 0 else 128 + index
-    block[274] = 128 + (CATEGORY_COUNT - 1)
-    block[275] = 0
     extension = struct.pack(">4sHH", APP_INFO_MAGIC, HEADER_CURRENT, 0)
     return bytes(block) + extension
 
@@ -449,7 +472,7 @@ def prepare_record_ids(notes, records, seed):
 def write_pdb(path, document, notes):
     ordered = ordered_notes(notes)
     categories = build_category_table(document.categories, ordered)
-    app_info = build_app_info(categories)
+    app_info = build_app_info(categories, document.category_identity)
     records = document.records
     next_uid = allocate_record_ids(ordered, records, document.header.unique_id_seed)
     header_size = 78 + len(ordered) * 8
