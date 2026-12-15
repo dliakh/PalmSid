@@ -853,6 +853,33 @@ class CliTests(unittest.TestCase):
         self.assertTrue(self.pdb.exists())
         self.assertTrue(self.state.exists())
 
+    def test_successful_run_writes_structured_event(self):
+        note = sync.Note("Logged", "body")
+        (self.vault / "logged.md").write_text(sync.render_note_text(note),
+                                              encoding="utf-8", errors="surrogateescape")
+        log = self.root / "events.jsonl"
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = sync.main(self.args() + ["--run-id", "run-ok", "--log", str(log)])
+        self.assertEqual(0, code)
+        event = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual("run-ok", event["run_id"])
+        self.assertEqual("sync", event["component"])
+        self.assertEqual("ok", event["outcome"])
+        self.assertEqual(1, event["pdb_writes"])
+        self.assertEqual([], event["warnings"])
+
+    def test_failed_run_writes_structured_error_event(self):
+        log = self.root / "events.jsonl"
+        with contextlib.redirect_stderr(io.StringIO()):
+            code = sync.main(["--vault", str(self.root / "missing"),
+                              "--pdb", str(self.pdb), "--state", str(self.state),
+                              "--run-id", "run-fail", "--log", str(log)])
+        self.assertEqual(1, code)
+        event = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual("run-fail", event["run_id"])
+        self.assertEqual("error", event["outcome"])
+        self.assertIn("missing", event["error"])
+
     def test_conflict_warning_and_counts_are_printed(self):
         note = sync.Note("SharedCli", "start")
         (self.vault / "shared.md").write_text(sync.render_note_text(note),

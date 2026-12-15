@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import tempfile
@@ -81,7 +82,7 @@ class SyncWrapperTests(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
-    def run_wrapper(self, *args, fake_db="PalmSidDB.pdb"):
+    def run_wrapper(self, *args, fake_db="PalmSidDB.pdb", env_overrides=None):
         environment = os.environ.copy()
         environment.update({
             "PYTHON": str(self.fake_sync),
@@ -90,6 +91,8 @@ class SyncWrapperTests(unittest.TestCase):
             "PALMSID_PILOT_LOG": str(self.pilot_log),
             "PALMSID_FAKE_DB": fake_db,
         })
+        if env_overrides:
+            environment.update(env_overrides)
         return subprocess.run(
             ["sh", str(WRAPPER), *args],
             cwd=str(self.root),
@@ -174,8 +177,29 @@ class SyncWrapperTests(unittest.TestCase):
         self.assertIn("-i", installed)
         self.assertIn(str(pdb), installed)
 
+    def test_run_log_records_shared_run_id(self):
+        pdb = self.root / "PalmSidDB.pdb"
+        (self.backup / "PalmSidDB.pdb").write_bytes(b"ORIGINAL")
+        log = self.root / "events.jsonl"
+        result = self.run_wrapper(
+            "--vault", str(self.vault),
+            "--pdb", str(pdb),
+            "--backup-dir", str(self.backup),
+            "--log", str(log),
+            env_overrides={"PALMSID_RUN_ID": "run-123"},
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        forwarded = self.fake_log.read_text(encoding="utf-8").splitlines()
+        self.assertIn("--run-id", forwarded)
+        self.assertIn("run-123", forwarded)
+        self.assertIn("--log", forwarded)
+        self.assertIn(str(log), forwarded)
+        events = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        self.assertTrue(any(event.get("component") == "wrapper" and event.get("run_id") == "run-123"
+                            and event.get("outcome") == "ok" for event in events))
+
     def test_missing_option_value_fails(self):
-        for option in ("--vault", "--pdb", "--state", "--port", "--backup-dir"):
+        for option in ("--vault", "--pdb", "--state", "--port", "--backup-dir", "--log"):
             with self.subTest(option=option):
                 result = self.run_wrapper(option)
                 self.assertEqual(2, result.returncode)

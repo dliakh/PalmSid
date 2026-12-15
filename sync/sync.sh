@@ -3,7 +3,7 @@ set -eu
 
 usage() {
     cat >&2 <<'EOF'
-Usage: sync.sh --vault DIR --pdb PATH [--state PATH] [--port PORT] [--backup-dir DIR]
+Usage: sync.sh --vault DIR --pdb PATH [--state PATH] [--port PORT] [--backup-dir DIR] [--log PATH]
 EOF
 }
 
@@ -25,6 +25,8 @@ PDB=
 STATE=
 PORT=$PILOT_PORT
 BACKUP_DIR=
+LOG=
+RUN_ID=${PALMSID_RUN_ID:-}
 TEMP_DIR=
 
 cleanup() {
@@ -61,6 +63,11 @@ while [ $# -gt 0 ]; do
             BACKUP_DIR=$2
             shift 2
             ;;
+        --log)
+            need_value "$#" "--log"
+            LOG=$2
+            shift 2
+            ;;
         -h|--help)
             usage
             exit 0
@@ -77,6 +84,38 @@ if [ -z "$VAULT" ] || [ -z "$PDB" ]; then
     usage
     exit 2
 fi
+
+if [ -z "$RUN_ID" ]; then
+    RUN_ID=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')
+fi
+
+log_event() {
+    outcome=$1
+    message=$2
+    if [ -z "$LOG" ]; then
+        return 0
+    fi
+    PALMSID_LOG_OUTCOME=$outcome PALMSID_LOG_MESSAGE=$message PALMSID_LOG_RUN_ID=$RUN_ID PALMSID_LOG_COMPONENT=wrapper \
+    PALMSID_LOG_VAULT=$VAULT PALMSID_LOG_PDB=$PDB PALMSID_LOG_PATH=$LOG \
+    python3 - <<'PYLOG'
+import json, os
+from datetime import datetime, timezone
+from pathlib import Path
+path = Path(os.environ['PALMSID_LOG_PATH'])
+path.parent.mkdir(parents=True, exist_ok=True)
+event = {
+    'ts': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+    'run_id': os.environ['PALMSID_LOG_RUN_ID'],
+    'component': os.environ['PALMSID_LOG_COMPONENT'],
+    'outcome': os.environ['PALMSID_LOG_OUTCOME'],
+    'vault': os.environ['PALMSID_LOG_VAULT'],
+    'pdb': os.environ['PALMSID_LOG_PDB'],
+    'message': os.environ['PALMSID_LOG_MESSAGE'],
+}
+with path.open('a', encoding='utf-8') as handle:
+    handle.write(json.dumps(event, sort_keys=True) + '\n')
+PYLOG
+}
 
 PDB_NAME=$(basename -- "$PDB")
 
@@ -103,15 +142,25 @@ fi
 mkdir -p "$(dirname "$PDB")"
 cp "$SOURCE_PDB" "$PDB"
 
-set -- --vault "$VAULT" --pdb "$PDB"
+set -- --vault "$VAULT" --pdb "$PDB" --run-id "$RUN_ID"
 if [ -n "$STATE" ]; then
     set -- "$@" --state "$STATE"
 fi
-"$PYTHON" "$SCRIPT_DIR/palmsid_sync.py" "$@"
+if [ -n "$LOG" ]; then
+    set -- "$@" --log "$LOG"
+fi
+if ! "$PYTHON" "$SCRIPT_DIR/palmsid_sync.py" "$@"; then
+    log_event error "sync failed"
+    exit 1
+fi
 
 if [ -n "$BACKUP_DIR" ]; then
     mkdir -p "$BACKUP_DIR"
     cp "$PDB" "$BACKUP_DIR/$PDB_NAME"
 else
-    "$PILOT_XFER" -q -p "$PORT" -i "$PDB"
+    if ! "$PILOT_XFER" -q -p "$PORT" -i "$PDB"; then
+        log_event error "pilot-xfer install failed"
+        exit 1
+    fi
 fi
+log_event ok "sync completed"

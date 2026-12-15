@@ -6,7 +6,11 @@ module keeps the public ``palmsid_sync`` API stable by re-exporting them.
 """
 
 import argparse
+import json
+import os
 import sys
+import uuid
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -201,17 +205,56 @@ def build_parser():
     parser.add_argument("--vault", required=True, type=Path, help="Obsidian vault directory")
     parser.add_argument("--pdb", required=True, type=Path, help="path to PalmSidDB.pdb")
     parser.add_argument("--state", type=Path, help="path to .palmsid_state.json")
+    parser.add_argument("--run-id", help="run identifier for structured logging")
+    parser.add_argument("--log", type=Path, help="append a JSON event to this log")
     return parser
+
+
+def _utc_now():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _append_log(log_path, event):
+    if log_path is None:
+        return
+    log_path = Path(log_path)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(event, sort_keys=True) + "\n")
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
     state_path = args.state or args.pdb.parent / ".palmsid_state.json"
+    run_id = args.run_id or os.environ.get("PALMSID_RUN_ID") or uuid.uuid4().hex
     try:
         result = sync(args.vault, args.pdb, state_path)
     except (SyncError, OSError, UnicodeError) as exc:
+        _append_log(args.log, {
+            "ts": _utc_now(),
+            "run_id": run_id,
+            "component": "sync",
+            "outcome": "error",
+            "vault": str(args.vault),
+            "pdb": str(args.pdb),
+            "error_type": type(exc).__name__,
+            "error": str(exc),
+        })
         print("palmsid_sync: " + str(exc), file=sys.stderr)
         return 1
+    _append_log(args.log, {
+        "ts": _utc_now(),
+        "run_id": run_id,
+        "component": "sync",
+        "outcome": "ok",
+        "vault": str(args.vault),
+        "pdb": str(args.pdb),
+        "vault_writes": result.vault_writes,
+        "pdb_writes": result.pdb_writes,
+        "conflicts": result.conflicts,
+        "trash_writes": result.trash_writes,
+        "warnings": list(result.warnings),
+    })
     print("vault writes: %d" % result.vault_writes)
     print("pdb writes: %d" % result.pdb_writes)
     print("conflicts: %d" % result.conflicts)
