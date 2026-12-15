@@ -476,10 +476,16 @@ def write_pdb(path, document, notes):
     records = document.records
     next_uid = allocate_record_ids(ordered, records, document.header.unique_id_seed)
     header_size = 78 + len(ordered) * 8
+    # Place AppInfo immediately after the record list (Palm layout), padded to
+    # a 4-byte boundary, then record data with no inter-record padding.
+    app_info_id = header_size
+    if app_info_id % 4:
+        app_info_id += 4 - (app_info_id % 4)
+    record_data_offset = app_info_id + len(app_info)
     data = bytearray()
     entries = []
     for note in ordered:
-        offset = header_size + len(data)
+        offset = record_data_offset + len(data)
         raw = note.packed()
         category_index = 0
         key = canonicalize_category(note.category)
@@ -491,9 +497,6 @@ def write_pdb(path, document, notes):
         attrs = (meta.attrs & ~CATEGORY_MASK) | category_index
         entries.append((offset, attrs, meta.uid))
         data.extend(raw)
-        if len(raw) % 2:
-            data.append(0)
-    app_info_id = header_size + len(data)
     document.header.version = HEADER_CURRENT
     document.header.app_info_id = app_info_id
     document.header.sort_info_id = 0
@@ -518,8 +521,10 @@ def write_pdb(path, document, notes):
     chunks = [header]
     for offset, attrs, uid in entries:
         chunks.append(struct.pack(">IB3s", offset, attrs, uid.to_bytes(3, "big")))
-    chunks.append(bytes(data))
+    if app_info_id > header_size:
+        chunks.append(b"\x00" * (app_info_id - header_size))
     chunks.append(app_info)
+    chunks.append(bytes(data))
     payload = b"".join(chunks)
     if path.exists() and path.read_bytes() == payload:
         return False

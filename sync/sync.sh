@@ -140,9 +140,17 @@ else
 fi
 
 mkdir -p "$(dirname "$PDB")"
-cp "$SOURCE_PDB" "$PDB"
+WORK_PDB="$TEMP_DIR/$PDB_NAME"
+if [ -z "$TEMP_DIR" ]; then
+    TEMP_DIR=$(mktemp -d)
+    trap cleanup EXIT INT TERM
+    WORK_PDB="$TEMP_DIR/$PDB_NAME"
+fi
+if [ "$SOURCE_PDB" != "$WORK_PDB" ]; then
+    cp "$SOURCE_PDB" "$WORK_PDB"
+fi
 
-set -- --vault "$VAULT" --pdb "$PDB" --run-id "$RUN_ID"
+set -- --vault "$VAULT" --pdb "$WORK_PDB" --run-id "$RUN_ID"
 if [ -n "$STATE" ]; then
     set -- "$@" --state "$STATE"
 fi
@@ -152,6 +160,9 @@ fi
 if ! "$PYTHON" "$SCRIPT_DIR/palmsid_sync.py" "$@"; then
     log_event error "sync failed"
     exit 1
+fi
+if [ "$WORK_PDB" != "$PDB" ]; then
+    cp "$WORK_PDB" "$PDB"
 fi
 
 if [ -n "$BACKUP_DIR" ]; then

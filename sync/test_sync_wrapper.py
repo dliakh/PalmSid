@@ -62,6 +62,13 @@ exit 0
 """
 
 
+FAKE_FAILING_SYNC = """#!/bin/sh
+printf '%s\\n' "$@" > "$PALMSID_FAKE_LOG"
+echo "sync failed" >&2
+exit 1
+"""
+
+
 class SyncWrapperTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -124,6 +131,19 @@ class SyncWrapperTests(unittest.TestCase):
         )
         self.assertEqual(1, result.returncode)
         self.assertIn("missing", result.stderr)
+
+    def test_failed_sync_preserves_existing_pdb(self):
+        pdb = self.root / "PalmSidDB.pdb"
+        pdb.write_bytes(b"EXISTING")
+        (self.backup / "PalmSidDB.pdb").write_bytes(b"FRESH BACKUP")
+        self.fake_sync.write_text(FAKE_FAILING_SYNC, encoding="utf-8")
+        result = self.run_wrapper(
+            "--vault", str(self.vault),
+            "--pdb", str(pdb),
+            "--backup-dir", str(self.backup),
+        )
+        self.assertEqual(1, result.returncode)
+        self.assertEqual(b"EXISTING", pdb.read_bytes())
 
     def test_backup_directory_round_trip(self):
         pdb = self.root / "PalmSidDB.pdb"
