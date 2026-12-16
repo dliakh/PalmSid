@@ -18,6 +18,8 @@ ifndef PALMOS_SDK
 PALMOS_SDK := $(shell $(PYTHON) tools/find_palmos_sdk.py --cc "$(M68K_CC)")
 endif
 
+APP_VERSION := $(strip $(shell cat VERSION 2>/dev/null))
+
 APP_NAME := PalmSid
 APP_CREATOR := PlmS
 BUILD_DIR := out
@@ -49,7 +51,7 @@ CFLAGS := -O2 -m68000 -Wall -Werror -Wstrict-prototypes -Wmissing-prototypes \
 	$(SDK_INCLUDES) -I$(BUILD_DIR) $(CFLAGS_EXTRA)
 LDFLAGS := -palmos-none -L$(PALMOS_SDK)/lib/m68k-palmos-coff $(LDFLAGS_EXTRA)
 
-.PHONY: all build resources emulate run install check-layout check-tools check-emulator check-pilot-xfer test sync-test check clean
+.PHONY: all build resources emulate run install check-layout check-tools check-emulator check-pilot-xfer test sync-test check clean check-version print-version
 
 all: build
 
@@ -74,7 +76,15 @@ test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db $(BUILD_DIR)/test_alerts $(B
 sync-test:
 	$(PYTHON) -m unittest discover -s sync -p 'test_*.py'
 
-check-tools:
+check-version:
+	@test -n "$(APP_VERSION)" || { echo "missing VERSION" >&2; exit 1; }
+	@printf '%s\n' "$(APP_VERSION)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "invalid VERSION: $(APP_VERSION) (expected MAJOR.MINOR.PATCH)" >&2; exit 1; }
+	@echo "PalmSid version: $(APP_VERSION)"
+
+print-version:
+	@printf '%s\n' "$(APP_VERSION)"
+
+check-tools: check-version
 	@test -n "$(PALMOS_SDK)" || { echo "Palm OS SDK not found; install prc-tools and run palmdev-prep, or set PALMOS_SDK=/path/to/sdk" >&2; exit 1; }
 	@test -f "$(PALMOS_SDK)/include/PalmOS.h" || { echo "missing Palm OS SDK headers: $(PALMOS_SDK)" >&2; exit 1; }
 	@test -d "$(PALMOS_SDK)/lib/m68k-palmos-coff" || { echo "missing Palm OS SDK 68k libraries: $(PALMOS_SDK)" >&2; exit 1; }
@@ -98,9 +108,15 @@ check-pilot-xfer:
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-$(RESOURCE_STAMP): src/app.rcp src/app.h tools/check_layout.py | $(BUILD_DIR) check-tools
+$(BUILD_DIR)/version.rcp: VERSION | $(BUILD_DIR)
+	printf 'VERSION ID 1 "%s"\n' "$(APP_VERSION)" > $@
+
+$(BUILD_DIR)/app_all.rcp: src/app.rcp $(BUILD_DIR)/version.rcp | $(BUILD_DIR)
+	cat src/app.rcp $(BUILD_DIR)/version.rcp > $@
+
+$(RESOURCE_STAMP): $(BUILD_DIR)/app_all.rcp src/app.h tools/check_layout.py | $(BUILD_DIR) check-tools
 	@rm -f $(BUILD_DIR)/*.bin $(RESOURCE_IDS)
-	@"$(PILRC)" -H $(RESOURCE_IDS) -o $(BUILD_DIR) src/app.rcp > $(BUILD_DIR)/pilrc.log 2>&1 || { cat $(BUILD_DIR)/pilrc.log >&2; exit 1; }
+	@"$(PILRC)" -H $(RESOURCE_IDS) -o $(BUILD_DIR) $(BUILD_DIR)/app_all.rcp > $(BUILD_DIR)/pilrc.log 2>&1 || { cat $(BUILD_DIR)/pilrc.log >&2; exit 1; }
 	@if grep -Ei 'warning|error' $(BUILD_DIR)/pilrc.log >/dev/null; then cat $(BUILD_DIR)/pilrc.log >&2; echo "resource compiler warnings are fatal" >&2; exit 1; fi
 	@touch $@
 
