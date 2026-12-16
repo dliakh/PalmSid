@@ -12,24 +12,40 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("tags:\n      - 'v*'", text)
         self.assertIn("contents: write", text)
         self.assertIn(
-            "image: tomari/prc-tools-remix@sha256:"
+            "tomari/prc-tools-remix@sha256:"
             "64cbe91d0418ca87cb9c249decd08b29bd6f73af6440ce4442671ebb0611cfda",
             text,
         )
         self.assertIn(
-            "uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0",
+            "uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2",
             text,
         )
         self.assertIn(
             "uses: softprops/action-gh-release@"
-            "ceb6a26d4ab1ac6773a072d0c1d6130913baae18 # v3.0.6",
+            "76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6",
             text,
         )
+        self.assertNotIn("\n    container:\n", text)
 
     def test_workflow_guards_tag_version_and_publishes_prc_with_checksum(self):
         text = WORKFLOW.read_text(encoding="utf-8")
 
-        self.assertIn("PALMOS_SDK: /opt/palmdev/sdk-3.5", text)
+        self.assertIn("docker run --rm \\", text)
+        self.assertIn(
+            "tomari/prc-tools-remix@sha256:"
+            "64cbe91d0418ca87cb9c249decd08b29bd6f73af6440ce4442671ebb0611cfda",
+            text,
+        )
+        self.assertIn("-e PALMOS_SDK=/opt/palmdev/sdk-3.5 \\", text)
+        self.assertIn("-e PYTHON=python3 \\", text)
+        self.assertIn('-v "$GITHUB_WORKSPACE:/workspace" \\', text)
+        self.assertIn("if ! command -v python3 >/dev/null 2>&1; then", text)
+        self.assertIn(
+            "DEBIAN_FRONTEND=noninteractive apt-get install -y "
+            "--no-install-recommends python3",
+            text,
+        )
+        self.assertIn("python3 --version", text)
         self.assertIn("make clean && make build", text)
         self.assertIn("sha256sum out/PalmSid.prc > out/PalmSid.prc.sha256", text)
         self.assertIn("out/PalmSid.prc", text)
