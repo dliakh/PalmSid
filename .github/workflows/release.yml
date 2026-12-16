@@ -1,0 +1,55 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Host + sync tests
+        run: |
+          make test
+          make sync-test
+
+  build-release:
+    needs: test
+    runs-on: ubuntu-latest
+    container:
+      # Pinned image verified against this repo: it provides prc-tools, pilrc,
+      # and SDKs 1/3.1/3.5/4/5r3 under /opt/palmdev.
+      image: tomari/prc-tools-remix@sha256:64cbe91d0418ca87cb9c249decd08b29bd6f73af6440ce4442671ebb0611cfda
+    env:
+      PALMOS_SDK: /opt/palmdev/sdk-3.5
+      PYTHON: python3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Install Python 3 for repository tooling
+        run: |
+          apt-get update
+          apt-get install -y python3
+      - name: Verify tag matches VERSION
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          file_version="v$(tr -d ' \n\r' < VERSION)"
+          test "$tag" = "$file_version" || { echo "tag $tag != VERSION $file_version" >&2; exit 1; }
+      - name: Build PRC
+        run: |
+          make clean && make build
+          test -f out/PalmSid.prc
+          grep -F "VERSION ID 1 \"$(cat VERSION)\"" out/version.rcp
+      - name: Checksum
+        run: sha256sum out/PalmSid.prc > out/PalmSid.prc.sha256
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@ceb6a26d4ab1ac6773a072d0c1d6130913baae18 # v3.0.6
+        with:
+          files: |
+            out/PalmSid.prc
+            out/PalmSid.prc.sha256
+          generate_release_notes: true

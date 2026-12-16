@@ -63,8 +63,19 @@ def roots_from_compiler(cc):
     return roots
 
 
+def _which(cmd):
+    finder = getattr(shutil, "which", None)
+    if finder is not None:
+        return finder(cmd)
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        p = os.path.join(d, cmd)
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return None
+
+
 def roots_from_palmdev_prep():
-    if shutil.which("palmdev-prep") is None:
+    if _which("palmdev-prep") is None:
         return []
 
     result = run(["palmdev-prep", "-q", "--dump-specs", "m68k-palmos-coff"])
