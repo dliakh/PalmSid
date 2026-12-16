@@ -59,11 +59,14 @@ def sync(vault, pdb_path, state_path):
         raise SyncError("database file is missing: %s" % pdb_path)
     document = read_pdb(pdb_path) if pdb_path.exists() else PdbDocument()
     prior_seed = (state.get("pdb") or {}).get("unique_id_seed")
-    if prior_seed is not None and document.header.unique_id_seed < prior_seed:
+    highest_uid = max((meta.uid for meta in document.records.values()), default=0)
+    database_seed = max(document.header.unique_id_seed,
+                        highest_uid + 1 if highest_uid else 0)
+    if prior_seed is not None and database_seed < prior_seed:
         raise SyncError(
             "database %s looks older than the last sync (seed %d < %d); refusing "
             "to modify the vault. Remove %s to import it as a new database."
-            % (pdb_path, document.header.unique_id_seed, prior_seed, state_path))
+            % (pdb_path, database_seed, prior_seed, state_path))
     palm_notes = {note.key: note for note in document.notes}
     state_notes = state["notes"]
     result = SyncResult()

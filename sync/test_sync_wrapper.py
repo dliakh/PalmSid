@@ -43,6 +43,10 @@ while [ $# -gt 0 ]; do
             dir=$2
             shift 2
             ;;
+        -f)
+            mode=fetch
+            shift 2
+            ;;
         -i)
             mode=install
             shift 2
@@ -57,6 +61,8 @@ while [ $# -gt 0 ]; do
 done
 if [ "$mode" = backup ]; then
     : > "$dir/$PALMSID_FAKE_DB"
+elif [ "$mode" = fetch ]; then
+    : > "$PALMSID_FAKE_DB"
 fi
 exit 0
 """
@@ -196,6 +202,21 @@ class SyncWrapperTests(unittest.TestCase):
         installed = self.pilot_log.read_text(encoding="utf-8").splitlines()
         self.assertIn("-i", installed)
         self.assertIn(str(pdb), installed)
+
+    def test_wrapper_prints_hotsync_prompts_and_preserves_pilot_output(self):
+        pdb = self.root / "PalmSidDB.pdb"
+        result = self.run_wrapper(
+            "--vault", str(self.vault),
+            "--pdb", str(pdb),
+            fake_db="PalmSidDB.pdb",
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        output = result.stdout + result.stderr
+        self.assertGreaterEqual(output.lower().count("hotsync"), 2)
+        pilot_args = self.pilot_log.read_text(encoding="utf-8").splitlines()
+        self.assertNotIn("-q", pilot_args)
+        self.assertNotIn("-b", pilot_args)
+        self.assertIn("-f", pilot_args)
 
     def test_run_log_records_shared_run_id(self):
         pdb = self.root / "PalmSidDB.pdb"
