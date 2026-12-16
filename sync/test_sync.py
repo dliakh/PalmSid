@@ -622,7 +622,7 @@ class SyncTests(unittest.TestCase):
         alpha = self.note("Alpha", "original")
         self.write_pdb([alpha])
         sync.sync(self.vault, self.pdb, self.state)
-        alpha_path = self.vault / "alpha.md"
+        alpha_path = self.vault / "Alpha.md"
         self.assertTrue(alpha_path.is_file())
         before_alpha = alpha_path.read_bytes()
         self.write_pdb([self.note("Aardvark", "new on palm"), alpha])
@@ -631,7 +631,7 @@ class SyncTests(unittest.TestCase):
         before_state = self.state.read_bytes()
         with self.assertRaises(sync.SyncError):
             sync.sync(self.vault, self.pdb, self.state)
-        self.assertFalse((self.vault / "aardvark.md").exists())
+        self.assertFalse((self.vault / "Aardvark.md").exists())
         self.assertEqual(alpha_path.read_bytes(), before_alpha)
         self.assertEqual(self.pdb.read_bytes(), before_pdb)
         self.assertEqual(self.state.read_bytes(), before_state)

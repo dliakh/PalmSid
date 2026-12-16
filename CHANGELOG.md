@@ -2,6 +2,11 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.2.3] - 2026-12-16
+
+### Fixed
+- Sync safety-net tests assert the actual title-case vault filenames, so they pass on case-sensitive Linux filesystems as well as macOS.
+
 ## [0.2.2] - 2026-12-16
 
 ### Fixed
