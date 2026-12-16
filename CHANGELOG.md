@@ -2,6 +2,15 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.2.4] - 2026-12-16
+
+### Fixed
+- Note-list and note-body scrollbars now continue tracking the stylus during thumb drags by re-entering Palm OS `SclHandleEvent` on repeat events.
+- Note-body scrolling now scrolls by line positions instead of character offsets, so the scrollbar arrows and track work on long notes.
+- The note scrollbar is hidden when the note fits on one screen, updates while editing, and hardware Up/Down and Page Up/Page Down keys scroll the note view.
+
+Changes in this section are between `v0.2.3` and `v0.2.4`.
+
 ## [0.2.3] - 2026-12-16
 
 ### Added
