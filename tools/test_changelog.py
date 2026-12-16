@@ -1,0 +1,27 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CHANGELOG = ROOT / "CHANGELOG.md"
+VERSION = ROOT / "VERSION"
+BASELINE_SHA = "23f21fcc18ed483238e0801d475503e9157ea1b1"
+
+
+class ChangelogTests(unittest.TestCase):
+    def test_version_is_planned_release(self):
+        self.assertEqual(VERSION.read_text(encoding="utf-8").strip(), "0.2.0")
+
+    def test_changelog_has_baseline_and_release_sections(self):
+        text = CHANGELOG.read_text(encoding="utf-8")
+        self.assertIn("## [0.2.0] - 2026-12-16", text)
+        self.assertIn("## [0.1.0] - 2026-12-01", text)
+        self.assertIn(BASELINE_SHA, text)
+
+    def test_changelog_covers_release_and_architecture_work(self):
+        text = CHANGELOG.read_text(encoding="utf-8").lower()
+        for phrase in ("release workflow", "version-derived", "architecture", "sync", "security", "layout"):
+            self.assertIn(phrase, text)
+
+
+if __name__ == "__main__":
+    unittest.main()
