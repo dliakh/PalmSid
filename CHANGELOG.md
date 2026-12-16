@@ -2,6 +2,11 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.2.1] - 2026-12-16
+
+### Fixed
+- Host test builds suppress GCC's `-Wmultichar` warning so the four-character Palm ID constants compile under `-Werror` on GitHub-hosted Linux runners.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
