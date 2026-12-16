@@ -400,6 +400,23 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(notes[note.key].body, "body")
         self.assertEqual(self.read_markdown(path).body, "body")
 
+    def test_sync_accepts_zeroed_palm_header_seed_with_current_record_ids(self):
+        note = self.note("Palmseed", "body")
+        self.write_note_file("palmseed.md", note)
+        self.write_pdb([note], sync.PdbDocument(sync.PdbHeader(unique_id_seed=500)))
+        sync.sync(self.vault, self.pdb, self.state)
+        prior_seed = self.load_state()["pdb"]["unique_id_seed"]
+
+        data = bytearray(self.pdb.read_bytes())
+        struct.pack_into(">I", data, 68, 0)
+        self.pdb.write_bytes(data)
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.conflicts, 0)
+        document, _ = self.pdb_notes()
+        self.assertEqual(document.header.unique_id_seed, prior_seed)
+        self.assertEqual(self.load_state()["pdb"]["unique_id_seed"], prior_seed)
+
     def test_sync_refuses_older_database_generation(self):
         first = self.note("Alpha", "alpha body")
         second = self.note("Beta", "beta body")

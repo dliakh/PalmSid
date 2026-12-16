@@ -118,6 +118,7 @@ PYLOG
 }
 
 PDB_NAME=$(basename -- "$PDB")
+DB_STEM=${PDB_NAME%.pdb}
 
 if [ -n "$BACKUP_DIR" ]; then
     SOURCE_PDB="$BACKUP_DIR/$PDB_NAME"
@@ -131,10 +132,14 @@ else
         exit 1
     }
     TEMP_DIR=$(mktemp -d)
-    "$PILOT_XFER" -q -p "$PORT" -b "$TEMP_DIR"
+    echo "sync.sh: waiting for HotSync to fetch $PDB_NAME from the Palm (press the HotSync button now)..." >&2
+    if ! (cd "$TEMP_DIR" && "$PILOT_XFER" -p "$PORT" -f "$DB_STEM"); then
+        log_event error "pilot-xfer fetch failed"
+        exit 1
+    fi
     SOURCE_PDB="$TEMP_DIR/$PDB_NAME"
     if [ ! -f "$SOURCE_PDB" ]; then
-        echo "sync.sh: $PDB_NAME was not found in the HotSync backup" >&2
+        echo "sync.sh: $PDB_NAME was not found on the Palm" >&2
         exit 1
     fi
 fi
@@ -171,7 +176,12 @@ if [ -n "$BACKUP_DIR" ]; then
     mkdir -p "$BACKUP_DIR"
     cp "$PDB" "$BACKUP_DIR/$PDB_NAME"
 else
-    if ! "$PILOT_XFER" -q -p "$PORT" -i "$PDB"; then
+    SETTLE_SECONDS=${PALMSID_SETTLE_SECONDS:-2}
+    if [ "$SETTLE_SECONDS" -gt 0 ] 2>/dev/null; then
+        sleep "$SETTLE_SECONDS"
+    fi
+    echo "sync.sh: waiting for HotSync to install $PDB_NAME to the Palm (press the HotSync button now)..." >&2
+    if ! "$PILOT_XFER" -p "$PORT" -i "$PDB"; then
         log_event error "pilot-xfer install failed"
         exit 1
     fi
