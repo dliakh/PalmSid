@@ -1,0 +1,63 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Host + sync tests
+        run: |
+          make test
+          make sync-test
+
+  build-release:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Verify tag matches VERSION
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          file_version="v$(tr -d ' \n\r' < VERSION)"
+          test "$tag" = "$file_version" || { echo "tag $tag != VERSION $file_version" >&2; exit 1; }
+      - name: Build PRC and checksum
+        run: |
+          # JavaScript actions stay on the modern runner host; only the make
+          # build uses the pinned, older Palm toolchain image.
+          docker run --rm \
+            -e PALMOS_SDK=/opt/palmdev/sdk-3.5 \
+            -e PYTHON=python3 \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            tomari/prc-tools-remix@sha256:64cbe91d0418ca87cb9c249decd08b29bd6f73af6440ce4442671ebb0611cfda \
+            sh -c '
+              if ! command -v python3 >/dev/null 2>&1; then
+                apt-get update
+                DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3
+              fi
+              python3 --version
+              make clean && make build
+              test -f out/PalmSid.prc
+              grep -F "VERSION ID 1 \"$(cat VERSION)\"" out/version.rcp
+              sha256sum out/PalmSid.prc > out/PalmSid.prc.sha256
+            '
+      - name: Verify release assets
+        run: |
+          test -f out/PalmSid.prc
+          test -f out/PalmSid.prc.sha256
+          cat out/PalmSid.prc.sha256
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          files: |
+            out/PalmSid.prc
+            out/PalmSid.prc.sha256
+          generate_release_notes: true

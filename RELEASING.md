@@ -16,3 +16,9 @@
 2. Commit the change.
 3. Create an annotated tag: `git tag -a vX.Y.Z -m "PalmSid vX.Y.Z"`.
 4. Push the commit and tag.
+
+## Automated release artifacts
+
+Pushing a `vX.Y.Z` tag starts `.github/workflows/release.yml`. It runs the host and sync tests, verifies that the tag matches `VERSION`, builds `out/PalmSid.prc`, and publishes `PalmSid.prc` plus `PalmSid.prc.sha256` to the GitHub release for that tag.
+
+The CI build runs in the pinned Docker image `tomari/prc-tools-remix@sha256:64cbe91d0418ca87cb9c249decd08b29bd6f73af6440ce4442671ebb0611cfda` and uses `/opt/palmdev/sdk-3.5`.
