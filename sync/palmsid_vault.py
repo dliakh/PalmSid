@@ -137,7 +137,7 @@ def slugify_title(title):
         else:
             chars.append("_")
     slug = "".join(chars).strip(" .")
-    slug = SLUG_WS_RE.sub(" ", slug).replace(" ", "_")
+    slug = SLUG_WS_RE.sub(" ", slug)
     slug = SLUG_UNDERSCORE_RE.sub("_", slug)
     if not slug or slug in (".", ".."):
         slug = "note"

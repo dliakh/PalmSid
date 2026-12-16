@@ -368,6 +368,17 @@ class SyncTests(unittest.TestCase):
         with self.assertRaises(sync.SyncError):
             sync.safe_vault_path(self.vault, "../../etc/passwd")
 
+    def test_new_palm_note_keeps_spaces_in_vault_filename(self):
+        note = self.note("My Grocery List", "milk")
+        self.write_pdb([note])
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.conflicts, 0)
+        self.assertTrue((self.vault / "My Grocery List.md").is_file())
+        _, restored = self.find_note("My Grocery List")
+        self.assertEqual(restored.body, "milk")
+
 
     def test_scan_vault_rejects_duplicate_titles(self):
         first = self.note("Duplicate", "one")
