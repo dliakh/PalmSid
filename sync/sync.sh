@@ -150,10 +150,12 @@ if [ "$SOURCE_PDB" != "$WORK_PDB" ]; then
     cp "$SOURCE_PDB" "$WORK_PDB"
 fi
 
-set -- --vault "$VAULT" --pdb "$WORK_PDB" --run-id "$RUN_ID"
-if [ -n "$STATE" ]; then
-    set -- "$@" --state "$STATE"
+STATE_PATH=$STATE
+if [ -z "$STATE_PATH" ]; then
+    STATE_PATH=$(dirname "$PDB")/.palmsid_state.json
 fi
+
+set -- --vault "$VAULT" --pdb "$WORK_PDB" --state "$STATE_PATH" --run-id "$RUN_ID"
 if [ -n "$LOG" ]; then
     set -- "$@" --log "$LOG"
 fi
