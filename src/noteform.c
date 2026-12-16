@@ -344,6 +344,7 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
     UInt16 matchEnd;
     UInt16 textLen;
     UInt16 newIndex;
+    Int16 pageLines;
     Err err;
 
     switch (eventP->eType) {
@@ -409,14 +410,46 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
             break;
         }
         break;
+    case keyDownEvent:
+        formP = FrmGetActiveForm();
+        bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+        barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+        pageLines = (Int16)FldGetVisibleLines(bodyP);
+        if (pageLines > 1) {
+            pageLines--;
+        }
+        switch (eventP->data.keyDown.chr) {
+        case chrUpArrow:
+            PSScrollBodyByLines(bodyP, barP, -1);
+            return true;
+        case chrDownArrow:
+            PSScrollBodyByLines(bodyP, barP, 1);
+            return true;
+        case vchrPageUp:
+            PSScrollBodyByLines(bodyP, barP, (Int16)(-pageLines));
+            return true;
+        case vchrPageDown:
+            PSScrollBodyByLines(bodyP, barP, pageLines);
+            return true;
+        default:
+            break;
+        }
+        break;
+    case fldChangedEvent:
+        if (eventP->data.fldChanged.fieldID != NoteBodyField) {
+            break;
+        }
+        formP = FrmGetActiveForm();
+        bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+        barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+        PSUpdateBodyScrollBar(bodyP, barP);
+        return true;
     case sclRepeatEvent:
         formP = FrmGetActiveForm();
         bodyP = (FieldType *)PSObject(formP, NoteBodyField);
         barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
-        FldSetScrollPosition(bodyP, eventP->data.sclRepeat.newValue);
-        PSUpdateBodyScrollBar(bodyP, barP);
-        FldDrawField(bodyP);
-        SclDrawScrollBar(barP);
+        PSScrollBodyToLine(bodyP, barP, eventP->data.sclRepeat.newValue);
+        SclHandleEvent(barP, eventP);
         return true;
     default:
         break;

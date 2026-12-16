@@ -10,5 +10,7 @@ void PSReadField(FieldType *fieldP, Char *buffer, UInt16 bufferCap);
 void PSSetField(FieldType *fieldP, const Char *text, UInt16 bufferCap);
 void PSShowError(Err err);
 void PSUpdateBodyScrollBar(FieldType *bodyP, ScrollBarPtr barP);
+void PSScrollBodyToLine(FieldType *bodyP, ScrollBarPtr barP, Int16 line);
+void PSScrollBodyByLines(FieldType *bodyP, ScrollBarPtr barP, Int16 deltaLines);
 
 #endif

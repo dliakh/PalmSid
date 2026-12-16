@@ -329,6 +329,7 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         listP = (ListType *)PSObject(formP, MainNoteList);
         barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
         PSScrollMainList(formP, listP, barP, eventP->data.sclRepeat.newValue);
+        SclHandleEvent(barP, eventP);
         return true;
     default:
         break;

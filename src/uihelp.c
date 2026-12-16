@@ -130,8 +130,32 @@ void PSShowError(Err err)
     }
 }
 
+static Int16 PSBodyMaxTop(UInt16 textHeight, UInt16 fieldHeight)
+{
+    return textHeight > fieldHeight ? (Int16)(textHeight - fieldHeight) : 0;
+}
+
+static void PSSetBodyScrollBarVisible(FormType *formP, Boolean visible)
+{
+    RectangleType bounds;
+    UInt16 index;
+
+    if (formP == NULL) {
+        return;
+    }
+    index = FrmGetObjectIndex(formP, NoteBodyScrollBar);
+    FrmGetObjectBounds(formP, index, &bounds);
+    if (visible) {
+        FrmShowObject(formP, index);
+    } else {
+        FrmHideObject(formP, index);
+        WinEraseRectangle(&bounds, 0);
+    }
+}
+
 void PSUpdateBodyScrollBar(FieldType *bodyP, ScrollBarPtr barP)
 {
+    FormType *formP;
     UInt16 scrollPos;
     UInt16 textHeight;
     UInt16 fieldHeight;
@@ -141,6 +165,54 @@ void PSUpdateBodyScrollBar(FieldType *bodyP, ScrollBarPtr barP)
         return;
     }
     FldGetScrollValues(bodyP, &scrollPos, &textHeight, &fieldHeight);
-    maxValue = textHeight > fieldHeight ? (Int16)(textHeight - fieldHeight) : 0;
-    SclSetScrollBar(barP, (Int16)scrollPos, 0, maxValue, FldGetVisibleLines(bodyP));
+    maxValue = PSBodyMaxTop(textHeight, fieldHeight);
+    formP = FrmGetFormPtr(NoteForm);
+    if (maxValue > 0) {
+        SclSetScrollBar(barP, (Int16)scrollPos, 0, maxValue,
+            (Int16)FldGetVisibleLines(bodyP));
+        PSSetBodyScrollBarVisible(formP, true);
+    } else {
+        SclSetScrollBar(barP, 0, 0, 0, (Int16)FldGetVisibleLines(bodyP));
+        PSSetBodyScrollBarVisible(formP, false);
+    }
+}
+
+void PSScrollBodyToLine(FieldType *bodyP, ScrollBarPtr barP, Int16 line)
+{
+    UInt16 scrollPos;
+    UInt16 textHeight;
+    UInt16 fieldHeight;
+    Int16 maxValue;
+    Int16 delta;
+
+    if (bodyP == NULL || barP == NULL) {
+        return;
+    }
+    FldGetScrollValues(bodyP, &scrollPos, &textHeight, &fieldHeight);
+    maxValue = PSBodyMaxTop(textHeight, fieldHeight);
+    if (line < 0) {
+        line = 0;
+    } else if (line > maxValue) {
+        line = maxValue;
+    }
+    delta = (Int16)(line - (Int16)scrollPos);
+    if (delta > 0) {
+        FldScrollField(bodyP, (UInt16)delta, winDown);
+    } else if (delta < 0) {
+        FldScrollField(bodyP, (UInt16)(-delta), winUp);
+    }
+    PSUpdateBodyScrollBar(bodyP, barP);
+}
+
+void PSScrollBodyByLines(FieldType *bodyP, ScrollBarPtr barP, Int16 deltaLines)
+{
+    UInt16 scrollPos;
+    UInt16 textHeight;
+    UInt16 fieldHeight;
+
+    if (bodyP == NULL || barP == NULL) {
+        return;
+    }
+    FldGetScrollValues(bodyP, &scrollPos, &textHeight, &fieldHeight);
+    PSScrollBodyToLine(bodyP, barP, (Int16)((Int16)scrollPos + deltaLines));
 }
