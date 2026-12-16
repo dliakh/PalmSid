@@ -2,6 +2,11 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.2.2] - 2026-12-16
+
+### Fixed
+- Layout constant parsing no longer references the removed `ast.Num` attribute on Python 3.14, while retaining the Python 3.5 fallback.
+
 ## [0.2.1] - 2026-12-16
 
 ### Fixed

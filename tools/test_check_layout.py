@@ -1,3 +1,4 @@
+import ast
 import sys
 import tempfile
 import unittest
@@ -144,6 +145,29 @@ class CheckLayoutSafetyNetTests(unittest.TestCase):
             "",
         ])
         values = check_layout.parse_constants(header)
+        self.assertEqual(values["PS_TITLE_MAX"], 80)
+        self.assertEqual(values["PS_BODY_MAX"], 4096)
+        self.assertEqual(values["PS_VISIBLE_ITEMS"], 11)
+
+    def test_parse_constants_without_ast_num(self):
+        header = "\n".join([
+            "#define PS_TITLE_MAX (40 * 2)",
+            "#define PS_BODY_MAX (0x1000)",
+            "#define PS_VISIBLE_ITEMS (10 + 1)",
+            "#define PS_SEPARATOR_X1 2",
+            "#define PS_SEPARATOR_X2 158",
+            "#define PS_SEPARATOR_Y 30",
+            "",
+        ])
+        had_num = hasattr(ast, "Num")
+        old_num = getattr(ast, "Num", None)
+        if had_num:
+            delattr(ast, "Num")
+        try:
+            values = check_layout.parse_constants(header)
+        finally:
+            if had_num:
+                ast.Num = old_num
         self.assertEqual(values["PS_TITLE_MAX"], 80)
         self.assertEqual(values["PS_BODY_MAX"], 4096)
         self.assertEqual(values["PS_VISIBLE_ITEMS"], 11)

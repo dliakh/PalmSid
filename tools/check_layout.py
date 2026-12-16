@@ -110,7 +110,7 @@ def _parse_integer_expression(expression, name):
             return evaluate(node.body)
         if hasattr(ast, "Constant") and isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
             return node.value
-        if isinstance(node, ast.Num) and isinstance(node.n, int) and not isinstance(node.n, bool):
+        if hasattr(ast, "Num") and isinstance(node, ast.Num) and isinstance(node.n, int) and not isinstance(node.n, bool):
             return node.n
         if isinstance(node, ast.UnaryOp) and type(node.op) in UNARY_OPS:
             return UNARY_OPS[type(node.op)](evaluate(node.operand))
