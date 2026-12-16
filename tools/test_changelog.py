@@ -14,11 +14,10 @@ class ChangelogTests(unittest.TestCase):
     def test_changelog_has_baseline_and_release_sections(self):
         text = CHANGELOG.read_text(encoding="utf-8")
         self.assertIn("## [0.2.3] - 2026-12-16", text)
-        self.assertIn("## [0.2.2] - 2026-12-16", text)
-        self.assertIn("## [0.2.1] - 2026-12-16", text)
-        self.assertIn("## [0.2.0] - 2026-12-16", text)
         self.assertIn("## [0.1.0] - 2026-12-01", text)
         self.assertIn(BASELINE_SHA, text)
+        for removed in ("0.2.2", "0.2.1", "0.2.0"):
+            self.assertNotIn("## [%s]" % removed, text)
 
     def test_changelog_covers_release_and_architecture_work(self):
         text = CHANGELOG.read_text(encoding="utf-8").lower()
