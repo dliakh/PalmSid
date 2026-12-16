@@ -103,6 +103,7 @@ class SyncWrapperTests(unittest.TestCase):
             "PALMSID_FAKE_LOG": str(self.fake_log),
             "PALMSID_PILOT_LOG": str(self.pilot_log),
             "PALMSID_FAKE_DB": fake_db,
+            "PALMSID_SETTLE_SECONDS": "0",
         })
         if env_overrides:
             environment.update(env_overrides)

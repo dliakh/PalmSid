@@ -176,6 +176,10 @@ if [ -n "$BACKUP_DIR" ]; then
     mkdir -p "$BACKUP_DIR"
     cp "$PDB" "$BACKUP_DIR/$PDB_NAME"
 else
+    SETTLE_SECONDS=${PALMSID_SETTLE_SECONDS:-2}
+    if [ "$SETTLE_SECONDS" -gt 0 ] 2>/dev/null; then
+        sleep "$SETTLE_SECONDS"
+    fi
     echo "sync.sh: waiting for HotSync to install $PDB_NAME to the Palm (press the HotSync button now)..." >&2
     if ! "$PILOT_XFER" -p "$PORT" -i "$PDB"; then
         log_event error "pilot-xfer install failed"
