@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "palmsid-sync"
+dynamic = ["version"]
+description = "Two-way sync between PalmSid PDB databases and an Obsidian vault"
+readme = "README.md"
+requires-python = ">=3.7"
+license = {text = "CC0-1.0"}
+dependencies = []
+
+[project.scripts]
+palmsid-sync = "palmsid_sync:main"
+
+[tool.setuptools]
+py-modules = ["palmsid_pdb", "palmsid_state", "palmsid_sync", "palmsid_vault"]
+package-dir = {"" = "sync"}
+
+[tool.setuptools.dynamic]
+version = {file = ["VERSION"]}
