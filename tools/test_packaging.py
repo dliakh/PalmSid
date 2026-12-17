@@ -31,6 +31,11 @@ class PackagingTests(unittest.TestCase):
             {"file": ["VERSION"]},
         )
 
+    def test_project_uses_pep_639_license_and_modern_setuptools(self):
+        data = load_pyproject()
+        self.assertEqual(data["project"]["license"], "CC0-1.0")
+        self.assertIn("setuptools>=77", data["build-system"]["requires"])
+
     def test_sync_console_script_is_declared(self):
         data = load_pyproject()
         self.assertEqual(

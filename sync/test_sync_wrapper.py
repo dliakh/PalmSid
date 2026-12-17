@@ -255,6 +255,50 @@ class SyncWrapperTests(unittest.TestCase):
         self.assertTrue(any(event.get("component") == "wrapper" and event.get("run_id") == "run-123"
                             and event.get("outcome") == "ok" for event in events))
 
+    def test_in_process_sync_runs_without_palmsid_sync_override(self):
+        sys.path.insert(0, str(ROOT / "sync"))
+        import palmsid_sync as sync
+
+        pdb = self.root / "PalmSidDB.pdb"
+        sync.write_pdb(self.backup / "PalmSidDB.pdb", sync.PdbDocument(), [])
+        log = self.root / "events.jsonl"
+        environment = os.environ.copy()
+        environment.pop("PALMSID_SYNC", None)
+        environment.update({
+            "PILOT_XFER": str(self.fake_pilot),
+            "PALMSID_PILOT_LOG": str(self.pilot_log),
+            "PALMSID_SETTLE_SECONDS": "0",
+            "PALMSID_RUN_ID": "inproc-123",
+        })
+        result = subprocess.run(
+            [
+                sys.executable, str(WRAPPER),
+                "--vault", str(self.vault),
+                "--pdb", str(pdb),
+                "--backup-dir", str(self.backup),
+                "--log", str(log),
+            ],
+            cwd=str(self.root),
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertTrue(pdb.is_file())
+        events = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        self.assertTrue(any(
+            event.get("component") == "sync"
+            and event.get("run_id") == "inproc-123"
+            and event.get("outcome") == "ok"
+            for event in events
+        ))
+        self.assertTrue(any(
+            event.get("component") == "wrapper"
+            and event.get("run_id") == "inproc-123"
+            and event.get("outcome") == "ok"
+            for event in events
+        ))
+
     def test_missing_option_value_fails(self):
         for option in ("--vault", "--pdb", "--state", "--port", "--backup-dir", "--log"):
             with self.subTest(option=option):

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Two-way sync between PalmSid PDB databases and an Obsidian vault"
 readme = "README.md"
 requires-python = ">=3.7"
-license = {text = "CC0-1.0"}
+license = "CC0-1.0"
 dependencies = []
 
 [project.scripts]
