@@ -9,10 +9,11 @@ BASELINE_SHA = "23f21fcc18ed483238e0801d475503e9157ea1b1"
 
 class ChangelogTests(unittest.TestCase):
     def test_version_is_planned_release(self):
-        self.assertEqual(VERSION.read_text(encoding="utf-8").strip(), "0.2.4")
+        self.assertEqual(VERSION.read_text(encoding="utf-8").strip(), "0.3.0")
 
     def test_changelog_has_baseline_and_release_sections(self):
         text = CHANGELOG.read_text(encoding="utf-8")
+        self.assertIn("## [0.3.0] - 2026-12-17", text)
         self.assertIn("## [0.2.4] - 2026-12-16", text)
         self.assertIn("## [0.2.3] - 2026-12-16", text)
         self.assertIn("## [0.1.0] - 2026-12-01", text)
@@ -22,7 +23,7 @@ class ChangelogTests(unittest.TestCase):
 
     def test_changelog_covers_release_and_architecture_work(self):
         text = CHANGELOG.read_text(encoding="utf-8").lower()
-        for phrase in ("release workflow", "version-derived", "architecture", "sync", "security", "layout", "-wmultichar", "ast.num", "scrollbar"):
+        for phrase in ("release workflow", "version-derived", "architecture", "sync", "security", "layout", "-wmultichar", "ast.num", "scrollbar", "palmsid-sync"):
             self.assertIn(phrase, text)
 
 

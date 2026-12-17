@@ -2,6 +2,18 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.3.0] - 2026-12-17
+
+### Added
+- Installable dependency-free `palmsid-sync` Python package with `palmsid-sync` and `palmsid-sync-device` console scripts.
+- Python device/backup wrapper preserving `sync/sync.sh` behavior, environment overrides, logging, and `--backup-dir`; `sync/sync.sh` remains as a compatibility shim.
+- Release workflow builds, smoke-tests, and attaches `palmsid_sync` wheel and sdist assets alongside `PalmSid.prc`.
+
+### Changed
+- README and release docs now lead with installed command usage and document the `pilot-xfer` prerequisite and `--backup-dir`.
+
+Changes in this section are between `v0.2.4` and `v0.3.0`.
+
 ## [0.2.4] - 2026-12-16
 
 ### Fixed
