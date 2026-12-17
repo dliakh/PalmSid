@@ -51,6 +51,15 @@ class PackagingTests(unittest.TestCase):
         for module in expected:
             self.assertTrue((ROOT / "sync" / (module + ".py")).is_file())
 
+    def test_readme_documents_installed_commands_and_pilot_xfer_prerequisite(self):
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("uv tool install", text)
+        self.assertIn("pipx install", text)
+        self.assertIn("palmsid-sync --vault", text)
+        self.assertIn("palmsid-sync-device --vault", text)
+        self.assertIn("pilot-xfer", text)
+        self.assertIn("--backup-dir", text)
+
 
 if __name__ == "__main__":
     unittest.main()

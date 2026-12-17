@@ -47,19 +47,49 @@ make emulate ROM_IMAGE=/path/to/rom
 
 ## Syncing with Obsidian
 
-The sync tool uses only the Python standard library:
+The sync tools use only the Python standard library.
+
+### Install
+
+Install both commands from a release tag (replace `vX.Y.Z` with the latest tag):
+
+```sh
+uv tool install "git+https://github.com/dliakh/PalmSid.git@vX.Y.Z"
+# or
+pipx install "git+https://github.com/dliakh/PalmSid.git@vX.Y.Z"
+```
+
+Alternatively, install the wheel attached to the GitHub Release:
+
+```sh
+pip install "https://github.com/dliakh/PalmSid/releases/download/vX.Y.Z/palmsid_sync-X.Y.Z-py3-none-any.whl"
+```
+
+### Usage
+
+```sh
+palmsid-sync --vault /path/to/vault --pdb /path/to/PalmSidDB.pdb
+palmsid-sync-device --vault /path/to/vault --pdb /path/to/PalmSidDB.pdb
+```
+
+The state manifest defaults to `.palmsid_state.json` next to the PDB and can be set with `--state`.
+
+`palmsid-sync-device` requires `pilot-xfer` (from `pilot-link`) for direct device HotSync transfers. Without `pilot-xfer`, use `--backup-dir` to sync from a local HotSync backup directory:
+
+```sh
+palmsid-sync-device --vault /path/to/vault --pdb /path/to/PalmSidDB.pdb --backup-dir /path/to/backup
+```
+
+### From a checkout
+
+Both tools still run directly from a checkout:
 
 ```sh
 python3 sync/palmsid_sync.py --vault /path/to/vault --pdb /path/to/PalmSidDB.pdb
-```
-
-The state manifest defaults to `.palmsid_state.json` next to the PDB and can be set with `--state`. To pull and push via `pilot-xfer`, use the wrapper:
-
-```sh
 sync/sync.sh --vault /path/to/vault --pdb /path/to/PalmSidDB.pdb
 ```
 
-`sync/sync.sh --help` also documents `--backup-dir` for syncing from a local HotSync backup directory.
+`palmsid-sync-device --help` and `sync/sync.sh --help` also document `--backup-dir`.
 
 ## License
 

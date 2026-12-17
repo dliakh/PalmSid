@@ -49,15 +49,30 @@ jobs:
               grep -F "VERSION ID 1 \"$(cat VERSION)\"" out/version.rcp
               sha256sum out/PalmSid.prc > out/PalmSid.prc.sha256
             '
+      - name: Build and smoke-test sync Python package
+        run: |
+          python3 -m venv .package-venv
+          .package-venv/bin/python -m pip install --upgrade build
+          .package-venv/bin/python -m build --outdir dist
+          python3 -m venv .smoke-venv
+          .smoke-venv/bin/python -m pip install --no-deps dist/*.whl
+          .smoke-venv/bin/palmsid-sync --help >/dev/null
+          .smoke-venv/bin/palmsid-sync-device --help >/dev/null 2>&1
+          .smoke-venv/bin/python -c 'import importlib.metadata, pathlib; assert importlib.metadata.version("palmsid-sync") == pathlib.Path("VERSION").read_text().strip()'
+          test -n "$(ls dist/*.whl)"
+          test -n "$(ls dist/*.tar.gz)"
       - name: Verify release assets
         run: |
           test -f out/PalmSid.prc
           test -f out/PalmSid.prc.sha256
           cat out/PalmSid.prc.sha256
+          test -n "$(ls dist/*.whl)"
+          test -n "$(ls dist/*.tar.gz)"
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: |
             out/PalmSid.prc
             out/PalmSid.prc.sha256
+            dist/*
           generate_release_notes: true

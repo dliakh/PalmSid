@@ -52,6 +52,24 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("out/PalmSid.prc.sha256", text)
         self.assertIn("generate_release_notes: true", text)
 
+    def test_workflow_builds_smoke_tests_and_publishes_python_package(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+
+        self.assertIn("python3 -m venv .package-venv", text)
+        self.assertIn(".package-venv/bin/python -m pip install --upgrade build", text)
+        self.assertIn(".package-venv/bin/python -m build --outdir dist", text)
+        self.assertIn("python3 -m venv .smoke-venv", text)
+        self.assertIn(".smoke-venv/bin/python -m pip install --no-deps dist/*.whl", text)
+        self.assertIn(".smoke-venv/bin/palmsid-sync --help", text)
+        self.assertIn(".smoke-venv/bin/palmsid-sync-device --help", text)
+        self.assertIn(
+            'importlib.metadata.version("palmsid-sync")',
+            text,
+        )
+        self.assertIn('test -n "$(ls dist/*.whl)"', text)
+        self.assertIn('test -n "$(ls dist/*.tar.gz)"', text)
+        self.assertIn("            dist/*\n", text)
+
 
 if __name__ == "__main__":
     unittest.main()
