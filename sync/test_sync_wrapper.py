@@ -1,12 +1,14 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WRAPPER = ROOT / "sync" / "sync.sh"
+WRAPPER = ROOT / "sync" / "palmsid_wrapper.py"
+SYNC_SHIM = ROOT / "sync" / "sync.sh"
 
 # Stand-in for palmsid_sync.py. Records its arguments and marks the PDB
 # it was asked to process, so the wrapper's file plumbing is visible.
@@ -98,7 +100,7 @@ class SyncWrapperTests(unittest.TestCase):
     def run_wrapper(self, *args, fake_db="PalmSidDB.pdb", env_overrides=None):
         environment = os.environ.copy()
         environment.update({
-            "PYTHON": str(self.fake_sync),
+            "PALMSID_SYNC": str(self.fake_sync),
             "PILOT_XFER": str(self.fake_pilot),
             "PALMSID_FAKE_LOG": str(self.fake_log),
             "PALMSID_PILOT_LOG": str(self.pilot_log),
@@ -108,12 +110,25 @@ class SyncWrapperTests(unittest.TestCase):
         if env_overrides:
             environment.update(env_overrides)
         return subprocess.run(
-            ["sh", str(WRAPPER), *args],
+            [sys.executable, str(WRAPPER), *args],
             cwd=str(self.root),
             env=environment,
             capture_output=True,
             text=True,
         )
+
+    def test_sync_shim_forwards_help(self):
+        environment = os.environ.copy()
+        environment["PYTHON"] = sys.executable
+        result = subprocess.run(
+            ["sh", str(SYNC_SHIM), "--help"],
+            cwd=str(self.root),
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, result.returncode)
+        self.assertIn("Usage:", result.stderr)
 
     def test_no_arguments_prints_usage_and_fails(self):
         result = self.run_wrapper()
@@ -239,6 +254,50 @@ class SyncWrapperTests(unittest.TestCase):
         events = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
         self.assertTrue(any(event.get("component") == "wrapper" and event.get("run_id") == "run-123"
                             and event.get("outcome") == "ok" for event in events))
+
+    def test_in_process_sync_runs_without_palmsid_sync_override(self):
+        sys.path.insert(0, str(ROOT / "sync"))
+        import palmsid_sync as sync
+
+        pdb = self.root / "PalmSidDB.pdb"
+        sync.write_pdb(self.backup / "PalmSidDB.pdb", sync.PdbDocument(), [])
+        log = self.root / "events.jsonl"
+        environment = os.environ.copy()
+        environment.pop("PALMSID_SYNC", None)
+        environment.update({
+            "PILOT_XFER": str(self.fake_pilot),
+            "PALMSID_PILOT_LOG": str(self.pilot_log),
+            "PALMSID_SETTLE_SECONDS": "0",
+            "PALMSID_RUN_ID": "inproc-123",
+        })
+        result = subprocess.run(
+            [
+                sys.executable, str(WRAPPER),
+                "--vault", str(self.vault),
+                "--pdb", str(pdb),
+                "--backup-dir", str(self.backup),
+                "--log", str(log),
+            ],
+            cwd=str(self.root),
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertTrue(pdb.is_file())
+        events = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        self.assertTrue(any(
+            event.get("component") == "sync"
+            and event.get("run_id") == "inproc-123"
+            and event.get("outcome") == "ok"
+            for event in events
+        ))
+        self.assertTrue(any(
+            event.get("component") == "wrapper"
+            and event.get("run_id") == "inproc-123"
+            and event.get("outcome") == "ok"
+            for event in events
+        ))
 
     def test_missing_option_value_fails(self):
         for option in ("--vault", "--pdb", "--state", "--port", "--backup-dir", "--log"):

@@ -19,6 +19,6 @@
 
 ## Automated release artifacts
 
-Pushing a `vX.Y.Z` tag starts `.github/workflows/release.yml`. It runs the host and sync tests, verifies that the tag matches `VERSION`, builds `out/PalmSid.prc`, and publishes `PalmSid.prc` plus `PalmSid.prc.sha256` to the GitHub release for that tag.
+Pushing a `vX.Y.Z` tag starts `.github/workflows/release.yml`. It runs the host and sync tests, verifies that the tag matches `VERSION`, builds `out/PalmSid.prc`, and publishes `PalmSid.prc` plus `PalmSid.prc.sha256` to the GitHub release for that tag. The same workflow also builds and smoke-tests the `palmsid_sync` Python wheel and sdist from that `VERSION`/tag, and attaches `dist/*` (the wheel and sdist) to the GitHub release.
 
 The CI build runs in the pinned Docker image `tomari/prc-tools-remix@sha256:64cbe91d0418ca87cb9c249decd08b29bd6f73af6440ce4442671ebb0611cfda` and uses `/opt/palmdev/sdk-3.5`.
