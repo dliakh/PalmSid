@@ -37,12 +37,16 @@ class PackagingTests(unittest.TestCase):
             data["project"]["scripts"]["palmsid-sync"],
             "palmsid_sync:main",
         )
+        self.assertEqual(
+            data["project"]["scripts"]["palmsid-sync-device"],
+            "palmsid_wrapper:main",
+        )
 
     def test_existing_sync_modules_are_mapped_from_sync_directory(self):
         data = load_pyproject()
         setuptools = data["tool"]["setuptools"]
         self.assertEqual(setuptools["package-dir"], {"": "sync"})
-        expected = {"palmsid_pdb", "palmsid_state", "palmsid_sync", "palmsid_vault"}
+        expected = {"palmsid_pdb", "palmsid_state", "palmsid_sync", "palmsid_vault", "palmsid_wrapper"}
         self.assertEqual(set(setuptools["py-modules"]), expected)
         for module in expected:
             self.assertTrue((ROOT / "sync" / (module + ".py")).is_file())

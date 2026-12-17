@@ -13,9 +13,10 @@ dependencies = []
 
 [project.scripts]
 palmsid-sync = "palmsid_sync:main"
+palmsid-sync-device = "palmsid_wrapper:main"
 
 [tool.setuptools]
-py-modules = ["palmsid_pdb", "palmsid_state", "palmsid_sync", "palmsid_vault"]
+py-modules = ["palmsid_pdb", "palmsid_state", "palmsid_sync", "palmsid_vault", "palmsid_wrapper"]
 package-dir = {"" = "sync"}
 
 [tool.setuptools.dynamic]
