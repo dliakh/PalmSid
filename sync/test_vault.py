@@ -1,0 +1,475 @@
+"""Tests for vault frontmatter, paths, filenames and trash artifacts."""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import palmsid_sync as sync
+import palmsid_vault as vault
+
+
+class FrontMatterTests(unittest.TestCase):
+    def test_unterminated_front_matter_is_treated_as_body(self):
+        text = (
+            "---\n"
+            "palmsid_title: Hidden\n"
+            "palmsid_category: Work\n"
+            "body line\n"
+        )
+
+        front = vault.parse_front_matter(text)
+
+        self.assertEqual(front.values, {})
+        self.assertEqual(front.lines, [])
+        self.assertEqual(front.body, text)
+        self.assertEqual(front.newline, "\n")
+
+    def test_unterminated_crlf_front_matter_keeps_crlf_marker(self):
+        text = "---\r\npalmsid_title: Hidden\r\nbody line\r\n"
+
+        front = vault.parse_front_matter(text)
+
+        self.assertEqual(front.values, {})
+        self.assertEqual(front.lines, [])
+        self.assertEqual(
+            front.body, "---\npalmsid_title: Hidden\nbody line\n"
+        )
+        self.assertEqual(front.newline, "\r\n")
+
+    def test_delimited_front_matter_extracts_values_and_body(self):
+        text = (
+            "---\n"
+            'palmsid_title: "Quoted: Title"\n'
+            "palmsid_category: Work\n"
+            "palmsid_truncated: true\n"
+            "---\n"
+            "first line\n"
+            "second line"
+        )
+
+        front = vault.parse_front_matter(text)
+
+        self.assertEqual(
+            front.values,
+            {
+                "palmsid_title": "Quoted: Title",
+                "palmsid_category": "Work",
+                "palmsid_truncated": "true",
+            },
+        )
+        self.assertEqual(
+            front.lines,
+            [
+                'palmsid_title: "Quoted: Title"',
+                "palmsid_category: Work",
+                "palmsid_truncated: true",
+            ],
+        )
+        self.assertEqual(front.body, "first line\nsecond line")
+        self.assertEqual(front.newline, "\n")
+
+    def test_single_quoted_values_unescape_doubled_quotes(self):
+        text = (
+            "---\n"
+            "palmsid_title: 'It''s Work'\n"
+            "palmsid_category: 'Single'\n"
+            "---\n"
+            "body"
+        )
+
+        front = vault.parse_front_matter(text)
+
+        self.assertEqual(front.values["palmsid_title"], "It's Work")
+        self.assertEqual(front.values["palmsid_category"], "Single")
+
+    def test_malformed_double_quoted_value_has_outer_quotes_removed(self):
+        text = '---\npalmsid_title: "Bad \\q"\n---\nbody'
+
+        front = vault.parse_front_matter(text)
+
+        self.assertEqual(front.values["palmsid_title"], "Bad \\q")
+        self.assertEqual(front.lines, ['palmsid_title: "Bad \\q"'])
+
+    def test_render_preserves_unrelated_front_matter_lines(self):
+        existing = (
+            "---\n"
+            "palmsid_title: Old\n"
+            "palmsid_category: Work\n"
+            "palmsid_truncated: false\n"
+            "aliases: [Old]\n"
+            "tags: foo\n"
+            "# keep this comment\n"
+            'custom_key: "keep: this"\n'
+            "---\n"
+            "old body\n"
+        )
+        note = sync.Note("New Title", "new body\nline two", "Personal")
+
+        rendered = vault.render_note_text(note, existing)
+
+        self.assertEqual(
+            rendered,
+            "---\n"
+            "palmsid_title: New Title\n"
+            "palmsid_category: Personal\n"
+            "palmsid_truncated: false\n"
+            "aliases: [Old]\n"
+            "tags: foo\n"
+            "# keep this comment\n"
+            'custom_key: "keep: this"\n'
+            "---\n"
+            "new body\n"
+            "line two",
+        )
+
+    def test_render_preserves_existing_crlf_newlines(self):
+        existing = (
+            "---\r\n"
+            "palmsid_title: Old\r\n"
+            "custom: keep\r\n"
+            "---\r\n"
+            "old body\r\n"
+        )
+        note = sync.Note("New", "new body", "Work")
+
+        rendered = vault.render_note_text(note, existing)
+
+        self.assertEqual(
+            rendered,
+            "---\r\n"
+            "palmsid_title: New\r\n"
+            "palmsid_category: Work\r\n"
+            "palmsid_truncated: false\r\n"
+            "custom: keep\r\n"
+            "---\r\n"
+            "new body",
+        )
+
+
+class VaultPathTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.vault = self.root / "vault"
+        self.outside = self.root / "outside"
+        self.vault.mkdir()
+        self.outside.mkdir()
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def test_safe_vault_path_rejects_file_symlink_escaping_vault(self):
+        target = self.outside / "note.md"
+        target.write_text("outside content", encoding="utf-8")
+        (self.vault / "escape.md").symlink_to(target)
+
+        with self.assertRaises(sync.SyncError) as raised:
+            vault.safe_vault_path(self.vault, "escape.md")
+
+        self.assertEqual(
+            "vault path escapes the vault root: 'escape.md'",
+            str(raised.exception),
+        )
+        self.assertEqual(target.read_text(encoding="utf-8"), "outside content")
+
+    def test_safe_vault_path_rejects_directory_symlink_escaping_vault(self):
+        (self.vault / "linked").symlink_to(self.outside, target_is_directory=True)
+
+        with self.assertRaises(sync.SyncError) as raised:
+            vault.safe_vault_path(self.vault, "linked/note.md")
+
+        self.assertEqual(
+            "vault path escapes the vault root: 'linked/note.md'",
+            str(raised.exception),
+        )
+
+    def test_safe_vault_path_allows_symlink_inside_vault(self):
+        target = self.vault / "real.md"
+        target.write_text("inside", encoding="utf-8")
+        (self.vault / "alias.md").symlink_to(target)
+
+        resolved = vault.safe_vault_path(self.vault, "alias.md")
+
+        self.assertEqual(resolved, target.resolve())
+
+    def test_write_vault_note_refuses_escaping_symlink(self):
+        target = self.outside / "note.md"
+        target.write_text("outside content", encoding="utf-8")
+        (self.vault / "escape.md").symlink_to(target)
+        result = sync.SyncResult()
+
+        with self.assertRaises(sync.SyncError) as raised:
+            sync.write_vault_note(
+                self.vault, "escape.md", sync.Note("Escape", "new body"), result
+            )
+
+        self.assertEqual(
+            "vault path escapes the vault root: 'escape.md'",
+            str(raised.exception),
+        )
+        self.assertEqual(target.read_text(encoding="utf-8"), "outside content")
+        self.assertEqual(result.vault_writes, 0)
+        self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ["escape.md"])
+
+    def test_write_note_with_existing_temporary_path_updates_its_target(self):
+        target = self.outside / "target.txt"
+        target.write_text("original", encoding="utf-8")
+        (self.vault / "Note.md.palmsid-tmp").symlink_to(target)
+        result = sync.SyncResult()
+        note = sync.Note("Note", "body")
+        expected = vault.render_note_text(note)
+
+        sync.write_vault_note(self.vault, "Note.md", note, result)
+
+        self.assertEqual(target.read_text(encoding="utf-8"), expected)
+        self.assertTrue((self.vault / "Note.md").is_symlink())
+        self.assertEqual((self.vault / "Note.md").resolve(), target.resolve())
+        self.assertEqual(result.vault_writes, 1)
+
+
+class VaultFilenameTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.vault = self.root / "vault"
+        self.vault.mkdir()
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def test_empty_and_punctuation_only_titles_fall_back_to_note(self):
+        for title in ("", "   ", "...", " . . "):
+            with self.subTest(title=title):
+                self.assertEqual(vault.slugify_title(title), "note")
+
+        self.assertEqual(
+            vault.choose_filename(self.vault, "...", set()), "note.md"
+        )
+        self.assertEqual(
+            vault.choose_filename(self.vault, "...", {"note.md"}),
+            "note_2.md",
+        )
+
+    def test_choose_filename_numbers_existing_file_collisions(self):
+        first = self.vault / "My Note.md"
+        first.write_text("existing note", encoding="utf-8")
+
+        self.assertEqual(
+            vault.choose_filename(self.vault, "My Note", {}), "My Note_2.md"
+        )
+
+        second = self.vault / "My Note_2.md"
+        second.write_text("existing second note", encoding="utf-8")
+
+        self.assertEqual(
+            vault.choose_filename(self.vault, "My Note", {}), "My Note_3.md"
+        )
+        self.assertEqual(first.read_text(encoding="utf-8"), "existing note")
+        self.assertEqual(
+            second.read_text(encoding="utf-8"), "existing second note"
+        )
+
+    def test_choose_filename_numbers_used_name_collisions(self):
+        used = {"My Note.md": "first", "My Note_2.md": "second"}
+
+        self.assertEqual(
+            vault.choose_filename(self.vault, "My Note", used), "My Note_3.md"
+        )
+
+    def test_choose_filename_appends_suffix_and_numbers_collisions(self):
+        self.assertEqual(
+            vault.choose_filename(self.vault, "My Note", {}, suffix="Palm"),
+            "My Note_Palm.md",
+        )
+        used = {"My Note_Palm.md": "first"}
+        self.assertEqual(
+            vault.choose_filename(self.vault, "My Note", used, suffix="Palm"),
+            "My Note_Palm_2.md",
+        )
+
+    def test_choose_conflict_filename_numbers_existing_file_collisions(self):
+        first = self.vault / "My Note (Palm Conflict).md"
+        first.write_text("existing conflict", encoding="utf-8")
+
+        self.assertEqual(
+            vault.choose_conflict_filename(self.vault, "My Note", {}),
+            "My Note (Palm Conflict) 2.md",
+        )
+
+        second = self.vault / "My Note (Palm Conflict) 2.md"
+        second.write_text("existing second conflict", encoding="utf-8")
+
+        self.assertEqual(
+            vault.choose_conflict_filename(self.vault, "My Note", {}),
+            "My Note (Palm Conflict) 3.md",
+        )
+        self.assertEqual(first.read_text(encoding="utf-8"), "existing conflict")
+        self.assertEqual(
+            second.read_text(encoding="utf-8"), "existing second conflict"
+        )
+
+    def test_choose_conflict_filename_numbers_used_name_collisions(self):
+        self.assertEqual(
+            vault.choose_conflict_filename(self.vault, "My Note", set()),
+            "My Note (Palm Conflict).md",
+        )
+        used = {
+            "My Note (Palm Conflict).md": "first",
+            "My Note (Palm Conflict) 2.md": "second",
+        }
+        self.assertEqual(
+            vault.choose_conflict_filename(self.vault, "My Note", used),
+            "My Note (Palm Conflict) 3.md",
+        )
+
+    def test_conflict_note_records_filename_and_key_for_next_conflict(self):
+        note = sync.Note("My Note", "body")
+        used_filenames = {}
+        used_keys = {note.key}
+
+        first_name, first = vault.conflict_note(
+            self.vault, note, used_filenames, used_keys
+        )
+        second_name, second = vault.conflict_note(
+            self.vault, note, used_filenames, used_keys
+        )
+
+        self.assertEqual(first_name, "My Note (Palm Conflict).md")
+        self.assertEqual(first.title, "My Note (Palm Conflict)")
+        self.assertEqual(second_name, "My Note (Palm Conflict) 2.md")
+        self.assertEqual(second.title, "My Note (Palm Conflict) 2")
+        self.assertEqual(
+            used_filenames,
+            {
+                "My Note (Palm Conflict).md": first.key,
+                "My Note (Palm Conflict) 2.md": second.key,
+            },
+        )
+        self.assertEqual(
+            used_keys,
+            {
+                "my note",
+                "my note (palm conflict)",
+                "my note (palm conflict) 2",
+            },
+        )
+
+
+class TrashArtifactTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.vault = self.root / "vault"
+        self.vault.mkdir()
+        self.result = sync.SyncResult()
+        patcher = mock.patch.object(
+            vault.time, "strftime", return_value="20261221-120000"
+        )
+        self.strftime = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def trash_dir(self):
+        return self.vault / ".trash" / "PalmSid"
+
+    def test_trash_artifact_uses_stem_stamp_and_label(self):
+        sync.write_trash_artifact(
+            self.vault,
+            "notes/My Note.md",
+            "original text",
+            "palm-deleted",
+            self.result,
+        )
+
+        expected = (
+            self.trash_dir()
+            / "My Note.20261221-120000.palm-deleted.md"
+        )
+        self.assertEqual(expected.read_text(encoding="utf-8"), "original text")
+        self.assertEqual(
+            sorted(p.name for p in self.trash_dir().iterdir()),
+            ["My Note.20261221-120000.palm-deleted.md"],
+        )
+        self.assertEqual(self.result.trash_writes, 1)
+        self.strftime.assert_called_once_with("%Y%m%d-%H%M%S")
+
+    def test_trash_artifact_collisions_preserve_existing_files(self):
+        existing = (
+            self.trash_dir()
+            / "My Note.20261221-120000.palm-deleted.md"
+        )
+        existing.parent.mkdir(parents=True)
+        existing.write_text("existing artifact", encoding="utf-8")
+
+        sync.write_trash_artifact(
+            self.vault,
+            "notes/My Note.md",
+            "second text",
+            "palm-deleted",
+            self.result,
+        )
+        sync.write_trash_artifact(
+            self.vault,
+            "notes/My Note.md",
+            "third text",
+            "palm-deleted",
+            self.result,
+        )
+
+        contents = {
+            path.name: path.read_text(encoding="utf-8")
+            for path in sorted(self.trash_dir().iterdir())
+        }
+        self.assertEqual(
+            contents,
+            {
+                "My Note.20261221-120000.palm-deleted.md": "existing artifact",
+                "My Note.20261221-120000.palm-deleted_2.md": "second text",
+                "My Note.20261221-120000.palm-deleted_3.md": "third text",
+            },
+        )
+        self.assertEqual(self.result.trash_writes, 2)
+
+    def test_trash_artifact_uses_note_stem_when_relative_has_none(self):
+        sync.write_trash_artifact(
+            self.vault, "", "empty relative", "vault-deleted", self.result
+        )
+
+        expected = (
+            self.trash_dir()
+            / "note.20261221-120000.vault-deleted.md"
+        )
+        self.assertEqual(expected.read_text(encoding="utf-8"), "empty relative")
+        self.assertEqual(self.result.trash_writes, 1)
+
+    def test_trash_artifact_with_existing_trash_entry_creates_subdirectory_before_raising(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (self.vault / ".trash").symlink_to(outside, target_is_directory=True)
+
+        with self.assertRaises(sync.SyncError) as raised:
+            sync.write_trash_artifact(
+                self.vault,
+                "My Note.md",
+                "text",
+                "palm-deleted",
+                self.result,
+            )
+
+        self.assertEqual(
+            "vault path escapes the vault root: "
+            "'.trash/PalmSid/My Note.20261221-120000.palm-deleted.md'",
+            str(raised.exception),
+        )
+        self.assertTrue((outside / "PalmSid").is_dir())
+        self.assertEqual(self.result.trash_writes, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
