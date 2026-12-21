@@ -1,5 +1,7 @@
 # App Version (Palm OS `tver`) Implementation Plan
 
+**Implementation status:** Implemented on `master` (`0790aae`, `2f88ce0`, `250a773`). This plan is kept as the historical execution record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the Palm OS launcher/system app-info version (`tver`) report the PalmSid release version from a single `VERSION` source of truth.

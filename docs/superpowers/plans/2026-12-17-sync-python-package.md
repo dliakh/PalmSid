@@ -1,5 +1,7 @@
 # Host Sync Python Package Implementation Plan
 
+**Implementation status:** Implemented on `master` (`2d844fd`–`e80f5e7`, released in `0.3.0` / `6309f0c`). This plan is kept as the historical execution record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the host sync tools installable with one command via a dependency-free Python package (`palmsid-sync`, `palmsid-sync-device`), shipped as wheel/sdist GitHub Release assets.

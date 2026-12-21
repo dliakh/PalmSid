@@ -1,7 +1,7 @@
 # Host Sync Python Package Design
 
 **Date:** 2026-12-17
-**Status:** Approved in conversation; implementation pending
+**Status:** Implemented on `master` (approved 2026-12-17; delivered via `2d844fd`–`e80f5e7`, released in `0.3.0` / `6309f0c`)
 
 ## Intent
 

@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-15  
 **Status:** Approved (user approved short design in chat)  
-**Scope:** Session 1 only (semantic versioning + OS/launcher app-info version). GitHub release pipeline is deferred to session 2.
+**Scope:** Session 1 only (semantic versioning + OS/launcher app-info version). GitHub release pipeline is deferred to session 2.  
+**Implementation status:** Implemented on `master` (`0790aae`, `2f88ce0`, `250a773`); see `VERSION`, `Makefile`, and `RELEASING.md`.
 
 ## Intent
 

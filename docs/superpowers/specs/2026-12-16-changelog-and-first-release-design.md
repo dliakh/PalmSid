@@ -1,5 +1,7 @@
 # Design: first release baseline, changelog, and v0.2.0 tag
 
+**Status:** Implemented on `master` (`7bae9d0`, `701e8b5`, `6bd7523`, and follow-up changelog/version bumps through `e513da6`).
+
 ## Intent
 
 PR #7 adds a tag-triggered release workflow. Once it merges, we need one real tag push to exercise the workflow and a durable changelog describing what changed. There are currently no tags, and `VERSION` is still `0.1.0`. The user identified `v0.1.0` as the state when the app was more or less working, before the architecture-fix series began.

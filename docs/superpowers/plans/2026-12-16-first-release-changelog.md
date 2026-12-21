@@ -1,5 +1,7 @@
 # First Release Changelog Implementation Plan
 
+**Implementation status:** Implemented on `master` (release workflow/changelog/version bump landed in `6bd7523`–`e513da6` and later releases followed the same flow). This plan is kept as the historical execution record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Establish `v0.1.0` as the pre-architecture-fix baseline, publish `v0.2.0` through the new release workflow, and leave a curated repository changelog.
