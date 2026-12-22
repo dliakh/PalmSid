@@ -46,7 +46,7 @@ CP1252 is an unambiguous single-byte encoding for its defined values:
 - Round-trip all CP1252-representable text cleanly between UTF-8 vault files and PDB byte strings, including titles, bodies, category labels, filenames and conflict titles.
 - Keep `TITLE_MAX`/`BODY_MAX` accounting based on the Palm-encoded byte length.
 - Preserve exact title identity in frontmatter and canonical title rules matching the device.
-- Provide clear diagnostics when vault text cannot be represented in CP1252, without silent corruption.
+- Keep sync moving when vault text cannot be represented in CP1252: replace unmapped characters with `?` on the Palm side and emit a clear warning, rather than failing the whole sync and requiring manual cleanup first.
 - Keep existing ASCII-only notes completely unchanged.
 
 ## Non-goals / anti-goals
@@ -58,11 +58,15 @@ CP1252 is an unambiguous single-byte encoding for its defined values:
 - No PDB record-format or AppState schema change solely for encoding conversion.
 - No automatic lossy transliteration without an explicit user decision.
 
+## Decisions
+
+- **Unrepresentable characters:** do not fail the sync. Replace characters not representable in CP1252 (for example Greek `μ` or Cyrillic) with `?` on the Palm side, emit a warning identifying the affected note/field, and finish the sync. Preserve the original Unicode in the vault while the Palm side remains unchanged; if the user later edits the Palm side and pushes it to the vault, the vault loses those characters as expected for a Palm edit. Canonical title keys and content hashes must use the same CP1252-with-replacement encoding so these notes do not appear as conflicts on every subsequent sync.
+
 ## Open Questions to Settle Before Implementation
 
-- **Unrepresentable characters:** when vault text contains characters not in CP1252 (for example Greek `μ` or Cyrillic), should sync fail before writing with a clear error naming the note/character, replace with `?` and warn, or offer an opt-in lossy mode? Recommended default: fail before writing to avoid silent data loss.
 - **Existing non-ASCII notes and state migration:** existing PDBs may contain UTF-8 bytes from previous syncs, and state hashes were computed from UTF-8/surrogateescape. Decide whether to detect/convert legacy bytes, bump state metadata, require a fresh state/re-sync, or document a one-time migration.
-- **Undefined CP1252 bytes:** decide whether to preserve them losslessly through surrogateescape or reject them when reading/rewriting.
+- **Undefined CP1252 bytes:** five byte values are undefined in CP1252. Recommend decoding them as `?` with a warning under the same non-blocking policy rather than rejecting or leaving invalid UTF-8 in vault files.
+- **Title collisions after replacement:** two distinct vault titles that differ only in unrepresentable characters (for example `aμ` and `a?`) would map to the same Palm title. Decide how to detect and report that collision without losing data.
 - **Unicode normalization:** decide whether to normalize vault text to NFC before CP1252 encoding (so `e` + combining acute maps to `é`), and how that interacts with canonical title identity.
 - **Configuration surface:** phase 1 can use a single CP1252 codec constant; decide later whether to expose an explicit `--palm-encoding`/wrapper environment option for CP1251 when that phase starts.
 - **Device verification:** confirm the Palm OS ROM maps the CP1252 0x80–0x9F extension range and symbols such as `€`, `œ`, `š`, `ž`, `Ÿ` the same way as Python's `cp1252` codec and that the device font renders the tested characters.
@@ -71,7 +75,7 @@ CP1252 is an unambiguous single-byte encoding for its defined values:
 
 ### Phase 0 — Decisions and migration policy
 
-- [ ] Confirm unrepresentable-character behavior and error/warning wording.
+- [ ] Confirm warning wording for `?` replacement and title-collision handling.
 - [ ] Decide legacy PDB/state migration behavior for existing non-ASCII notes.
 - [ ] Decide undefined-byte handling and NFC normalization.
 - [ ] Add a short design spec before implementation if the decisions expand beyond this plan.
@@ -82,13 +86,13 @@ CP1252 is an unambiguous single-byte encoding for its defined values:
 - [ ] Update `encode_text`/`decode_text` call sites so PDB titles, bodies and category labels use CP1252 while vault I/O remains UTF-8.
 - [ ] Ensure `validate_title`, `validate_body`, `truncate_body`, `fit_to_storage`, conflict-title sizing and packed records use CP1252 byte lengths.
 - [ ] Keep ASCII-only bytes/behavior identical to today.
-- [ ] Add unit tests for the full defined CP1252 map, micro sign, accented Latin characters, undefined bytes, unrepresentable characters, and byte boundaries.
+- [ ] Add unit tests for the full defined CP1252 map, micro sign, accented Latin characters, undefined bytes, `?` replacement of unrepresentable characters, and byte boundaries.
 
 ### Phase 2 — Sync, state and vault integration
 
 - [ ] Make `scan_vault`, filename generation, conflict artifacts, tombstones and trash artifacts handle decoded CP1252 Unicode titles correctly.
 - [ ] Update state hash/migration policy so existing non-ASCII notes are handled deliberately rather than appearing as spurious conflicts.
-- [ ] Ensure unrepresentable text fails or warns according to the chosen policy before mutating vault/PDB/state.
+- [ ] Replace unrepresentable text with `?` on the Palm side, emit warnings once per affected note/field, and preserve original vault text while the Palm side is unchanged.
 - [ ] Add sync round-trip tests for French/Latin-1 text in titles and bodies, filenames, categories, and conflict filenames.
 - [ ] Verify canonical title matching against the device contract fixture still passes.
 
@@ -102,7 +106,7 @@ CP1252 is an unambiguous single-byte encoding for its defined values:
 
 - [ ] Sync a vault containing French/Latin-1 punctuation and `µ` to a device running CP1252; confirm title/body display on device and round-trip edits.
 - [ ] Confirm characters from the CP1252 0x80–0x9F range display as expected, or document device/font limitations.
-- [ ] Confirm an unrepresentable character triggers the chosen error/warning behavior without data loss.
+- [ ] Confirm an unrepresentable character is shown as `?` on the device, produces a warning, and does not break the sync or corrupt the vault copy.
 - [ ] Confirm a 80-byte title and 4096-byte body with CP1252 non-ASCII text enforce the device limits correctly.
 
 ## Files Expected to Change
@@ -125,12 +129,13 @@ Overall: **medium**.
 | CP1252 encode/decode helpers and mapping tests | Low | Standard library `cp1252`; main risk is fallback/error policy. |
 | Byte-limit and canonicalization integration | Medium | Many call sites assume UTF-8 byte counts. |
 | State/hash migration for existing notes | Medium-High | Must avoid spurious conflicts or silent rewrites. |
-| Unrepresentable-character diagnostics | Medium | Needs per-note context and failure-before-write behavior. |
+| Unrepresentable-character warning and `?` replacement | Medium | Needs per-note context and consistent hashing/keys to avoid repeated conflicts. |
 | Hardware validation | Low-Medium | Depends on Palm ROM/font coverage of extended characters. |
 
 ## Main Risks
 
-- Silent data loss or replacement of characters that cannot be represented in CP1252.
+- Unwarned data loss when characters that cannot be represented in CP1252 become `?` on the Palm side.
+- Distinct vault titles collapsing to the same CP1252-with-replacement key.
 - Spurious both-sides-changed conflicts for existing non-ASCII notes after changing the default encoding.
 - Length-limit mismatches between UTF-8 vault text and CP1252 PDB bytes (titles, bodies, categories, conflict suffixes).
 - Palm OS code-page or font variations in the 0x80–0x9F range.
@@ -140,6 +145,6 @@ Overall: **medium**.
 
 - All CP1252-representable text round-trips byte-for-byte and character-for-character through PDB sync and vault files.
 - ASCII-only notes and fixtures behave identically to before.
-- Unrepresentable text follows the approved error/warning policy and never silently corrupts a note.
+- Unrepresentable text is replaced with `?` on the Palm side with a warning, sync completes, and the original vault copy is preserved while the Palm side is unchanged.
 - Byte limits and canonical title rules match the device for CP1252 input.
 - `make test` and `make sync-test` pass, and manual device/vault validation succeeds before the minor release.
