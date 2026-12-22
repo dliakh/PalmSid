@@ -215,20 +215,38 @@ class VaultPathTests(unittest.TestCase):
         self.assertEqual(result.vault_writes, 0)
         self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ["escape.md"])
 
-    def test_write_note_with_existing_temporary_path_updates_its_target(self):
+    def test_write_note_refuses_escaping_temporary_symlink(self):
         target = self.outside / "target.txt"
         target.write_text("original", encoding="utf-8")
         (self.vault / "Note.md.palmsid-tmp").symlink_to(target)
         result = sync.SyncResult()
         note = sync.Note("Note", "body")
-        expected = vault.render_note_text(note)
 
-        sync.write_vault_note(self.vault, "Note.md", note, result)
+        with self.assertRaises(sync.SyncError) as raised:
+            sync.write_vault_note(self.vault, "Note.md", note, result)
 
-        self.assertEqual(target.read_text(encoding="utf-8"), expected)
-        self.assertTrue((self.vault / "Note.md").is_symlink())
-        self.assertEqual((self.vault / "Note.md").resolve(), target.resolve())
-        self.assertEqual(result.vault_writes, 1)
+        self.assertEqual(
+            "vault path escapes the vault root: 'Note.md.palmsid-tmp'",
+            str(raised.exception),
+        )
+        self.assertEqual(target.read_text(encoding="utf-8"), "original")
+        self.assertFalse((self.vault / "Note.md").exists())
+        self.assertTrue((self.vault / "Note.md.palmsid-tmp").is_symlink())
+        self.assertEqual(result.vault_writes, 0)
+
+    def test_write_note_refuses_existing_internal_temporary_symlink(self):
+        target = self.vault / "other.md"
+        target.write_text("other", encoding="utf-8")
+        (self.vault / "Note.md.palmsid-tmp").symlink_to(target)
+        result = sync.SyncResult()
+        note = sync.Note("Note", "body")
+
+        with self.assertRaises(sync.SyncError):
+            sync.write_vault_note(self.vault, "Note.md", note, result)
+
+        self.assertEqual(target.read_text(encoding="utf-8"), "other")
+        self.assertFalse((self.vault / "Note.md").exists())
+        self.assertEqual(result.vault_writes, 0)
 
 
 class VaultFilenameTests(unittest.TestCase):
@@ -513,10 +531,36 @@ class TrashArtifactTests(unittest.TestCase):
         self.assertEqual(expected.read_text(encoding="utf-8"), "empty relative")
         self.assertEqual(self.result.trash_writes, 1)
 
-    def test_trash_artifact_with_existing_trash_entry_creates_subdirectory_before_raising(self):
+    def test_trash_artifact_refuses_escaping_trash_symlink_without_creating_directories(self):
         outside = self.root / "outside"
         outside.mkdir()
         (self.vault / ".trash").symlink_to(outside, target_is_directory=True)
+
+        with self.assertRaises(sync.SyncError) as raised:
+            sync.write_trash_artifact(
+                self.vault,
+                "My Note.md",
+                "text",
+                "palm-deleted",
+                self.result,
+            )
+
+        self.assertEqual(
+            "vault path escapes the vault root: '.trash/PalmSid'",
+            str(raised.exception),
+        )
+        self.assertFalse((outside / "PalmSid").exists())
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertEqual(self.result.trash_writes, 0)
+
+    def test_trash_artifact_refuses_escaping_candidate_symlink(self):
+        outside_target = self.root / "outside.md"
+        outside_target.write_text("outside", encoding="utf-8")
+        self.trash_dir().mkdir(parents=True)
+        candidate = (
+            self.trash_dir() / "My Note.20261221-120000.palm-deleted.md"
+        )
+        candidate.symlink_to(outside_target)
 
         with self.assertRaises(sync.SyncError) as raised:
             sync.write_trash_artifact(
@@ -532,7 +576,11 @@ class TrashArtifactTests(unittest.TestCase):
             "'.trash/PalmSid/My Note.20261221-120000.palm-deleted.md'",
             str(raised.exception),
         )
-        self.assertTrue((outside / "PalmSid").is_dir())
+        self.assertEqual(outside_target.read_text(encoding="utf-8"), "outside")
+        self.assertEqual(
+            [path.name for path in self.trash_dir().iterdir()],
+            ["My Note.20261221-120000.palm-deleted.md"],
+        )
         self.assertEqual(self.result.trash_writes, 0)
 
 

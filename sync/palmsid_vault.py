@@ -239,22 +239,50 @@ def write_vault_note(vault, relative, note, result):
     if path.is_file():
         existing = path.read_text(encoding="utf-8", errors="surrogateescape")
     text = render_note_text(note, existing)
-    temporary = path.with_name(path.name + ".palmsid-tmp")
-    temporary.write_text(text, encoding="utf-8", errors="surrogateescape")
-    os.replace(str(temporary), str(path))
+    temporary_relative = path.relative_to(vault.resolve()).with_name(
+        path.name + ".palmsid-tmp"
+    )
+    temporary = safe_vault_path(vault, temporary_relative.as_posix())
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(str(temporary), flags, 0o666)
+    except OSError as exc:
+        raise SyncError(
+            "cannot create vault temporary path %r: %s"
+            % (temporary_relative.as_posix(), exc)
+        )
+    try:
+        with os.fdopen(
+            fd, "w", encoding="utf-8", errors="surrogateescape"
+        ) as handle:
+            handle.write(text)
+        os.replace(str(temporary), str(path))
+    except Exception:
+        try:
+            os.unlink(str(temporary))
+        except OSError:
+            pass
+        raise
     result.vault_writes += 1
 
 
 def write_trash_artifact(vault, relative, text, label, result):
-    root = vault / ".trash" / "PalmSid"
+    trash_root = Path(".trash") / "PalmSid"
+    root = safe_vault_path(vault, trash_root.as_posix())
     root.mkdir(parents=True, exist_ok=True)
     stem = Path(relative).stem or "note"
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    candidate = root / (stem + "." + stamp + "." + label + ".md")
-    counter = 2
-    while candidate.exists():
-        candidate = root / (stem + "." + stamp + "." + label + "_" + str(counter) + ".md")
+    counter = 1
+    while True:
+        extra = "" if counter == 1 else "_" + str(counter)
+        candidate = trash_root / (
+            stem + "." + stamp + "." + label + extra + ".md"
+        )
+        path = safe_vault_path(vault, candidate.as_posix())
+        if not path.exists():
+            break
         counter += 1
-    path = safe_vault_path(vault, candidate.relative_to(vault).as_posix())
     path.write_text(text, encoding="utf-8", errors="surrogateescape")
     result.trash_writes += 1
