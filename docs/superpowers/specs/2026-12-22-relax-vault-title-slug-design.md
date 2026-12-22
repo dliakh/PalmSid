@@ -1,7 +1,7 @@
 # Relax Vault Filename Normalisation — Design
 
 **Date:** 2026-12-22
-**Status:** Implemented on `feat/relax-vault-title-slug` (pending merge and release); security review added non-printable Unicode filtering and vault containment fixes
+**Status:** Implemented on `feat/relax-vault-title-slug` (pending merge and release); security review added non-printable Unicode filtering and vault containment fixes; follow-up review capped UTF-8 slug bytes, shared exclusive atomic writes across vault/PDB/state, and applied vault operations before committing state and PDB
 
 ## Intent
 
@@ -23,7 +23,7 @@ Note titles on the Palm should survive sync into an Obsidian vault without print
 
 ## Non-goals / anti-goals
 
-- No changes to the C app (`src/`), `canonicalize_title`, `validate_title`, `scan_vault`, or `sync()` key/tombstone/conflict policy.
+- No changes to the C app (`src/`), `canonicalize_title`, `validate_title`, `scan_vault`, or `sync()` key/tombstone/conflict policy. Later review hardening changes temp-file handling and commit ordering without changing that policy.
 - No attempt to make Obsidian resolve wikilinks containing `\`, `/`, `:`, or `[]#^|` (Obsidian resolves links against filenames, not `palmsid_title`, and treats `[]#^|` as link syntax).
 - No Windows-specific filename policy beyond what already exists (see Constraints); no automatic migration of existing vault filenames.
 - Not a fix for duplicate notes caused by title edits or stale-PDB resurrection — that needs a concrete reproduction with the exact title before any policy change.
@@ -35,7 +35,7 @@ Note titles on the Palm should survive sync into an Obsidian vault without print
   - Obsidian link-syntax characters `[]#^|` are discouraged in filenames but are not filesystem-illegal.
   - Path safety (`safe_vault_path` in `sync/palmsid_vault.py:113`): drop `/` and `\` so a title cannot escape the vault; strip leading/trailing `.` and spaces so no filename is hidden, empty, `..`, or ends in a dot/space.
   - Drop control chars (`< 0x20`, `0x7F`) and other non-printable Unicode (C1 controls, bidi/format controls, lone surrogates), while preserving combining marks.
-- Keep the 80-character filename cap (with `.md` appended) to stay well under filesystem name limits and preserve current collision behaviour.
+- Keep the 80-character filename cap (with `.md` appended) and cap UTF-8 bytes so generated names with the longest conflict/trash/temporary suffix stay within filesystem name limits (255 bytes) and preserve current collision behaviour.
 - Keep Python standard-library-only compatibility (project requires Python >= 3.7).
 - `choose_filename`, `choose_conflict_filename`, and `safe_vault_path` continue to guarantee uniqueness and containment.
 
@@ -53,14 +53,24 @@ Change `slugify_title` in `sync/palmsid_vault.py` from an allowlist-plus-`_` sub
 - Drop code points `< 0x20`, `== 0x7F`, `\`, `/`, `:`, and non-printable Unicode characters.
 - Keep every other character verbatim — including `.`, `?`, `!`, `(`, `)`, `&`, `#`, `[`, `]`, `|`, `*`, `"`, `<`, `>`, and user-authored `_`.
 - Collapse runs of whitespace to a single space (existing `SLUG_WS_RE`). Remove the `SLUG_UNDERSCORE_RE` collapse: underscores are no longer synthetic, so `my__note` should stay `my__note`.
-- Strip leading/trailing spaces and dots; if the result is empty or `.`/`..`, use `"note"`; truncate to 80 characters.
-- Leave `safe_vault_path`, `choose_filename`, `choose_conflict_filename`, `render_note_text`, `scan_vault`, and `sync()` unchanged. Frontmatter already quotes `:` and `\` safely.
+- Strip leading/trailing spaces and dots; truncate to 80 characters and re-strip leading/trailing spaces and dots; cap to 217 UTF-8 bytes (reserving room for the longest generated suffix) and re-strip; if the result is empty or `.`/`..`, use `"note"`.
+- Leave `safe_vault_path`, `choose_filename`, `choose_conflict_filename`, `render_note_text`, and `scan_vault` unchanged. `sync()`'s key/tombstone/conflict policy is unchanged, while its write ordering is hardened below. Frontmatter already quotes `:` and `\` safely.
 - Record in the implementation (as a builder call, not a new decision) that `*?"<>|` are only dropped if cross-platform Windows vaults become a requirement; on macOS/Linux they are legal and useful to preserve.
+
+### Vault write and sync hardening
+
+The security and follow-up reviews added containment and persistence hardening beyond the filename-slug change:
+
+- `write_vault_note` validates the target through `safe_vault_path` and writes through a shared `atomic_write` helper (`sync/palmsid_pdb.py`) that creates a per-write random temporary file in the validated directory with `O_CREAT | O_EXCL | O_NOFOLLOW`, verifies candidate containment, renames it over the target with `os.replace`, closes the fd if `fdopen` fails, and removes the temporary file on any `BaseException`. Pre-existing `<name>.palmsid-tmp` files or symlinks are never followed and no longer block writes.
+- `write_trash_artifact` validates `.trash/PalmSid` before `mkdir`, validates each candidate, and opens candidates with `O_CREAT | O_EXCL | O_NOFOLLOW`, retrying collisions with the next numbered suffix instead of writing through symlinks.
+- `write_pdb` and `save_state` use the same `atomic_write` helper, so pre-planted `<file>.palmsid-tmp` symlinks cannot redirect PDB or state writes outside their target directories.
+- `sync()` applies staged vault operations before committing state and PDB, so a vault write failure leaves state and PDB at their pre-sync baseline instead of reverting or deleting notes on the next sync.
+- Threat model: containment checks guard against static symlinks in the vault; a concurrent local attacker able to swap directories between validation and filesystem syscalls is documented as outside scope.
 
 ### Tests to add
 
-- `sync/test_vault.py`: `slugify_title` preserves dots and other punctuation (`Note.1`, `v1.0`, `My Note?`, `A & B`, `Q: R` → `Q R`, `my__note`), still drops `\`, `/`, `:`, control chars, strips leading/trailing dots/spaces, falls back to `"note"` for `"..."`/empty, and caps length at 80.
-- `sync/test_sync.py`: round-trip a Palm note with punctuation (e.g. `Note.1: Draft?`) through `sync()` and assert both `palmsid_title` frontmatter and the vault filename preserve expected characters; assert a filename-only rename in Obsidian still produces no duplicate.
+- `sync/test_vault.py`: `slugify_title` preserves dots and other punctuation (`Note.1`, `v1.0`, `My Note?`, `A & B`, `Q: R` → `Q R`, `my__note`), still drops `\`, `/`, `:`, control chars, strips leading/trailing dots/spaces, falls back to `"note"` for `"..."`/empty, caps length at 80 characters and 217 UTF-8 bytes; temp-file cleanup and containment cases (stale temp file/symlink, `KeyboardInterrupt`, `fdopen` failure, dangling trash symlink).
+- `sync/test_sync.py`: round-trip a Palm note with punctuation (e.g. `Note.1: Draft?`) through `sync()` and assert both `palmsid_title` frontmatter and the vault filename preserve expected characters; assert a filename-only rename in Obsidian still produces no duplicate; assert pre-planted temp symlinks are ignored by `write_pdb`/`save_state` and a vault write failure leaves state and PDB at baseline.
 
 ## Verification
 

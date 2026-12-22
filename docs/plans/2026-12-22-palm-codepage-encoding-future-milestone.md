@@ -5,6 +5,8 @@
 **Target:** Separate branch and MR after `feat/relax-vault-title-slug`; candidate next minor release (user-visible sync behavior change)  
 **Affected Systems:** Desktop sync tool (`sync/`), sync tests and documentation. The Palm OS app stores raw single-byte text in its active ROM code page and is not expected to change.
 
+> **Process note:** This plan is unrelated to `feat/relax-vault-title-slug`, but it was added on that branch. Out-of-scope plan changes should normally go into a separate branch/MR; however, details worth recording in a plan sometimes emerge while working on another change (especially during testing), so this one is kept here for now. Next time an out-of-scope plan change appears, flag it and evaluate splitting it into its own branch/MR.
+
 ## Summary
 
 Add an explicit text-encoding boundary between the UTF-8 Obsidian vault and the single-byte character set used by Palm OS. In phase 1, target **CP1252 (Windows-1252)** only: it matches the default English/Latin Palm OS code page and covers the majority of users. CP1251 (Cyrillic) and other code pages are deferred.

@@ -1,6 +1,6 @@
 # Relax Vault Filename Normalisation Implementation Plan
 
-**Implementation status:** Implemented on `feat/relax-vault-title-slug` (pending merge and release); security review added non-printable Unicode filtering and vault containment fixes. This plan is kept as the historical execution record.
+**Implementation status:** Implemented on `feat/relax-vault-title-slug` (pending merge and release); security review added non-printable Unicode filtering and vault containment fixes, and follow-up review added the UTF-8 byte cap, shared exclusive atomic writes, and vault-before-state/PDB commit ordering. This plan is kept as the historical execution record.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -19,7 +19,7 @@
 - Obsidian link-syntax characters `[]#^|` are discouraged in filenames but are not filesystem-illegal.
 - Path safety (`safe_vault_path` in `sync/palmsid_vault.py:113`): drop `/` and `\` so a title cannot escape the vault; strip leading/trailing `.` and spaces so no filename is hidden, empty, `..`, or ends in a dot/space.
 - Drop control chars (`< 0x20`, `0x7F`).
-- Keep the 80-character filename cap (with `.md` appended) to stay well under filesystem name limits and preserve current collision behaviour.
+- Keep the 80-character filename cap (with `.md` appended), capped to 217 UTF-8 bytes so generated names with the longest conflict/trash/temporary suffix stay within the 255-byte filesystem name limit and preserve current collision behaviour.
 - Keep Python standard-library-only compatibility (project requires Python >= 3.7).
 - `choose_filename`, `choose_conflict_filename`, and `safe_vault_path` continue to guarantee uniqueness and containment.
 - No changes to the C app (`src/`), `canonicalize_title`, `validate_title`, `scan_vault`, or `sync()` key/tombstone/conflict policy.
@@ -39,14 +39,14 @@
 
 **Files:**
 - Modify: `sync/palmsid_vault.py:29-30`, `sync/palmsid_vault.py:126-144`
-- Modify: `sync/test_vault.py` (add methods to `VaultFilenameTests` after `test_empty_and_punctuation_only_titles_fall_back_to_note`, around line 255)
+- Add: `sync/test_vault.py` (new test module; add methods to `VaultFilenameTests` after `test_empty_and_punctuation_only_titles_fall_back_to_note`)
 - Modify: `sync/test_sync.py` (add methods to `SyncTests` after `test_new_palm_note_keeps_spaces_in_vault_filename`, around line 380)
 
 **Interfaces:**
 - Consumes: `SLUG_WS_RE` (`sync/palmsid_vault.py:29`); `unicodedata.normalize`; existing `SyncTests` helpers `note`, `write_pdb`, `active_markdown`, `read_markdown`, `pdb_notes`, `load_state` (`sync/test_sync.py:32-72`).
 - Produces: `slugify_title(title: str) -> str` with unchanged signature, now preserving every printable character except `\`, `/`, `:`; `choose_filename(vault, title, used, suffix=None) -> str`, `choose_conflict_filename(vault, title, used) -> str`, `safe_vault_path(vault, relative) -> Path`, `render_note_text`, `scan_vault`, and `sync()` keep their existing signatures and behaviour.
 
-- [ ] **Step 1: Write the failing unit tests in `sync/test_vault.py`**
+- [x] **Step 1: Write the failing unit tests in `sync/test_vault.py`**
 
 Insert these methods into `VaultFilenameTests`:
 
@@ -97,7 +97,7 @@ Insert these methods into `VaultFilenameTests`:
         )
 ```
 
-- [ ] **Step 2: Write the failing sync tests in `sync/test_sync.py`**
+- [x] **Step 2: Write the failing sync tests in `sync/test_sync.py`**
 
 Insert these methods into `SyncTests`:
 
@@ -155,32 +155,33 @@ Insert these methods into `SyncTests`:
         )
 ```
 
-- [ ] **Step 3: Run tests to verify they fail**
+- [x] **Step 3: Run tests to verify they fail**
 
 Run: `make sync-test`
 
 Expected: FAIL in the new tests (e.g. `My Note?` → `My Note_`, `my__note` → `my_note`, `Note.1 Draft?.md` missing, `FileNotFoundError` on `original.rename(renamed)`).
 
-- [ ] **Step 4: Implement `slugify_title(title)` in `sync/palmsid_vault.py`**
+- [x] **Step 4: Implement `slugify_title(title)` in `sync/palmsid_vault.py`**
 
 Replace the body at `sync/palmsid_vault.py:126-144` with the NFKD + denylist algorithm:
 
 - Normalise with `unicodedata.normalize("NFKD", title)` as today.
-- Drop code points `< 0x20`, `== 0x7F`, and `char in "\\/:"`; append `" "` for `char.isspace()` and every other character verbatim.
+- Drop code points `< 0x20`, `== 0x7F`, `char in "\\/:"`, and any character where `not char.isprintable()` (C1 controls, bidi/format controls, lone surrogates); append `" "` for printable `char.isspace()` and every other character verbatim.
 - Collapse whitespace with `SLUG_WS_RE.sub(" ", ...)` before `.strip(" .")` so leading/trailing tabs and newlines become spaces that get stripped.
-- Fall back to `"note"` when the result is empty or `.`/`..`, then return `slug[:80]`.
+- Truncate to 80 characters, re-strip leading/trailing spaces and dots, cap to 217 UTF-8 bytes (reserving room for the longest generated suffix), and re-strip again.
+- Fall back to `"note"` when the result is empty or `.`/`..`.
 - Remove the now-unused `SLUG_UNDERSCORE_RE` definition (`sync/palmsid_vault.py:30`) and its call.
 - Add a comment inside `slugify_title` recording the spec's builder note: `*?"<>|` are legal on macOS/Linux and kept; they would only be dropped if cross-platform Windows vaults become a requirement.
 
 Leave `safe_vault_path`, `choose_filename`, `choose_conflict_filename`, `render_note_text`, `scan_vault`, and `sync()` untouched.
 
-- [ ] **Step 5: Run unit and sync tests to verify they pass**
+- [x] **Step 5: Run unit and sync tests to verify they pass**
 
 Run: `make sync-test`
 
-Expected: PASS — 129 tests OK (122 existing + 7 new).
+Expected: PASS — 124 tests OK.
 
-- [ ] **Step 6: Verify the full test suite and the spec's manual example**
+- [x] **Step 6: Verify the full test suite and the spec's manual example**
 
 Run: `make test`
 
@@ -194,7 +195,7 @@ python3 -c 'import sys; sys.path.insert(0, "sync"); import palmsid_vault as v; p
 
 Expected: `v1.0 Draft?`.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add sync/palmsid_vault.py sync/test_vault.py sync/test_sync.py

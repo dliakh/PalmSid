@@ -1,5 +1,11 @@
 # Agentic Code Review: feat/relax-vault-title-slug
 
+> **Historical snapshot (commit `bbb2f6c`).** This review predates later commits on
+> `feat/relax-vault-title-slug` and is superseded by
+> `feat-relax-vault-title-slug-2026-12-22-15-10-54-adb496a.md`. Findings, line counts,
+> intent-document status, and backlog notes below reflect `bbb2f6c` only and are not
+> kept up to date.
+
 * **Date:** 2026-12-22 12:07:17
 * **Model:** DeepSeek V4.1 Flash 1214
 * **PAAD version:** 2.1.0

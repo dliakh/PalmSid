@@ -2,10 +2,9 @@
 """Sync state manifest: schema version, load/save and per-note entries."""
 
 import json
-import os
 from pathlib import Path
 
-from palmsid_pdb import SyncError, display_category, record_hash
+from palmsid_pdb import SyncError, atomic_write, display_category, record_hash
 from palmsid_vault import safe_vault_path
 
 STATE_VERSION = 1
@@ -39,11 +38,8 @@ def load_state(path):
 
 
 def save_state(path, state):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".palmsid-tmp")
     text = json.dumps(state, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
-    temporary.write_text(text, encoding="utf-8")
-    os.replace(str(temporary), str(path))
+    atomic_write(path, text, encoding="utf-8")
 
 
 def note_state(note, vault_root, content_digest, tombstone=None):

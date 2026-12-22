@@ -1,5 +1,6 @@
 """Tests for vault frontmatter, paths, filenames and trash artifacts."""
 
+import os
 import sys
 import tempfile
 import unittest
@@ -215,37 +216,74 @@ class VaultPathTests(unittest.TestCase):
         self.assertEqual(result.vault_writes, 0)
         self.assertEqual(sorted(p.name for p in self.vault.iterdir()), ["escape.md"])
 
-    def test_write_note_refuses_escaping_temporary_symlink(self):
+    def test_write_note_ignores_pre_existing_temporary_symlink(self):
         target = self.outside / "target.txt"
         target.write_text("original", encoding="utf-8")
         (self.vault / "Note.md.palmsid-tmp").symlink_to(target)
         result = sync.SyncResult()
         note = sync.Note("Note", "body")
 
-        with self.assertRaises(sync.SyncError) as raised:
-            sync.write_vault_note(self.vault, "Note.md", note, result)
+        sync.write_vault_note(self.vault, "Note.md", note, result)
 
-        self.assertEqual(
-            "vault path escapes the vault root: 'Note.md.palmsid-tmp'",
-            str(raised.exception),
-        )
         self.assertEqual(target.read_text(encoding="utf-8"), "original")
-        self.assertFalse((self.vault / "Note.md").exists())
+        self.assertTrue((self.vault / "Note.md").is_file())
+        self.assertEqual(
+            vault.parse_front_matter(
+                (self.vault / "Note.md").read_text(encoding="utf-8")
+            ).body,
+            "body",
+        )
         self.assertTrue((self.vault / "Note.md.palmsid-tmp").is_symlink())
-        self.assertEqual(result.vault_writes, 0)
+        self.assertEqual(result.vault_writes, 1)
 
-    def test_write_note_refuses_existing_internal_temporary_symlink(self):
-        target = self.vault / "other.md"
-        target.write_text("other", encoding="utf-8")
-        (self.vault / "Note.md.palmsid-tmp").symlink_to(target)
+    def test_write_note_ignores_stale_temporary_file(self):
+        stale = self.vault / "Note.md.palmsid-tmp"
+        stale.write_text("stale residue", encoding="utf-8")
         result = sync.SyncResult()
         note = sync.Note("Note", "body")
 
-        with self.assertRaises(sync.SyncError):
-            sync.write_vault_note(self.vault, "Note.md", note, result)
+        sync.write_vault_note(self.vault, "Note.md", note, result)
 
-        self.assertEqual(target.read_text(encoding="utf-8"), "other")
+        self.assertEqual(stale.read_text(encoding="utf-8"), "stale residue")
+        self.assertTrue((self.vault / "Note.md").is_file())
+        self.assertEqual(result.vault_writes, 1)
+        self.assertEqual(
+            [p for p in self.vault.iterdir() if p.name.endswith(".palmsid-tmp")],
+            [stale],
+        )
+
+    def test_write_note_cleans_temporary_file_on_keyboard_interrupt(self):
+        result = sync.SyncResult()
+        note = sync.Note("Note", "body")
+
+        with mock.patch.object(vault.os, "replace", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                sync.write_vault_note(self.vault, "Note.md", note, result)
+
         self.assertFalse((self.vault / "Note.md").exists())
+        self.assertEqual(list(self.vault.iterdir()), [])
+        self.assertEqual(result.vault_writes, 0)
+
+    def test_write_note_closes_fd_when_fdopen_fails(self):
+        result = sync.SyncResult()
+        note = sync.Note("Note", "body")
+        real_open = os.open
+        opened = []
+
+        def tracking_open(*args, **kwargs):
+            fd = real_open(*args, **kwargs)
+            opened.append(fd)
+            return fd
+
+        with mock.patch.object(vault.os, "open", side_effect=tracking_open), \
+                mock.patch.object(vault.os, "fdopen", side_effect=OSError("boom")):
+            with self.assertRaises(OSError):
+                sync.write_vault_note(self.vault, "Note.md", note, result)
+
+        self.assertEqual(len(opened), 1)
+        with self.assertRaises(OSError):
+            os.fstat(opened[0])
+        self.assertEqual(list(self.vault.iterdir()), [])
         self.assertEqual(result.vault_writes, 0)
 
 
@@ -300,8 +338,9 @@ class VaultFilenameTests(unittest.TestCase):
             "A\ue000B": "AB",
             "A\ud800B": "AB",
             surrogateescape_title: "AB",
-            "A\u0085B": "A B",
-            "A\u2028B": "A B",
+            "A\u0085B": "AB",
+            "A\u2028B": "AB",
+            "A\u2029B": "AB",
         }
         for title, expected in cases.items():
             with self.subTest(title=title):
@@ -324,6 +363,26 @@ class VaultFilenameTests(unittest.TestCase):
     def test_slugify_keeps_nfkd_normalization_and_combining_marks(self):
         self.assertEqual(vault.slugify_title("\uff21.1"), "A.1")
         self.assertEqual(vault.slugify_title("Caf\u00e9.1"), "Cafe\u0301.1")
+
+    def test_slugify_caps_utf8_bytes_to_fit_generated_suffixes(self):
+        title = "\u337f" * 26
+        sync.validate_title(title)
+        slug = vault.slugify_title(title)
+
+        self.assertLessEqual(len(slug.encode("utf-8")), 217)
+        conflict = vault.choose_conflict_filename(self.vault, title, set())
+        self.assertLessEqual(len(conflict.encode("utf-8")), 255)
+
+        result = sync.SyncResult()
+        sync.write_vault_note(
+            self.vault, slug + ".md", sync.Note(title, "body"), result
+        )
+        sync.write_trash_artifact(
+            self.vault, slug + ".md", "body", "vault-deleted", result
+        )
+        self.assertTrue((self.vault / (slug + ".md")).is_file())
+        self.assertEqual(result.vault_writes, 1)
+        self.assertEqual(result.trash_writes, 1)
 
     def test_denylist_collisions_and_user_underscores_stay_distinct(self):
         self.assertEqual(vault.slugify_title("A: B"), "A B")
@@ -554,6 +613,30 @@ class TrashArtifactTests(unittest.TestCase):
         self.assertFalse((outside / "PalmSid").exists())
         self.assertEqual(list(outside.iterdir()), [])
         self.assertEqual(self.result.trash_writes, 0)
+
+    def test_trash_artifact_does_not_write_through_dangling_symlink(self):
+        self.trash_dir().mkdir(parents=True)
+        candidate = (
+            self.trash_dir() / "My Note.20261221-120000.palm-deleted.md"
+        )
+        missing_target = self.vault / "important.md"
+        candidate.symlink_to(missing_target)
+
+        sync.write_trash_artifact(
+            self.vault,
+            "My Note.md",
+            "text",
+            "palm-deleted",
+            self.result,
+        )
+
+        self.assertFalse(missing_target.exists())
+        self.assertEqual(candidate.readlink(), missing_target)
+        expected = (
+            self.trash_dir() / "My Note.20261221-120000.palm-deleted_2.md"
+        )
+        self.assertEqual(expected.read_text(encoding="utf-8"), "text")
+        self.assertEqual(self.result.trash_writes, 1)
 
     def test_trash_artifact_refuses_escaping_candidate_symlink(self):
         outside_target = self.root / "outside.md"
