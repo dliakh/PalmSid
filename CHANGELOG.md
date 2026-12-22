@@ -2,6 +2,18 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.4.0] - 2026-12-22
+
+### Changed
+- Vault filenames keep printable punctuation from Palm note titles instead of rewriting it as `_`; `\`, `/`, `:`, and non-printable Unicode are still removed.
+- Sync applies vault operations before committing state and PDB, so a vault write failure leaves state and PDB at their pre-sync baseline.
+
+### Fixed
+- Slug truncation re-strips trailing dots and spaces, caps UTF-8 byte length for generated conflict/trash names, and consistently drops non-printable Unicode.
+- Atomic writes for vault notes, PDB files, and sync state use unique exclusive no-follow temporary files, ignore stale `.palmsid-tmp` leftovers, and clean up on interruption; trash artifacts no longer follow symlinks.
+
+Changes in this section are between `v0.3.0` and `v0.4.0`.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added
