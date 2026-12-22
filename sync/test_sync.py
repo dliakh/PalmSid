@@ -395,6 +395,20 @@ class SyncTests(unittest.TestCase):
         _, stored = self.pdb_notes()
         self.assertEqual(stored[note.key].title, title)
 
+    def test_palm_note_with_non_printable_title_round_trips_through_vault(self):
+        title = b"A\x80B".decode("utf-8", "surrogateescape")
+        note = self.note(title, "body")
+        self.write_pdb([note])
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.conflicts, 0)
+        path = self.vault / "AB.md"
+        self.assertTrue(path.is_file())
+        self.assertEqual(self.read_markdown(path).title, title)
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].title, title)
+
     def test_backslash_slash_and_colon_are_accepted_as_titles(self):
         title = "A/B: C\\D"
         note = self.note(title, "body")

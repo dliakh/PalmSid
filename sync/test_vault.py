@@ -272,6 +272,26 @@ class VaultFilenameTests(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertEqual(vault.slugify_title(title), expected)
 
+    def test_slugify_drops_non_printable_unicode(self):
+        surrogateescape_title = b"A\x80B".decode("utf-8", "surrogateescape")
+        cases = {
+            "A\x80B": "AB",
+            "A\x9fB": "AB",
+            "A\u202eB": "AB",
+            "A\u200bB": "AB",
+            "A\ue000B": "AB",
+            "A\ud800B": "AB",
+            surrogateescape_title: "AB",
+            "A\u0085B": "A B",
+            "A\u2028B": "A B",
+        }
+        for title, expected in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(vault.slugify_title(title), expected)
+        self.assertEqual(
+            vault.choose_filename(self.vault, "A\x80\u202eB", set()), "AB.md"
+        )
+
     def test_slugify_strips_leading_and_trailing_dots_and_caps_length(self):
         self.assertEqual(vault.slugify_title(".v1.0."), "v1.0")
         self.assertEqual(vault.slugify_title("..Draft"), "Draft")

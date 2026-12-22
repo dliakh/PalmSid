@@ -124,9 +124,10 @@ def safe_vault_path(vault, relative):
 
 def slugify_title(title):
     value = unicodedata.normalize("NFKD", title)
-    # Deny only desktop-unsafe characters; *?"<>| are legal on
-    # macOS/Linux and are kept until cross-platform Windows vaults
-    # become a requirement.
+    # Deny only desktop-unsafe characters and non-printable Unicode
+    # (C1 controls, bidi/format controls, lone surrogates); *?"<>| are
+    # legal on macOS/Linux and are kept until cross-platform Windows
+    # vaults become a requirement.
     chars = []
     for char in value:
         code = ord(char)
@@ -134,6 +135,8 @@ def slugify_title(title):
             continue
         if char.isspace():
             chars.append(" ")
+        elif not char.isprintable():
+            continue
         else:
             chars.append(char)
     slug = SLUG_WS_RE.sub(" ", "".join(chars)).strip(" .")
