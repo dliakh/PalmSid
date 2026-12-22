@@ -140,9 +140,10 @@ def slugify_title(title):
         else:
             chars.append(char)
     slug = SLUG_WS_RE.sub(" ", "".join(chars)).strip(" .")
+    slug = slug[:80].strip(" .")
     if not slug or slug in (".", ".."):
         slug = "note"
-    return slug[:80]
+    return slug
 
 
 def choose_filename(vault, title, used, suffix=None):

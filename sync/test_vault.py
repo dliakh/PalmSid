@@ -318,6 +318,8 @@ class VaultFilenameTests(unittest.TestCase):
             vault.choose_filename(self.vault, "A" * 100, set()),
             "A" * 80 + ".md",
         )
+        self.assertEqual(vault.slugify_title("A" * 79 + " B"), "A" * 79)
+        self.assertEqual(vault.slugify_title("A" * 79 + ".B"), "A" * 79)
 
     def test_slugify_keeps_nfkd_normalization_and_combining_marks(self):
         self.assertEqual(vault.slugify_title("\uff21.1"), "A.1")
