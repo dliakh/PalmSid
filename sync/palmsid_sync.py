@@ -191,15 +191,15 @@ def sync(vault, pdb_path, state_path):
     next_seed = prepare_record_ids(planned_notes, document.records,
                                    document.header.unique_id_seed)
 
+    if result.warnings:
+        result.warnings.sort()
+    apply_vault_ops(vault, pending, result)
+
     state["notes"] = next_state
     state["pdb"] = {"unique_id_seed": next_seed}
     save_state(state_path, state)
-
-    if result.warnings:
-        result.warnings.sort()
     wrote_pdb = write_pdb(pdb_path, document, list(output_notes.values()))
     result.pdb_writes = 1 if wrote_pdb else 0
-    apply_vault_ops(vault, pending, result)
     return result
 
 

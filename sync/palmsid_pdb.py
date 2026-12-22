@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """PalmSidDB binary format, schema constants and note domain types."""
 
+import errno
 import hashlib
 import os
 import re
@@ -43,7 +44,8 @@ __all__ = [
     "RecordMeta", "PdbDocument",
     "read_exact", "parse_packed_record", "parse_categories", "read_pdb",
     "build_category_table", "build_app_info", "allocate_record_ids",
-    "ordered_notes", "prepare_record_ids", "pack_note", "write_pdb",
+    "ordered_notes", "prepare_record_ids", "pack_note", "atomic_write",
+    "write_pdb",
 ]
 
 
@@ -469,6 +471,56 @@ def prepare_record_ids(notes, records, seed):
     return allocate_record_ids(ordered_notes(notes), records, seed)
 
 
+def atomic_write(path, payload, encoding=None, errors="strict", validate=None):
+    """Write bytes or text to a target through an exclusive temp file."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if encoding is not None:
+        payload = payload.encode(encoding, errors)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    temporary = None
+    fd = None
+    for _ in range(16):
+        temporary = path.with_name(
+            path.name + "." + os.urandom(4).hex() + ".palmsid-tmp"
+        )
+        if validate is not None:
+            validate(temporary)
+        try:
+            fd = os.open(str(temporary), flags, 0o666)
+            break
+        except OSError as exc:
+            if exc.errno in (errno.EEXIST, errno.ELOOP):
+                continue
+            raise SyncError(
+                "cannot create temporary path %r: %s"
+                % (temporary.name, exc)
+            )
+    if fd is None:
+        raise SyncError(
+            "cannot create temporary path for %r: name collisions" % path
+        )
+    replaced = False
+    try:
+        try:
+            handle = os.fdopen(fd, "wb")
+        except BaseException:
+            os.close(fd)
+            raise
+        with handle:
+            handle.write(payload)
+        os.replace(str(temporary), str(path))
+        replaced = True
+    finally:
+        if not replaced:
+            try:
+                os.unlink(str(temporary))
+            except OSError:
+                pass
+
+
 def write_pdb(path, document, notes):
     ordered = ordered_notes(notes)
     categories = build_category_table(document.categories, ordered)
@@ -528,8 +580,5 @@ def write_pdb(path, document, notes):
     payload = b"".join(chunks)
     if path.exists() and path.read_bytes() == payload:
         return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".palmsid-tmp")
-    temporary.write_bytes(payload)
-    os.replace(str(temporary), str(path))
+    atomic_write(path, payload)
     return True
