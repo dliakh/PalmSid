@@ -27,7 +27,6 @@ FRONT_CATEGORY = "palmsid_category"
 FRONT_TRUNCATED = "palmsid_truncated"
 FRONT_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):[ \t]*(.*)$")
 SLUG_WS_RE = re.compile(r"\s+")
-SLUG_UNDERSCORE_RE = re.compile(r"_+")
 
 __all__ = [
     "FRONT_TITLE", "FRONT_CATEGORY", "FRONT_TRUNCATED", "FrontMatter",
@@ -125,20 +124,19 @@ def safe_vault_path(vault, relative):
 
 def slugify_title(title):
     value = unicodedata.normalize("NFKD", title)
+    # Deny only desktop-unsafe characters; *?"<>| are legal on
+    # macOS/Linux and are kept until cross-platform Windows vaults
+    # become a requirement.
     chars = []
     for char in value:
         code = ord(char)
-        if code < 0x20 or code == 0x7F or char in "/\\":
+        if code < 0x20 or code == 0x7F or char in "\\/:":
             continue
-        if char.isalnum() or char in "-_.":
-            chars.append(char)
-        elif char.isspace():
+        if char.isspace():
             chars.append(" ")
         else:
-            chars.append("_")
-    slug = "".join(chars).strip(" .")
-    slug = SLUG_WS_RE.sub(" ", slug)
-    slug = SLUG_UNDERSCORE_RE.sub("_", slug)
+            chars.append(char)
+    slug = SLUG_WS_RE.sub(" ", "".join(chars)).strip(" .")
     if not slug or slug in (".", ".."):
         slug = "note"
     return slug[:80]

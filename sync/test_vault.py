@@ -254,6 +254,51 @@ class VaultFilenameTests(unittest.TestCase):
             "note_2.md",
         )
 
+    def test_slugify_preserves_dots_and_printable_punctuation(self):
+        cases = {
+            "Note.1": "Note.1",
+            "v1.0": "v1.0",
+            "My Note?": "My Note?",
+            "A & B": "A & B",
+            "Q: R": "Q R",
+            "my__note": "my__note",
+            "v1.0: Draft? (A/B\\C)": "v1.0 Draft? (ABC)",
+            'A.?!()&#[]|*"<>_Z': 'A.?!()&#[]|*"<>_Z',
+            "A\x01B\x7fC": "ABC",
+            "A  \t  B": "A B",
+            "  \tNote.1 \n": "Note.1",
+        }
+        for title, expected in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(vault.slugify_title(title), expected)
+
+    def test_slugify_strips_leading_and_trailing_dots_and_caps_length(self):
+        self.assertEqual(vault.slugify_title(".v1.0."), "v1.0")
+        self.assertEqual(vault.slugify_title("..Draft"), "Draft")
+        self.assertEqual(vault.slugify_title("A" * 100), "A" * 80)
+        self.assertEqual(
+            vault.choose_filename(self.vault, "A" * 100, set()),
+            "A" * 80 + ".md",
+        )
+
+    def test_slugify_keeps_nfkd_normalization_and_combining_marks(self):
+        self.assertEqual(vault.slugify_title("\uff21.1"), "A.1")
+        self.assertEqual(vault.slugify_title("Caf\u00e9.1"), "Cafe\u0301.1")
+
+    def test_denylist_collisions_and_user_underscores_stay_distinct(self):
+        self.assertEqual(vault.slugify_title("A: B"), "A B")
+        self.assertEqual(vault.slugify_title("A / B"), "A B")
+        self.assertEqual(
+            vault.choose_filename(self.vault, "A / B", {"A B.md": "first"}),
+            "A B_2.md",
+        )
+        self.assertEqual(vault.slugify_title("Note?"), "Note?")
+        self.assertEqual(vault.slugify_title("Note_"), "Note_")
+        self.assertEqual(
+            vault.choose_filename(self.vault, "Note?", {"Note_.md": "first"}),
+            "Note?.md",
+        )
+
     def test_choose_filename_numbers_existing_file_collisions(self):
         first = self.vault / "My Note.md"
         first.write_text("existing note", encoding="utf-8")

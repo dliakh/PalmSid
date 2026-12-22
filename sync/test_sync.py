@@ -379,6 +379,57 @@ class SyncTests(unittest.TestCase):
         _, restored = self.find_note("My Grocery List")
         self.assertEqual(restored.body, "milk")
 
+    def test_palm_note_with_punctuation_round_trips_through_vault(self):
+        title = "Note.1: Draft?"
+        note = self.note(title, "body")
+        self.write_pdb([note])
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.conflicts, 0)
+        path = self.vault / "Note.1 Draft?.md"
+        self.assertTrue(path.is_file())
+        self.assertIn("palmsid_title: " + json.dumps(title),
+                      path.read_text(encoding="utf-8"))
+        self.assertEqual(self.read_markdown(path).title, title)
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].title, title)
+
+    def test_backslash_slash_and_colon_are_accepted_as_titles(self):
+        title = "A/B: C\\D"
+        note = self.note(title, "body")
+        self.write_pdb([note])
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.conflicts, 0)
+        path = self.vault / "AB CD.md"
+        self.assertTrue(path.is_file())
+        self.assertIn("palmsid_title: " + json.dumps(title),
+                      path.read_text(encoding="utf-8"))
+        self.assertEqual(self.read_markdown(path).title, title)
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].title, title)
+
+    def test_filename_only_obsidian_rename_with_punctuation_creates_no_duplicate(self):
+        title = "Note.1: Draft?"
+        note = self.note(title, "body")
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+        original = self.vault / "Note.1 Draft?.md"
+        renamed = self.vault / "Renamed Draft?.md"
+        original.rename(renamed)
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.conflicts, 0)
+        self.assertEqual(result.trash_writes, 0)
+        self.assertEqual(self.active_markdown(), [renamed])
+        self.assertEqual(self.read_markdown(renamed).title, title)
+        self.assertEqual(
+            self.load_state()["notes"][note.key]["filename"],
+            "Renamed Draft?.md",
+        )
 
     def test_scan_vault_rejects_duplicate_titles(self):
         first = self.note("Duplicate", "one")
