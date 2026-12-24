@@ -179,6 +179,7 @@ static void PSFollowLinkCursor(FormType *formP, FieldType *bodyP)
     PSLinkCursorReset(&sLinkCursor);
     sLinkSpanCount = 0;
     FldSetSelection(bodyP, 0, 0);
+    FldDrawField(bodyP);
     InsPtEnable(true);
     if (err == errNone) {
         PSFollowLink(target);
@@ -187,8 +188,22 @@ static void PSFollowLinkCursor(FormType *formP, FieldType *bodyP)
 
 void PSNoteResetLinkCursor(void)
 {
+    FormType *formP;
+    FieldType *bodyP;
+
     PSLinkCursorReset(&sLinkCursor);
     sLinkSpanCount = 0;
+    formP = FrmGetFormPtr(NoteForm);
+    if (formP != NULL) {
+        bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+        if (bodyP != NULL) {
+            FldSetSelection(bodyP, 0, 0);
+            InsPtEnable(true);
+        }
+    }
+    if (sObjectFocus) {
+        sFocusedObject = NoteBodyField;
+    }
 }
 
 static Boolean PSActivateNoteFocused(FormType *formP)
@@ -233,6 +248,9 @@ void PSApplyEditCommand(UInt16 command)
 
     if (!PSActiveField(&fieldP, &fieldID)) {
         return;
+    }
+    if (sLinkCursor.active) {
+        PSDeactivateLinkCursor(FrmGetFormPtr(NoteForm), true);
     }
     FldGetSelection(fieldP, &start, &end);
     switch (command) {
@@ -286,6 +304,9 @@ void PSInsertLinkPlaceholder(void)
     if (!PSActiveField(&fieldP, &fieldID)) {
         return;
     }
+    if (sLinkCursor.active) {
+        PSDeactivateLinkCursor(FrmGetFormPtr(NoteForm), true);
+    }
     length = (UInt16)(sizeof(placeholder) - 1);
     FldGetSelection(fieldP, &start, &end);
     if ((UInt16)(FldGetTextLength(fieldP) - (end - start) + length) >
@@ -324,6 +345,9 @@ void PSInsertLinkMenu(void)
 
     if (!PSActiveField(&fieldP, &fieldID)) {
         return;
+    }
+    if (sLinkCursor.active) {
+        PSDeactivateLinkCursor(FrmGetFormPtr(NoteForm), true);
     }
     total = PSDBCount();
     if (total == 0) {
@@ -368,7 +392,8 @@ void PSInsertLinkMenu(void)
     formP = FrmGetFormPtr(NoteForm);
     FrmSetActiveForm(formP);
     fieldP = (FieldType *)PSObject(formP, fieldID);
-    if (button != InsertLinkSelectButton || selection < 0 || selection >= (Int16)count) {
+    if (!(button == InsertLinkSelectButton || button == InsertLinkList) ||
+        selection < 0 || selection >= (Int16)count) {
         MemPtrFree(choices);
         MemPtrFree(titles);
         return;
@@ -408,6 +433,10 @@ void PSDeleteCurrent(void)
     if (FrmAlert(AlertDeleteConfirm) != 0) {
         return;
     }
+    PSLinkCursorReset(&sLinkCursor);
+    sLinkSpanCount = 0;
+    sObjectFocus = false;
+    sFocusedObject = 0;
     err = PSDBDeleteNote(gCurrentIndex);
     if (err != errNone) {
         PSShowError(err);
@@ -436,7 +465,16 @@ static void PSHandleLinkButton(void)
         return;
     }
     formP = FrmGetFormPtr(NoteForm);
+    if (formP == NULL) {
+        return;
+    }
     bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+    if (bodyP == NULL) {
+        return;
+    }
+    if (sLinkCursor.active) {
+        PSDeactivateLinkCursor(formP, true);
+    }
     PSReadField(bodyP, gNewBody, sizeof(gNewBody));
     cursor = FldGetInsPtPosition(bodyP);
     if (PSEngLinkAtPosition(gNewBody, cursor, target, sizeof(target)) == errNone) {
@@ -463,7 +501,8 @@ static void PSHandleLinkButton(void)
     button = FrmDoDialog(formP);
     selection = LstGetSelection(listP);
     FrmDeleteForm(formP);
-    if (button == LinkOpenButton && selection >= 0 && selection < (Int16)gLinkCount) {
+    if ((button == LinkOpenButton || button == LinkList) &&
+        selection >= 0 && selection < (Int16)gLinkCount) {
         PSFollowLink(gLinkTargets[selection]);
     }
 }
@@ -543,6 +582,11 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
         FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
         FldDrawField(fieldP);
         return true;
+    case penDownEvent:
+        if (sLinkCursor.active) {
+            PSDeactivateLinkCursor(FrmGetActiveForm(), true);
+        }
+        return false;
     case frmUpdateEvent:
         formP = FrmGetActiveForm();
         FrmDrawForm(formP);
@@ -576,6 +620,14 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
     case ctlSelectEvent:
         switch (eventP->data.ctlSelect.controlID) {
         case NoteDoneCommand:
+            formP = FrmGetActiveForm();
+            if (formP != NULL && sLinkCursor.active) {
+                PSDeactivateLinkCursor(formP, true);
+            }
+            PSLinkCursorReset(&sLinkCursor);
+            sLinkSpanCount = 0;
+            sObjectFocus = false;
+            sFocusedObject = 0;
             err = PSSaveCurrent(&newIndex);
             if (err != errNone) {
                 PSShowError(err);
@@ -591,6 +643,14 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
             PSHandleLinkButton();
             return true;
         case NoteBackButton:
+            formP = FrmGetActiveForm();
+            if (formP != NULL && sLinkCursor.active) {
+                PSDeactivateLinkCursor(formP, true);
+            }
+            PSLinkCursorReset(&sLinkCursor);
+            sLinkSpanCount = 0;
+            sObjectFocus = false;
+            sFocusedObject = 0;
             PSGoBack();
             return true;
         default:
@@ -661,6 +721,12 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
             break;
         }
         formP = FrmGetActiveForm();
+        if (formP == NULL) {
+            break;
+        }
+        if (sLinkCursor.active) {
+            PSDeactivateLinkCursor(formP, true);
+        }
         bodyP = (FieldType *)PSObject(formP, NoteBodyField);
         barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
         PSUpdateBodyScrollBar(bodyP, barP);

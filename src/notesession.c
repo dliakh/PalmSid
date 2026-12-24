@@ -7,6 +7,7 @@
 #include "engine.h"
 #include "navigation.h"
 #include "navstate.h"
+#include "noteform.h"
 #include "resource_ids.h"
 
 void PSPopulateNoteForm(FormType *formP)
@@ -18,6 +19,7 @@ void PSPopulateNoteForm(FormType *formP)
     if (formP == NULL) {
         return;
     }
+    PSNoteResetLinkCursor();
     titleP = (FieldType *)PSObject(formP, NoteTitleField);
     bodyP = (FieldType *)PSObject(formP, NoteBodyField);
     barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
