@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 NAVKEYS = SRC / "navkeys.h"
 MAINFORM = SRC / "mainform.c"
+NOTEFORM = SRC / "noteform.c"
+NOTEFORM_H = SRC / "noteform.h"
 
 ROCKER_CONSTANTS = {
     "vchrRockerUp": "0x0132",
@@ -144,6 +146,87 @@ class MainFormRockerContractTests(unittest.TestCase):
     def test_activate_list_row_synthesizes_list_select_event(self):
         body = function_body(MAINFORM, "PSActivateMainListRow")
         self.assertIn("lstSelectEvent", body)
+
+
+def event_section(body, case_label, next_labels):
+    match = re.search(r"\bcase\s+" + re.escape(case_label) + r"\s*:", body)
+    if match is None:
+        raise AssertionError("case %s not found" % case_label)
+    start = match.end()
+    end = len(body)
+    for label in next_labels:
+        next_match = re.search(
+            r"\bcase\s+" + re.escape(label) + r"\s*:", body[start:])
+        if next_match is not None:
+            candidate = start + next_match.start()
+            if candidate < end:
+                end = candidate
+    return body[start:end]
+
+
+class NoteFormRockerContractTests(unittest.TestCase):
+    def test_noteform_includes_navkeys(self):
+        text = strip_comments(NOTEFORM.read_text(encoding="utf-8"))
+        self.assertRegex(text,
+                         r'#\s*include\s*["<]navkeys\.h[">]')
+
+    def test_handler_observes_object_focus_events(self):
+        body = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        self.assertIn("frmObjectFocusTakeEvent", body)
+        self.assertIn("frmObjectFocusLostEvent", body)
+
+    def test_keydown_routes_rocker_keys(self):
+        body = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        section = event_section(
+            body, "keyDownEvent", ["fldChangedEvent", "sclRepeatEvent"])
+        conditions = if_conditions(section)
+        center_conditions = [c for c in conditions if "vchrRockerCenter" in c]
+        self.assertTrue(center_conditions,
+                        "keyDownEvent must handle vchrRockerCenter")
+        for condition in center_conditions:
+            self.assertIn("sObjectFocus", condition,
+                          "vchrRockerCenter must be gated on sObjectFocus")
+        left_right_conditions = [
+            c for c in conditions
+            if "vchrRockerLeft" in c or "vchrRockerRight" in c
+        ]
+        self.assertTrue(left_right_conditions,
+                        "keyDownEvent must handle vchrRockerLeft/Right")
+        for condition in left_right_conditions:
+            self.assertIn("sLinkCursor.active", condition,
+                          "rocker Left/Right must require link-cursor mode")
+        self.assertIn("PSLinkCursorStep", section)
+        up_down_conditions = [
+            c for c in conditions
+            if "vchrRockerUp" in c or "vchrRockerDown" in c
+        ]
+        self.assertTrue(up_down_conditions,
+                        "keyDownEvent must handle vchrRockerUp/Down")
+        for condition in up_down_conditions:
+            self.assertIn("sLinkCursor.active", condition,
+                          "rocker Up/Down must require link-cursor mode")
+        self.assertIn("PSScrollBodyByLines", section)
+
+    def test_activate_link_cursor_collects_spans_and_edits_without_links(self):
+        body = function_body(NOTEFORM, "PSActivateLinkCursor")
+        self.assertIn("PSEngCollectLinkSpans", body)
+        self.assertIn("PSEnterFieldEdit", body)
+        self.assertIn("PSDrawLinkHighlight", body)
+        edit = function_body(NOTEFORM, "PSEnterFieldEdit")
+        self.assertIn("InsPtEnable(true)", edit)
+        highlight = function_body(NOTEFORM, "PSDrawLinkHighlight")
+        self.assertIn("FldSetSelection", highlight)
+        self.assertIn("FldDrawField", highlight)
+
+    def test_follow_link_cursor_uses_link_at_position_and_follow(self):
+        body = function_body(NOTEFORM, "PSFollowLinkCursor")
+        self.assertIn("PSEngLinkAtPosition", body)
+        self.assertIn("PSFollowLink", body)
+
+    def test_noteform_header_declares_link_cursor_reset(self):
+        text = strip_comments(NOTEFORM_H.read_text(encoding="utf-8"))
+        self.assertRegex(text,
+                         r"\bvoid\s+PSNoteResetLinkCursor\s*\(\s*void\s*\)\s*;")
 
 
 if __name__ == "__main__":

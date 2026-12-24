@@ -9,5 +9,6 @@ void PSInsertLinkPlaceholder(void);
 void PSInsertLinkMenu(void);
 void PSDeleteCurrent(void);
 void PSNewNote(void);
+void PSNoteResetLinkCursor(void);
 
 #endif

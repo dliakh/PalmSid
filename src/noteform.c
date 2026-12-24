@@ -1,4 +1,5 @@
 #include <PalmOS.h>
+#include "navkeys.h"
 #include "noteform.h"
 
 #include "uistate.h"
@@ -6,8 +7,15 @@
 #include "notesession.h"
 #include "db.h"
 #include "engine.h"
+#include "linkcursor.h"
 #include "navstate.h"
 #include "resource_ids.h"
+
+static PSLinkCursor sLinkCursor;
+static PSLinkSpan sLinkSpans[PS_MAX_LINK_SPANS];
+static UInt16 sLinkSpanCount = 0;
+static Boolean sObjectFocus = false;
+static UInt16 sFocusedObject = 0;
 
 static Boolean PSActiveField(FieldType **fieldP, UInt16 *fieldID)
 {
@@ -65,6 +73,153 @@ static void PSFocusFieldAt(FieldType *fieldP, UInt16 fieldID, UInt16 pos)
     FldGrabFocus(fieldP);
     InsPtEnable(true);
     FldDrawField(fieldP);
+}
+
+static void PSDrawLinkHighlight(FormType *formP, FieldType *bodyP)
+{
+    (void)formP;
+    if (bodyP == NULL) {
+        return;
+    }
+    if (sLinkCursor.active && sLinkCursor.index < sLinkSpanCount) {
+        FldSetSelection(bodyP, sLinkSpans[sLinkCursor.index].start,
+            sLinkSpans[sLinkCursor.index].end);
+    } else {
+        FldSetSelection(bodyP, 0, 0);
+    }
+    FldDrawField(bodyP);
+}
+
+static void PSDeactivateLinkCursor(FormType *formP, Boolean redraw)
+{
+    FieldType *bodyP;
+
+    if (!sLinkCursor.active) {
+        return;
+    }
+    PSLinkCursorReset(&sLinkCursor);
+    sLinkSpanCount = 0;
+    if (formP == NULL) {
+        return;
+    }
+    bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+    if (bodyP == NULL) {
+        return;
+    }
+    FldSetSelection(bodyP, 0, 0);
+    InsPtEnable(true);
+    if (redraw) {
+        FldDrawField(bodyP);
+    }
+}
+
+static Boolean PSEnterFieldEdit(FormType *formP, UInt16 fieldID)
+{
+    FieldType *fieldP;
+
+    if (sLinkCursor.active) {
+        PSDeactivateLinkCursor(formP, false);
+    }
+    fieldP = (FieldType *)PSObject(formP, fieldID);
+    FrmSetFocus(formP, FrmGetObjectIndex(formP, fieldID));
+    FldGrabFocus(fieldP);
+    InsPtEnable(true);
+    FldDrawField(fieldP);
+    return true;
+}
+
+static Boolean PSActivateLinkCursor(FormType *formP, FieldType *bodyP)
+{
+    PSReadField(bodyP, gNewBody, sizeof(gNewBody));
+    sLinkSpanCount = PSEngCollectLinkSpans(gNewBody, sLinkSpans,
+        PS_MAX_LINK_SPANS);
+    if (sLinkSpanCount == 0) {
+        PSLinkCursorReset(&sLinkCursor);
+        PSEnterFieldEdit(formP, NoteBodyField);
+        return false;
+    }
+    PSLinkCursorActivate(&sLinkCursor, sLinkSpans, sLinkSpanCount,
+        FldGetInsPtPosition(bodyP));
+    FrmSetFocus(formP, FrmGetObjectIndex(formP, NoteBodyField));
+    FldGrabFocus(bodyP);
+    InsPtEnable(false);
+    PSDrawLinkHighlight(formP, bodyP);
+    return true;
+}
+
+static void PSScrollToLinkCursor(FormType *formP, FieldType *bodyP,
+    ScrollBarPtr barP)
+{
+    PSLinkSpan span;
+
+    if (!sLinkCursor.active || sLinkCursor.index >= sLinkSpanCount) {
+        return;
+    }
+    span = sLinkSpans[sLinkCursor.index];
+    FldSetScrollPosition(bodyP, span.start);
+    PSUpdateBodyScrollBar(bodyP, barP);
+    SclDrawScrollBar(barP);
+    PSDrawLinkHighlight(formP, bodyP);
+}
+
+static void PSFollowLinkCursor(FormType *formP, FieldType *bodyP)
+{
+    PSLinkSpan span;
+    Char target[PS_TITLE_MAX + 1];
+    Err err;
+
+    (void)formP;
+    PSReadField(bodyP, gNewBody, sizeof(gNewBody));
+    if (!sLinkCursor.active || sLinkCursor.index >= sLinkSpanCount) {
+        return;
+    }
+    span = sLinkSpans[sLinkCursor.index];
+    err = PSEngLinkAtPosition(gNewBody, (UInt16)(span.start + 2), target,
+        sizeof(target));
+    PSLinkCursorReset(&sLinkCursor);
+    sLinkSpanCount = 0;
+    FldSetSelection(bodyP, 0, 0);
+    InsPtEnable(true);
+    if (err == errNone) {
+        PSFollowLink(target);
+    }
+}
+
+void PSNoteResetLinkCursor(void)
+{
+    PSLinkCursorReset(&sLinkCursor);
+    sLinkSpanCount = 0;
+}
+
+static Boolean PSActivateNoteFocused(FormType *formP)
+{
+    FieldType *bodyP;
+    EventType event;
+
+    switch (sFocusedObject) {
+    case NoteBodyField:
+        bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+        if (sLinkCursor.active) {
+            PSFollowLinkCursor(formP, bodyP);
+        } else {
+            PSActivateLinkCursor(formP, bodyP);
+        }
+        return true;
+    case NoteTitleField:
+        PSEnterFieldEdit(formP, NoteTitleField);
+        return true;
+    case NoteDoneCommand:
+    case NoteCategoryTrigger:
+    case NoteLinkButton:
+    case NoteBackButton:
+        MemSet(&event, sizeof(EventType), 0);
+        event.eType = ctlSelectEvent;
+        event.data.ctlSelect.controlID = sFocusedObject;
+        PSNoteFormHandleEvent(&event);
+        return true;
+    default:
+        return false;
+    }
 }
 
 void PSApplyEditCommand(UInt16 command)
@@ -345,15 +500,22 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
     UInt16 textLen;
     UInt16 newIndex;
     Int16 pageLines;
+    Int16 step;
     Err err;
 
     switch (eventP->eType) {
     case frmOpenEvent:
+        sObjectFocus = false;
+        sFocusedObject = 0;
+        PSNoteResetLinkCursor();
         formP = FrmGetActiveForm();
         FrmDrawForm(formP);
         PSPopulateNoteForm(formP);
         return true;
     case frmGotoEvent:
+        sObjectFocus = false;
+        sFocusedObject = 0;
+        PSNoteResetLinkCursor();
         formP = FrmGetActiveForm();
         FrmDrawForm(formP);
         if (!PSLoadNote(eventP->data.frmGoto.recordNum, true)) {
@@ -385,7 +547,32 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
         formP = FrmGetActiveForm();
         FrmDrawForm(formP);
         WinDrawLine(PS_SEPARATOR_X1, PS_SEPARATOR_Y, PS_SEPARATOR_X2, PS_SEPARATOR_Y);
+        if (sLinkCursor.active) {
+            bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+            barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+            PSUpdateBodyScrollBar(bodyP, barP);
+            SclDrawScrollBar(barP);
+            PSDrawLinkHighlight(formP, bodyP);
+        }
         return true;
+    case frmObjectFocusTakeEvent:
+        if (eventP->data.frmObjectFocusTake.formID == NoteForm) {
+            sObjectFocus = true;
+            sFocusedObject = eventP->data.frmObjectFocusTake.objectID;
+            if (sFocusedObject != NoteBodyField && sLinkCursor.active) {
+                formP = FrmGetActiveForm();
+                PSDeactivateLinkCursor(formP, true);
+            }
+        }
+        return false;
+    case frmObjectFocusLostEvent:
+        if (eventP->data.frmObjectFocusLost.formID == NoteForm) {
+            sObjectFocus = false;
+            sFocusedObject = 0;
+            formP = FrmGetActiveForm();
+            PSDeactivateLinkCursor(formP, true);
+        }
+        return false;
     case ctlSelectEvent:
         switch (eventP->data.ctlSelect.controlID) {
         case NoteDoneCommand:
@@ -418,18 +605,52 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
         if (pageLines > 1) {
             pageLines--;
         }
+        if (sObjectFocus &&
+            eventP->data.keyDown.chr == vchrRockerCenter) {
+            return PSActivateNoteFocused(formP);
+        }
+        if (sLinkCursor.active &&
+            (eventP->data.keyDown.chr == vchrRockerLeft ||
+            eventP->data.keyDown.chr == vchrRockerRight)) {
+            step = (Int16)(eventP->data.keyDown.chr == vchrRockerLeft ? -1 : 1);
+            if (PSLinkCursorStep(&sLinkCursor, step)) {
+                PSScrollToLinkCursor(formP, bodyP, barP);
+            }
+            return true;
+        }
+        if (sLinkCursor.active &&
+            (eventP->data.keyDown.chr == vchrRockerUp ||
+            eventP->data.keyDown.chr == vchrRockerDown)) {
+            PSScrollBodyByLines(bodyP, barP,
+                eventP->data.keyDown.chr == vchrRockerUp ?
+                (Int16)(-pageLines) : pageLines);
+            PSDrawLinkHighlight(formP, bodyP);
+            return true;
+        }
         switch (eventP->data.keyDown.chr) {
         case chrUpArrow:
             PSScrollBodyByLines(bodyP, barP, -1);
+            if (sLinkCursor.active) {
+                PSDrawLinkHighlight(formP, bodyP);
+            }
             return true;
         case chrDownArrow:
             PSScrollBodyByLines(bodyP, barP, 1);
+            if (sLinkCursor.active) {
+                PSDrawLinkHighlight(formP, bodyP);
+            }
             return true;
         case vchrPageUp:
             PSScrollBodyByLines(bodyP, barP, (Int16)(-pageLines));
+            if (sLinkCursor.active) {
+                PSDrawLinkHighlight(formP, bodyP);
+            }
             return true;
         case vchrPageDown:
             PSScrollBodyByLines(bodyP, barP, pageLines);
+            if (sLinkCursor.active) {
+                PSDrawLinkHighlight(formP, bodyP);
+            }
             return true;
         default:
             break;
