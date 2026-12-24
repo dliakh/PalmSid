@@ -2,3 +2,6 @@ out/
 __pycache__/
 *.pyc
 .DS_Store
+
+# PalmSource reference PDFs/text (copyrighted, for local audit only)
+docs/reference/
