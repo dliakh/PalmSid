@@ -16,6 +16,7 @@
 #define PS_NAV_API_NONE 0
 #define PS_NAV_API_HS 1
 #define PS_NAV_API_FRM 2
+#define PS_NAV_API_EVENT 3
 
 #if defined(__GNUC__) && (__GNUC__ > 2 || (__GNUC__ == 2 && __GNUC_MINOR__ >= 95))
 #define PS_NAV_STR_(x) #x
@@ -51,9 +52,21 @@ static UInt16 PSNavDetectApi(void)
         return PS_NAV_API_FRM;
     }
     if (FtrGet(PS_NAV_FTR_OLD_CREATOR, PS_NAV_FTR_OLD_VERSION, &version) == errNone) {
-        return PS_NAV_API_HS;
+        return PS_NAV_API_EVENT;
     }
     return PS_NAV_API_NONE;
+}
+
+static void PSNavSendFocusTakeEvent(FormType *formP, UInt16 objectID)
+{
+    EventType event;
+
+    MemSet(&event, sizeof(EventType), 0);
+    event.eType = frmObjectFocusTakeEvent;
+    event.data.frmObjectFocusTake.formID = FrmGetFormId(formP);
+    event.data.frmObjectFocusTake.objectID = objectID;
+    event.data.frmObjectFocusTake.dispatchHint = 0;
+    FrmDispatchEvent(&event);
 }
 
 Boolean PSNavFocusSupported(void)
@@ -75,6 +88,10 @@ Boolean PSNavFocusObject(FormType *formP, UInt16 objectID)
     }
     if (api == PS_NAV_API_FRM) {
         PSNavFrmObjectTakeFocusRaw(formP, objectID);
+        return true;
+    }
+    if (api == PS_NAV_API_EVENT) {
+        PSNavSendFocusTakeEvent(formP, objectID);
         return true;
     }
     return false;

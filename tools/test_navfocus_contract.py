@@ -66,9 +66,22 @@ class NavFocusContractTests(unittest.TestCase):
         detect = body.find("PSNavDetectApi()")
         hs = body.find("PSNavHsObjectTakeFocusRaw(")
         frm = body.find("PSNavFrmObjectTakeFocusRaw(")
+        event = body.find("PSNavSendFocusTakeEvent(")
         self.assertGreaterEqual(detect, 0)
         self.assertGreater(hs, detect)
         self.assertGreater(frm, detect)
+        self.assertGreater(event, detect)
+
+    def test_old_navigator_uses_synthetic_focus_take_event(self):
+        text = strip_comments(NAVFOCUS.read_text(encoding="utf-8"))
+        self.assertRegex(
+            text,
+            r"PS_NAV_FTR_OLD_CREATOR[\s\S]*?return\s+PS_NAV_API_EVENT\s*;",
+        )
+        helper = function_body(NAVFOCUS, "PSNavSendFocusTakeEvent")
+        for token in ("frmObjectFocusTakeEvent", "FrmGetFormId",
+                      "FrmDispatchEvent", "objectID"):
+            self.assertIn(token, helper)
 
     def test_forms_hand_off_object_focus_on_center_in_app_focus(self):
         for path, object_id in (
