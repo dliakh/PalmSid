@@ -60,7 +60,12 @@ static UInt16 PSNavDetectApi(void)
 static void PSNavSendFocusTakeEvent(FormType *formP, UInt16 objectID)
 {
     EventType event;
+    UInt16 index;
 
+    index = FrmGetObjectIndex(formP, objectID);
+    if (index != noFocus && FrmGetFocus(formP) == index) {
+        FrmSetFocus(formP, noFocus);
+    }
     MemSet(&event, sizeof(EventType), 0);
     event.eType = frmObjectFocusTakeEvent;
     event.data.frmObjectFocusTake.formID = FrmGetFormId(formP);

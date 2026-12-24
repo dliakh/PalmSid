@@ -80,8 +80,11 @@ class NavFocusContractTests(unittest.TestCase):
         )
         helper = function_body(NAVFOCUS, "PSNavSendFocusTakeEvent")
         for token in ("frmObjectFocusTakeEvent", "FrmGetFormId",
-                      "FrmDispatchEvent", "objectID"):
+                      "FrmDispatchEvent", "objectID", "FrmGetFocus",
+                      "FrmSetFocus", "noFocus"):
             self.assertIn(token, helper)
+        self.assertLess(helper.find("FrmSetFocus"),
+                        helper.find("FrmDispatchEvent"))
 
     def test_forms_hand_off_object_focus_on_center_in_app_focus(self):
         for path, object_id in (

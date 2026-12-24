@@ -360,6 +360,12 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         formP = FrmGetActiveForm();
         FrmDrawForm(formP);
         PSRefreshMain();
+        if (gMainHasSelection) {
+            if (PSNavFocusObject(formP, MainNoteList)) {
+                sObjectFocus = true;
+                sFocusedObject = MainNoteList;
+            }
+        }
         return true;
     case frmUpdateEvent:
         formP = FrmGetActiveForm();
