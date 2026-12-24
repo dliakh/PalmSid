@@ -157,8 +157,13 @@ static Boolean PSEnterFieldEdit(FormType *formP, UInt16 fieldID)
     return true;
 }
 
+static void PSScrollToLinkCursor(FormType *formP, FieldType *bodyP,
+    ScrollBarPtr barP);
+
 static Boolean PSActivateLinkCursor(FormType *formP, FieldType *bodyP)
 {
+    ScrollBarPtr barP;
+
     PSReadField(bodyP, gNewBody, sizeof(gNewBody));
     sLinkSpanCount = PSEngCollectLinkSpans(gNewBody, sLinkSpans,
         PS_MAX_LINK_SPANS);
@@ -172,7 +177,8 @@ static Boolean PSActivateLinkCursor(FormType *formP, FieldType *bodyP)
     PSSetNoteFocus(formP, NoteBodyField);
     FldGrabFocus(bodyP);
     InsPtEnable(false);
-    PSDrawLinkHighlight(formP, bodyP);
+    barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+    PSScrollToLinkCursor(formP, bodyP, barP);
     return true;
 }
 

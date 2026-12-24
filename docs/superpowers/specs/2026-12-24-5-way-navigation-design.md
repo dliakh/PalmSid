@@ -151,8 +151,9 @@ hijacking of user-assigned hardware application buttons.
   using the existing deduplicating `PSEngCollectLinks` into `gLinkTargets` /
   `gLinkCount` unchanged.
 - On entering link-cursor mode, select the link nearest the current insert
-  point / scroll position (first link as a simple default). Draw a visible
-  highlight or focus frame around that link's text bounds.
+  point / scroll position (first link as a simple default), scroll the body
+  so that link is visible, and draw a visible highlight or focus frame around
+  that link's text bounds.
 - Up/Down cycle through the occurrences in body reading order (non-wrapping:
   Up at the first link and Down at the last link consume the key without
   moving); redraw the highlight and scroll the body so the selected link

@@ -252,7 +252,7 @@ class NoteFormRockerContractTests(unittest.TestCase):
         body = function_body(NOTEFORM, "PSActivateLinkCursor")
         self.assertIn("PSEngCollectLinkSpans", body)
         self.assertIn("PSEnterFieldEdit", body)
-        self.assertIn("PSDrawLinkHighlight", body)
+        self.assertIn("PSScrollToLinkCursor", body)
         edit = function_body(NOTEFORM, "PSEnterFieldEdit")
         self.assertIn("InsPtEnable(true)", edit)
         highlight = function_body(NOTEFORM, "PSDrawLinkHighlight")

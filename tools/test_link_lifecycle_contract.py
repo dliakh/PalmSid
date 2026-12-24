@@ -237,6 +237,13 @@ class LinkLifecycleContractTests(unittest.TestCase):
         self.assertIn("sObjectFocus = true", body)
         self.assertIn("sFocusedObject = NoteBodyField", body)
 
+    def test_entering_link_cursor_scrolls_first_link_into_view(self):
+        body = function_body(NOTEFORM, "PSActivateLinkCursor")
+        self.assertIn("PSScrollToLinkCursor(", body)
+        scroll = body.find("PSScrollToLinkCursor(")
+        activate = body.find("PSLinkCursorActivate(")
+        self.assertGreater(scroll, activate)
+
     def test_first_center_on_note_activates_body_immediately(self):
         handler = function_body(NOTEFORM, "PSNoteFormHandleEvent")
         section = case_section(handler, "keyDownEvent")
