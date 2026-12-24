@@ -7,6 +7,7 @@
 #include "engine.h"
 #include "navigation.h"
 #include "navstate.h"
+#include "noteform.h"
 #include "resource_ids.h"
 
 void PSPopulateNoteForm(FormType *formP)
@@ -18,6 +19,7 @@ void PSPopulateNoteForm(FormType *formP)
     if (formP == NULL) {
         return;
     }
+    PSNoteResetLinkCursor();
     titleP = (FieldType *)PSObject(formP, NoteTitleField);
     bodyP = (FieldType *)PSObject(formP, NoteBodyField);
     barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
@@ -26,13 +28,15 @@ void PSPopulateNoteForm(FormType *formP)
     PSSetField(titleP, gTitle, sizeof(gTitle));
     PSSetField(bodyP, gBody, sizeof(gBody));
     FldSetInsPtPosition(bodyP, 0);
+    if (FrmGetFocus(formP) != FrmGetObjectIndex(formP, NoteBodyField)) {
+        FrmSetFocus(formP, FrmGetObjectIndex(formP, NoteBodyField));
+    }
     FldDrawField(titleP);
     FldDrawField(bodyP);
     PSSetCategoryTriggerLabel(formP, NoteCategoryTrigger, gNoteCategory, gNoteCategoryName);
     WinDrawLine(PS_SEPARATOR_X1, PS_SEPARATOR_Y, PS_SEPARATOR_X2, PS_SEPARATOR_Y);
     PSUpdateBodyScrollBar(bodyP, barP);
     SclDrawScrollBar(barP);
-    FrmSetFocus(formP, FrmGetObjectIndex(formP, NoteBodyField));
 }
 
 Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)

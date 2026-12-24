@@ -2,6 +2,27 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.5.0] - 2026-12-24
+
+### Added
+- 5-way rocker navigation support across `MainForm`, `NoteForm`, `LinkForm`, and `InsertLinkForm`, with explicit `fnav` resources and standard navigation order.
+- Note-body link-cursor mode: Up/Down selects the previous/next `[[link]]` occurrence with auto-scroll, Center follows the selected link, and the text insertion cursor is hidden while links are highlighted.
+- Host-tested pure link-occurrence scanner, link-cursor state machine, and palmOne/Handspring navigation event decoder.
+- Runtime-gated focus handoff for palmOne Navigator v1 devices (including Tungsten E) using a synthetic focus-take event when focus API traps are unavailable; HsNav/FrmNav selector traps are used only when feature-detected.
+- Future milestone plan for Left-button link-history back navigation (`docs/plans/2026-12-24-link-cursor-left-back-future-milestone.md`).
+
+### Changed
+- Note-screen focus/activation flow now avoids an extra Center press when opening a note from the note list, after following a link, or after returning to the note list with a selection.
+- Link selection uses Up/Down reading order; Left/Right are currently consumed no-ops in link-cursor mode, reserved for future back navigation.
+- Updated 5-way navigation spec and implementation plan documentation.
+
+### Fixed
+- Legacy palmOne Navigator v1 devices no longer fail with `Sys 0505` when Center is pressed; unsupported selector traps are not called.
+- Opening a note after a link navigation restores editing focus/cursor state consistently and preserves focused link-selection behavior.
+- Selecting a link at the end of a long note scrolls the body so the selected link is visible immediately.
+
+Changes in this section are between `v0.4.0` and `v0.5.0`.
+
 ## [0.4.0] - 2026-12-22
 
 ### Changed

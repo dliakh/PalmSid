@@ -16,6 +16,25 @@ class MakefileTests(unittest.TestCase):
         for recipe in recipes:
             self.assertIn("-Wno-multichar", recipe)
 
+    def test_device_headers_track_navigation_headers(self):
+        lines = MAKEFILE.read_text(encoding="utf-8").splitlines()
+        headers = [
+            line for line in lines if line.startswith("HEADERS :=")
+        ]
+        self.assertEqual(len(headers), 1)
+        self.assertIn("src/navkeys.h", headers[0].split())
+        self.assertIn("src/nav_ids.h", headers[0].split())
+
+    def test_host_test_prerequisites_track_nav_ids_header(self):
+        lines = MAKEFILE.read_text(encoding="utf-8").splitlines()
+        targets = [
+            line for line in lines
+            if line.startswith("$(BUILD_DIR)/test_")
+        ]
+        self.assertTrue(targets)
+        for line in targets:
+            self.assertIn("src/nav_ids.h", line.split())
+
 
 if __name__ == "__main__":
     unittest.main()

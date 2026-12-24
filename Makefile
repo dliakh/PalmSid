@@ -28,8 +28,8 @@ ELF := $(BUILD_DIR)/$(APP_NAME)
 RESOURCE_STAMP := $(BUILD_DIR)/.resources.stamp
 RESOURCE_IDS := $(BUILD_DIR)/resource_ids.h
 
-SOURCES := src/db.c src/engine.c src/lifecycle.c src/alerts.c src/navigation.c src/find.c src/navstate.c src/uistate.c src/uihelp.c src/notesession.c src/noteform.c src/mainform.c
-HEADERS := src/app.h src/ps_types.h src/schema.h src/ui.h src/errors.h src/db.h src/engine.h src/find.h src/navstate.h src/uistate.h src/uihelp.h src/notesession.h src/noteform.h src/mainform.h
+SOURCES := src/db.c src/engine.c src/lifecycle.c src/alerts.c src/navigation.c src/find.c src/navstate.c src/linkcursor.c src/uistate.c src/uihelp.c src/notesession.c src/noteform.c src/mainform.c src/navfocus.c src/navinput.c
+HEADERS := src/app.h src/ps_types.h src/schema.h src/ui.h src/errors.h src/navkeys.h src/nav_ids.h src/db.h src/engine.h src/find.h src/navstate.h src/linkcursor.h src/uistate.h src/uihelp.h src/notesession.h src/noteform.h src/mainform.h src/navfocus.h src/navinput.h
 OBJECTS := $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(SOURCES))
 
 SDK_INCLUDES := -isystem $(PALMOS_SDK)/include \
@@ -64,13 +64,15 @@ check: build test sync-test
 install: build check-pilot-xfer
 	"$(PILOT_XFER)" -p "$(PILOT_PORT)" $(PILOT_INSTALL_ARGS) -i "$(abspath $(PRC))"
 
-test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db $(BUILD_DIR)/test_alerts $(BUILD_DIR)/test_navigation $(BUILD_DIR)/test_find $(BUILD_DIR)/test_navstate
+test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db $(BUILD_DIR)/test_alerts $(BUILD_DIR)/test_navigation $(BUILD_DIR)/test_find $(BUILD_DIR)/test_navstate $(BUILD_DIR)/test_linkcursor $(BUILD_DIR)/test_navinput
 	./$(BUILD_DIR)/test_engine tests/contract/canonical_cases.tsv
 	./$(BUILD_DIR)/test_db
 	./$(BUILD_DIR)/test_alerts
 	./$(BUILD_DIR)/test_navigation
 	./$(BUILD_DIR)/test_find
 	./$(BUILD_DIR)/test_navstate
+	./$(BUILD_DIR)/test_linkcursor
+	./$(BUILD_DIR)/test_navinput
 	$(PYTHON) -m unittest discover -s tools -p 'test_*.py'
 
 sync-test:
@@ -114,9 +116,9 @@ $(BUILD_DIR)/version.rcp: VERSION | $(BUILD_DIR)
 $(BUILD_DIR)/app_all.rcp: src/app.rcp $(BUILD_DIR)/version.rcp | $(BUILD_DIR)
 	cat src/app.rcp $(BUILD_DIR)/version.rcp > $@
 
-$(RESOURCE_STAMP): $(BUILD_DIR)/app_all.rcp src/app.h tools/check_layout.py | $(BUILD_DIR) check-tools
+$(RESOURCE_STAMP): $(BUILD_DIR)/app_all.rcp src/app.h src/nav_ids.h tools/check_layout.py | $(BUILD_DIR) check-tools
 	@rm -f $(BUILD_DIR)/*.bin $(RESOURCE_IDS)
-	@"$(PILRC)" -H $(RESOURCE_IDS) -o $(BUILD_DIR) $(BUILD_DIR)/app_all.rcp > $(BUILD_DIR)/pilrc.log 2>&1 || { cat $(BUILD_DIR)/pilrc.log >&2; exit 1; }
+	@"$(PILRC)" -I src -H $(RESOURCE_IDS) -o $(BUILD_DIR) $(BUILD_DIR)/app_all.rcp > $(BUILD_DIR)/pilrc.log 2>&1 || { cat $(BUILD_DIR)/pilrc.log >&2; exit 1; }
 	@if grep -Ei 'warning|error' $(BUILD_DIR)/pilrc.log >/dev/null; then cat $(BUILD_DIR)/pilrc.log >&2; echo "resource compiler warnings are fatal" >&2; exit 1; fi
 	@touch $@
 
@@ -132,22 +134,28 @@ $(PRC): $(ELF) $(RESOURCE_STAMP) | check-tools
 	cd $(BUILD_DIR) && "$(BUILD_PRC)" $(APP_NAME).prc "$(APP_NAME)" $(APP_CREATOR) *.grc *.bin
 	@test -f $@
 
-$(BUILD_DIR)/test_engine: tests/host/test_engine.c tests/host/PalmOS.h src/engine.c src/engine.h src/app.h src/ps_types.h src/db.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_engine: tests/host/test_engine.c tests/host/PalmOS.h src/engine.c src/engine.h src/app.h src/ps_types.h src/nav_ids.h src/db.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc $< src/engine.c -o $@
 
-$(BUILD_DIR)/test_db: tests/host/test_db.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/db.c src/engine.c src/db.h src/engine.h src/app.h src/ps_types.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_db: tests/host/test_db.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/db.c src/engine.c src/db.h src/engine.h src/app.h src/ps_types.h src/nav_ids.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc tests/host/test_db.c tests/host/fake_dm.c src/db.c src/engine.c -o $@
 
-$(BUILD_DIR)/test_alerts: tests/host/test_alerts.c src/alerts.c src/alerts.h src/app.h src/ps_types.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_alerts: tests/host/test_alerts.c src/alerts.c src/alerts.h src/app.h src/ps_types.h src/nav_ids.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc tests/host/test_alerts.c src/alerts.c -o $@
 
-$(BUILD_DIR)/test_navigation: tests/host/test_navigation.c src/navigation.c src/navigation.h src/app.h src/ps_types.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_navigation: tests/host/test_navigation.c src/navigation.c src/navigation.h src/app.h src/ps_types.h src/nav_ids.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc tests/host/test_navigation.c src/navigation.c -o $@
 
-$(BUILD_DIR)/test_find: tests/host/test_find.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/find.c src/find.h src/db.c src/db.h src/engine.c src/engine.h src/app.h src/ps_types.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_find: tests/host/test_find.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/find.c src/find.h src/db.c src/db.h src/engine.c src/engine.h src/app.h src/ps_types.h src/nav_ids.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc tests/host/test_find.c tests/host/fake_dm.c src/find.c src/db.c src/engine.c -o $@
-$(BUILD_DIR)/test_navstate: tests/host/test_navstate.c tests/host/PalmOS.h src/navstate.c src/navstate.h src/engine.c src/engine.h src/app.h src/ps_types.h src/db.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_navstate: tests/host/test_navstate.c tests/host/PalmOS.h src/navstate.c src/navstate.h src/engine.c src/engine.h src/app.h src/ps_types.h src/nav_ids.h src/db.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc tests/host/test_navstate.c src/navstate.c src/engine.c -o $@
+
+$(BUILD_DIR)/test_linkcursor: tests/host/test_linkcursor.c src/linkcursor.c src/linkcursor.h src/engine.h src/app.h src/ps_types.h src/nav_ids.h | $(BUILD_DIR)
+	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc $< src/linkcursor.c -o $@
+
+$(BUILD_DIR)/test_navinput: tests/host/test_navinput.c src/navinput.c src/navinput.h src/app.h src/ps_types.h src/nav_ids.h | $(BUILD_DIR)
+	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc $< src/navinput.c -o $@
 
 emulate run: build check-emulator
 	"$(EMULATOR)" $(EMU_ARGS) $(if $(ROM_IMAGE),-rom "$(ROM_IMAGE)",) -load_apps "$(abspath $(PRC))" -run_app "$(APP_NAME)"

@@ -207,6 +207,59 @@ static void test_links(void)
     assert(StrCompare(links[1], "Bob") == 0);
 }
 
+static void test_link_spans(void)
+{
+    PSLinkSpan spans[4];
+    Char body[] = "See [[Alice]] and [[bob]]";
+
+    assert(PSEngCollectLinkSpans(body, spans, 4) == 2);
+    assert(spans[0].start == 4 && spans[0].end == 13);
+    assert(spans[1].start == 18 && spans[1].end == 25);
+
+    /* repeats included, in text order */
+    assert(PSEngCollectLinkSpans("[[Alice]] [[alice]] [[Bob]]", spans, 4) == 3);
+    assert(spans[0].start == 0 && spans[1].start == 10 && spans[2].start == 20);
+
+    /* invalid forms skipped; nested inner link found */
+    assert(PSEngCollectLinkSpans("[[]] [[  ]] [[a\nb]]", spans, 4) == 0);
+    assert(PSEngCollectLinkSpans("[[a[[b]]", spans, 4) == 1);
+    assert(spans[0].start == 3 && spans[0].end == 8);
+    assert(PSEngCollectLinkSpans("[[  Alice  ]]", spans, 4) == 1);
+    assert(PSEngCollectLinkSpans(body, spans, 1) == 1); /* cap */
+}
+
+static void test_link_span_target(void)
+{
+    const Char *body = "See [[Alice]] and [[  bob  ]]";
+    const Char *bracketBody = "[[[foo]]";
+    PSLinkSpan spans[4];
+    PSLinkSpan bad;
+    Char target[PS_TITLE_MAX + 1];
+
+    assert(PSEngCollectLinkSpans(body, spans, 4) == 2);
+    assert(PSEngLinkSpanTarget(body, &spans[0], target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Alice") == 0);
+    assert(PSEngLinkSpanTarget(body, &spans[1], target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "bob") == 0);
+
+    /* A title that starts with '[' must be extracted from the selected span. */
+    assert(PSEngCollectLinkSpans(bracketBody, spans, 4) == 1);
+    assert(spans[0].start == 0 && spans[0].end == 8);
+    assert(PSEngLinkSpanTarget(bracketBody, &spans[0], target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "[foo") == 0);
+    assert(PSEngLinkAtPosition(bracketBody, 2, target, sizeof(target)) == PS_ERR_NO_LINK);
+
+    bad.start = 0;
+    bad.end = 999;
+    assert(PSEngLinkSpanTarget(body, &bad, target, sizeof(target)) == PS_ERR_NO_LINK);
+    bad.start = 6;
+    bad.end = 4;
+    assert(PSEngLinkSpanTarget(body, &bad, target, sizeof(target)) == PS_ERR_NO_LINK);
+    bad.start = 0;
+    bad.end = 4;
+    assert(PSEngLinkSpanTarget("[[]]", &bad, target, sizeof(target)) == PS_ERR_INVALID_LINK);
+}
+
 static void test_link_cursor_boundaries(void)
 {
     const Char *body = "[[Hello]]\n[[Another Note]]";
@@ -254,6 +307,8 @@ int main(int argc, char **argv)
     }
     test_validate();
     test_links();
+    test_link_spans();
+    test_link_span_target();
     test_link_cursor_boundaries();
     test_resolve();
     puts("engine tests passed");

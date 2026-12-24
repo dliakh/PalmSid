@@ -1,5 +1,6 @@
 #include <PalmOS.h>
 #include "app.h"
+#include "engine.h"
 #include "canonicalize.h"
 #include "db.h"
 
@@ -153,6 +154,28 @@ Err PSEngLinkAtPosition(const Char *body, UInt16 position, Char *targetBuf, UInt
     return PSEngValidateTitle(targetBuf);
 }
 
+Err PSEngLinkSpanTarget(const Char *body, const PSLinkSpan *spanP,
+    Char *targetBuf, UInt16 targetCap)
+{
+    UInt16 bodyLength;
+
+    if (body == NULL || spanP == NULL || targetBuf == NULL || targetCap == 0) {
+        return PS_ERR_BAD_TITLE;
+    }
+    bodyLength = (UInt16)StrLen(body);
+    if (spanP->start > spanP->end || spanP->end > bodyLength ||
+        (UInt16)(spanP->end - spanP->start) < 4 ||
+        body[spanP->start] != '[' || body[spanP->start + 1] != '[' ||
+        body[spanP->end - 2] != ']' || body[spanP->end - 1] != ']') {
+        return PS_ERR_NO_LINK;
+    }
+    if (PSEngTrimCopy(body + spanP->start + 2,
+            (UInt16)(spanP->end - spanP->start - 4), targetBuf, targetCap) == 0) {
+        return PS_ERR_INVALID_LINK;
+    }
+    return PSEngValidateTitle(targetBuf);
+}
+
 UInt16 PSEngCollectLinks(const Char *body, Char links[][PS_TITLE_MAX + 1], UInt16 maxLinks)
 {
     UInt16 bodyLength;
@@ -190,6 +213,42 @@ UInt16 PSEngCollectLinks(const Char *body, Char links[][PS_TITLE_MAX + 1], UInt1
                         StrCopy(sLinkKeys[keyIndex], key);
                         count++;
                     }
+                }
+                index = end + 2;
+                continue;
+            }
+        }
+        index++;
+    }
+    return count;
+}
+
+UInt16 PSEngCollectLinkSpans(const Char *body, PSLinkSpan *spansP, UInt16 maxSpans)
+{
+    UInt16 bodyLength;
+    UInt16 index;
+    UInt16 end;
+    UInt16 count;
+    Char target[PS_TITLE_MAX + 1];
+
+    if (body == NULL || spansP == NULL || maxSpans == 0) {
+        return 0;
+    }
+    if (maxSpans > PS_MAX_LINK_SPANS) {
+        maxSpans = PS_MAX_LINK_SPANS;
+    }
+    bodyLength = (UInt16)StrLen(body);
+    count = 0;
+    index = 0;
+    while (index + 3 < bodyLength && count < maxSpans) {
+        if (body[index] == '[' && body[index + 1] == '[') {
+            if (PSEngFindClosing(body, bodyLength, index + 2, &end)) {
+                if (PSEngTrimCopy(body + index + 2, end - index - 2,
+                        target, sizeof(target)) != 0 &&
+                    PSEngValidateTitle(target) == errNone) {
+                    spansP[count].start = index;
+                    spansP[count].end = end + 2;
+                    count++;
                 }
                 index = end + 2;
                 continue;

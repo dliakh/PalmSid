@@ -1,4 +1,7 @@
 #include <PalmOS.h>
+#include "navkeys.h"
+#include "navfocus.h"
+#include "navinput.h"
 #include "mainform.h"
 
 #include "uistate.h"
@@ -7,6 +10,9 @@
 #include "noteform.h"
 #include "db.h"
 #include "resource_ids.h"
+
+static Boolean sObjectFocus = false;
+static UInt16 sFocusedObject = 0;
 
 static void PSDrawMainList(FormType *formP, ListType *listP)
 {
@@ -110,6 +116,27 @@ static void PSSelectMainRow(FormType *formP, ListType *listP, ScrollBarPtr barP,
     if (maxValue > 0) {
         SclDrawScrollBar(barP);
     }
+}
+
+static void PSMoveMainSelection(FormType *formP, ListType *listP,
+    ScrollBarPtr barP, Boolean upward)
+{
+    Int16 row;
+
+    if (gListCount == 0) {
+        return;
+    }
+    if (!gMainHasSelection) {
+        row = upward ? (Int16)(gListCount - 1) : 0;
+    } else {
+        row = PSFindMainRow(gMainSelectedIndex);
+        if (row < 0) {
+            row = upward ? (Int16)(gListCount - 1) : 0;
+        } else {
+            row = (Int16)(row + (upward ? -1 : 1));
+        }
+    }
+    PSSelectMainRow(formP, listP, barP, row);
 }
 
 static void PSSetMainScrollBarVisible(FormType *formP, Boolean visible)
@@ -261,6 +288,59 @@ void PSDeleteListSelection(void)
     PSRefreshMain();
 }
 
+static Boolean PSActivateMainControl(UInt16 controlID)
+{
+    EventType event;
+
+    MemSet(&event, sizeof(EventType), 0);
+    event.eType = ctlSelectEvent;
+    event.data.ctlSelect.controlID = controlID;
+    return PSMainFormHandleEvent(&event);
+}
+
+static Boolean PSActivateMainListRow(Int16 selection)
+{
+    EventType event;
+
+    MemSet(&event, sizeof(EventType), 0);
+    event.eType = lstSelectEvent;
+    event.data.lstSelect.selection = selection;
+    return PSMainFormHandleEvent(&event);
+}
+
+static void PSEnsureMainListSelection(FormType *formP)
+{
+    ListType *listP;
+    ScrollBarPtr barP;
+
+    if (gListCount == 0 || gMainHasSelection) {
+        return;
+    }
+    listP = (ListType *)PSObject(formP, MainNoteList);
+    barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
+    PSSelectMainRow(formP, listP, barP, 0);
+}
+
+static Boolean PSActivateMainFocused(void)
+{
+    Int16 row;
+
+    switch (sFocusedObject) {
+    case MainNoteList:
+        row = PSFindMainRow(gMainSelectedIndex);
+        if (row >= 0 && row < (Int16)gListCount) {
+            return PSActivateMainListRow(row);
+        }
+        return false;
+    case MainNewButton:
+        return PSActivateMainControl(MainNewButton);
+    case MainCategoryTrigger:
+        return PSActivateMainControl(MainCategoryTrigger);
+    default:
+        return false;
+    }
+}
+
 Boolean PSMainFormHandleEvent(EventType *eventP)
 {
     FormType *formP;
@@ -268,19 +348,58 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
     ScrollBarPtr barP;
     Int16 selection;
     Int16 newTop;
+    UInt16 focus;
     Boolean upward;
+    Boolean navEvent;
+    PSNavKey navKey;
 
     switch (eventP->eType) {
     case frmOpenEvent:
+        sObjectFocus = false;
+        sFocusedObject = 0;
         formP = FrmGetActiveForm();
         FrmDrawForm(formP);
         PSRefreshMain();
+        if (gMainHasSelection) {
+            if (PSNavFocusObject(formP, MainNoteList)) {
+                sObjectFocus = true;
+                sFocusedObject = MainNoteList;
+            }
+        }
         return true;
     case frmUpdateEvent:
         formP = FrmGetActiveForm();
         FrmDrawForm(formP);
         PSRefreshMain();
         return true;
+    case frmObjectFocusTakeEvent:
+        if (eventP->data.frmObjectFocusTake.formID == MainForm) {
+            sObjectFocus = true;
+            sFocusedObject = eventP->data.frmObjectFocusTake.objectID;
+            if (sFocusedObject == MainNoteList) {
+                formP = FrmGetActiveForm();
+                PSEnsureMainListSelection(formP);
+            }
+        }
+        return false;
+    case frmObjectFocusLostEvent:
+        if (eventP->data.frmObjectFocusLost.formID != MainForm ||
+            !sObjectFocus ||
+            eventP->data.frmObjectFocusLost.objectID != sFocusedObject) {
+            return false;
+        }
+        formP = FrmGetFormPtr(MainForm);
+        if (formP != NULL && FrmGetActiveFormID() == MainForm) {
+            focus = FrmGetFocus(formP);
+            if (focus != noFocus &&
+                focus == FrmGetObjectIndex(formP,
+                    eventP->data.frmObjectFocusLost.objectID)) {
+                return false;
+            }
+        }
+        sObjectFocus = false;
+        sFocusedObject = 0;
+        return false;
     case ctlSelectEvent:
         switch (eventP->data.ctlSelect.controlID) {
         case MainNewButton:
@@ -300,6 +419,39 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         }
         return true;
     case keyDownEvent:
+        navKey = PSNavDecodeKey((UInt16)eventP->data.keyDown.chr,
+            eventP->data.keyDown.keyCode, eventP->data.keyDown.modifiers);
+        navEvent = PSNavIsNavEvent((UInt16)eventP->data.keyDown.chr,
+            eventP->data.keyDown.keyCode, eventP->data.keyDown.modifiers);
+        if (!sObjectFocus && navKey == PS_NAV_KEY_CENTER) {
+            formP = FrmGetActiveForm();
+            if (PSNavFocusObject(formP, MainNoteList)) {
+                sObjectFocus = true;
+                sFocusedObject = MainNoteList;
+                PSEnsureMainListSelection(formP);
+                return true;
+            }
+            break;
+        }
+        if (sObjectFocus && navKey == PS_NAV_KEY_CENTER) {
+            return PSActivateMainFocused();
+        }
+        if (sObjectFocus && sFocusedObject == MainNoteList &&
+            (navKey == PS_NAV_KEY_UP || navKey == PS_NAV_KEY_DOWN)) {
+            formP = FrmGetActiveForm();
+            listP = (ListType *)PSObject(formP, MainNoteList);
+            barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
+            PSMoveMainSelection(formP, listP, barP, navKey == PS_NAV_KEY_UP);
+            return true;
+        }
+        if (sObjectFocus && navEvent) {
+            break;
+        }
+        if (!sObjectFocus && navEvent &&
+            (navKey == PS_NAV_KEY_LEFT || navKey == PS_NAV_KEY_RIGHT ||
+            navKey == PS_NAV_KEY_NONE)) {
+            return true;
+        }
         if (eventP->data.keyDown.chr != vchrPageUp &&
             eventP->data.keyDown.chr != vchrPageDown &&
             eventP->data.keyDown.chr != chrUpArrow &&
