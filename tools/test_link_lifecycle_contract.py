@@ -81,6 +81,9 @@ class LinkLifecycleContractTests(unittest.TestCase):
         self.assertRegex(text, r'#\s*include\s*["<]noteform\.h[">]')
         body = function_body(NOTESESSION, "PSPopulateNoteForm")
         self.assertIn("PSNoteResetLinkCursor(", body)
+        self.assertIn("FrmSetFocus(", body)
+        self.assertLess(body.find("FrmSetFocus("),
+                        body.find("FldDrawField(bodyP)"))
 
     def test_note_reset_clears_cursor_selection_and_focus(self):
         body = function_body(NOTEFORM, "PSNoteResetLinkCursor")
@@ -88,8 +91,8 @@ class LinkLifecycleContractTests(unittest.TestCase):
         self.assertIn("sLinkSpanCount = 0", body)
         self.assertIn("FrmGetFormPtr(NoteForm)", body)
         self.assertIn("FldSetSelection(", body)
-        self.assertIn("sObjectFocus", body)
-        self.assertIn("sFocusedObject = NoteBodyField", body)
+        self.assertIn("sObjectFocus = false", body)
+        self.assertIn("sFocusedObject = 0", body)
         header = strip_comments(NOTEFORM_H.read_text(encoding="utf-8"))
         self.assertRegex(
             header, r"\bvoid\s+PSNoteResetLinkCursor\s*\(\s*void\s*\)\s*;"

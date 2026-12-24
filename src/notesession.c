@@ -28,15 +28,15 @@ void PSPopulateNoteForm(FormType *formP)
     PSSetField(titleP, gTitle, sizeof(gTitle));
     PSSetField(bodyP, gBody, sizeof(gBody));
     FldSetInsPtPosition(bodyP, 0);
+    if (FrmGetFocus(formP) != FrmGetObjectIndex(formP, NoteBodyField)) {
+        FrmSetFocus(formP, FrmGetObjectIndex(formP, NoteBodyField));
+    }
     FldDrawField(titleP);
     FldDrawField(bodyP);
     PSSetCategoryTriggerLabel(formP, NoteCategoryTrigger, gNoteCategory, gNoteCategoryName);
     WinDrawLine(PS_SEPARATOR_X1, PS_SEPARATOR_Y, PS_SEPARATOR_X2, PS_SEPARATOR_Y);
     PSUpdateBodyScrollBar(bodyP, barP);
     SclDrawScrollBar(barP);
-    if (FrmGetFocus(formP) != FrmGetObjectIndex(formP, NoteBodyField)) {
-        FrmSetFocus(formP, FrmGetObjectIndex(formP, NoteBodyField));
-    }
 }
 
 Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)

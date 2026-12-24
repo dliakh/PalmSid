@@ -218,6 +218,8 @@ void PSNoteResetLinkCursor(void)
 
     PSLinkCursorReset(&sLinkCursor);
     sLinkSpanCount = 0;
+    sObjectFocus = false;
+    sFocusedObject = 0;
     formP = FrmGetFormPtr(NoteForm);
     if (formP != NULL) {
         bodyP = (FieldType *)PSObject(formP, NoteBodyField);
@@ -225,9 +227,6 @@ void PSNoteResetLinkCursor(void)
             FldSetSelection(bodyP, 0, 0);
             InsPtEnable(true);
         }
-    }
-    if (sObjectFocus) {
-        sFocusedObject = NoteBodyField;
     }
 }
 
