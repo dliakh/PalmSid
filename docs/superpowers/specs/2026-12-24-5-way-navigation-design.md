@@ -24,9 +24,10 @@ hijacking of user-assigned hardware application buttons.
 - Center enters object focus mode on the main forms and activates the focused
   control, list row, or field.
 - In the note body field, Center enters a link-cursor interaction mode when
-  the note contains links: Left/Right cycle through links, Center follows the
-  selected link, and Up/Down continue to page or scroll the note text while
-  keeping the highlighted link visible.
+  the note contains links: Up/Down cycle through links in reading order
+  (auto-scrolling the selected link into view) and Center follows the
+  selected link. Left/Right are reserved/unassigned in link-cursor mode for
+  future back navigation.
 - Keep Palm OS 3.5 as the minimum runtime version and keep the existing
   68k SDK 3.5-compatible build working.
 
@@ -37,10 +38,11 @@ hijacking of user-assigned hardware application buttons.
   to the OS and the user's Button Preferences. Consuming them is what causes
   the erratic behavior seen in other apps: pressing a button sometimes
   triggers an app action and sometimes launches the assigned application.
-- No overloading of Left/Right for link-history back/forward navigation.
-  PalmSid has a 16-level back stack and no forward stack; overloading
-  Left/Right would also collide with horizontal focus movement in object
-  focus mode.
+- No link-history back/forward navigation in this milestone. Left/Right are
+  unassigned no-ops in link-cursor mode; a future milestone may use Left to
+  move back through the 16-level link-follow history and then to the note
+  list (see `docs/plans/2026-12-24-link-cursor-left-back-future-milestone.md`).
+  No forward stack is planned.
 - No new minimum OS requirement, no change to the database schema or desktop
   sync, and no replacement of the existing stylus/tap workflows.
 - No 5-way-only text editing of a body that contains links: entering text on
@@ -116,10 +118,13 @@ hijacking of user-assigned hardware application buttons.
 
 ### `NoteForm`
 
-- Starts in application focus mode. Up/Down keep the current body paging /
-  line scrolling.
-- Center enters object focus mode, with initial focus on `NoteBodyField`
-  specified by the form's `fnav` resource.
+- Starts in application focus mode. Up/Down before entering object focus keep
+  the current body paging / line scrolling.
+- Center enters object focus mode with initial focus on `NoteBodyField`; on
+  devices such as the Tungsten E where legacy palmOne Navigator has no
+  system focus API, the first Center on a freshly opened note also activates
+  the body in the same press (link cursor if links exist, otherwise text
+  editing) so the user does not need an extra Center press.
 - `fnav` order covers `NoteCategoryTrigger`, `NoteTitleField`,
   `NoteBodyField`, `NoteDoneCommand`, `NoteLinkButton`, `NoteBackButton`.
   Left/Right on the bottom row cycle Done, Link, Back; Up from the bottom
@@ -129,6 +134,12 @@ hijacking of user-assigned hardware application buttons.
 - Center on `NoteTitleField` enters normal text editing (insertion point).
 - Center on `NoteBodyField` enters the link-cursor interaction mode if the
   note has links, or normal text editing if it has none.
+- After following a link, link-cursor mode is cleared but object focus is
+  retained on `NoteBodyField` for the newly loaded note, so the next Center
+  immediately enters link-cursor mode/edit mode rather than requiring an
+  extra focus-establishing press.
+- When returning to `MainForm` with an existing note selection, focus is
+  restored on `MainNoteList` so Center opens the selected note immediately.
 
 ### Note body link cursor
 
@@ -142,15 +153,20 @@ hijacking of user-assigned hardware application buttons.
 - On entering link-cursor mode, select the link nearest the current insert
   point / scroll position (first link as a simple default). Draw a visible
   highlight or focus frame around that link's text bounds.
-- Left/Right cycle through the occurrences (non-wrapping, consistent with
-  guideline horizontal focus behavior); redraw the highlight and scroll the
-  body if needed so the selected link stays in view.
+- Up/Down cycle through the occurrences in body reading order (non-wrapping:
+  Up at the first link and Down at the last link consume the key without
+  moving); redraw the highlight and scroll the body so the selected link
+  stays in view.
+- Left/Right are unassigned no-ops in link-cursor mode (consumed without
+  moving focus or changing selection) and are reserved for future
+  link-history/back navigation.
 - Center follows the selected link using the existing `PSFollowLink` path,
   which saves the current note and pushes history before loading the target.
-- Up/Down keep paging/scrolling the body while link-cursor mode is active,
-  updating the highlight position with the scrolled text.
-- Tapping the body with the stylus exits link-cursor mode and gives the
-  normal text insertion point; no menu command is added for switching modes.
+- While link-cursor mode is active, Up/Down no longer page/scroll the body;
+  dedicated page keys (where available) still scroll the body and update the
+  highlight. Tapping the body with the stylus exits link-cursor mode and
+  restores normal text editing/page-scrolling; no menu command is added for
+  switching modes.
 - Link-cursor state is cleared on form open/goto, after following a link,
   on Done/Back, on delete, and when leaving link-cursor mode (e.g. moving
   focus to another control or tapping to edit).
@@ -180,12 +196,16 @@ To avoid conflicts between paging and vertical focus movement:
 - With object focus mode on, Up/Down move focus along the `fnav` vertical
   order, except when the focused object is in a content interaction mode:
   `MainNoteList` moves its row highlight in sync with `gMainHasSelection`,
-  and `NoteBodyField` in link-cursor mode pages/scrolls the body.
+  and `NoteBodyField` in link-cursor mode moves the link selection to the
+  previous/next occurrence (auto-scrolling the highlighted link into view).
 - On buttons and triggers, Up/Down always move focus vertically via `fnav`.
 
 ### Visual treatment
 
-- Standard UI objects use the OS focus rings enabled by `fnav`.
+- Standard UI objects use the OS focus rings enabled by `fnav` on OS
+  versions that expose the navigation focus API. On legacy palmOne Navigator
+  v1 devices without that API (Tungsten E), the app tracks object focus and
+  uses the existing list selection/highlight indicators.
 - The link cursor uses a similar frame/highlight drawn around the `[[link]]`
   span in `NoteBodyField`, erased and redrawn on scroll, field change, and
   `frmUpdateEvent` so no stale highlight remains.
@@ -196,11 +216,18 @@ To avoid conflicts between paging and vertical focus movement:
   compilation against SDK 3.5; no new calls are made unconditionally that
   would fail to link or crash on 3.5.
 - `fnav` resources are inert on OS 3.5.
-- Runtime feature detection distinguishes palmOne Navigator v1
-  (`HsNavObjectTakeFocus`) from ACCESS Navigation API v1/v2
-  (`FrmNavObjectTakeFocus`) and from devices without 5-way support; the
-  no-support branch does nothing. Follow the fallback in Approaches if the
-  syscall declarations are not reliable.
+- Runtime feature detection selects the navigation backend: `hsEx` feature
+  14 version 1 uses the HsNav trap (`0xA349` selector `0xB7`), `hsEx` version
+  >= 2 or `sysFtrNumFiveWayNavVersion` (`32`) uses the FrmNav trap (`0xA46F`
+  selector `0xA`), and legacy palmOne Navigator v1 (`'fway'` feature,
+  Tungsten E class) uses a synthesized `frmObjectFocusTakeEvent` because
+  neither trap module is present and calling them raises `Sys 0505`. Devices
+  without 5-way support do nothing.
+- Legacy palmOne events are decoded in `src/navinput.c`: Center/Left/Right
+  arrive as `vchrNavChange` (`0x0503`) with button press/repeat/release state
+  in `keyCode` bits, and Up/Down use `vchrPageUp`/`vchrPageDown` with
+  navigation bits in application focus mode. Handspring/ACCESS `vchrRocker*`
+  events remain supported.
 
 ## Verification
 
@@ -208,12 +235,12 @@ To avoid conflicts between paging and vertical focus movement:
   the existing toolchain.
 - New contract tests in `tools/` covering the `fnav` resources and rocker
   key handling; host unit tests for the extracted pure link-occurrence
-  scanner and link-cursor logic.
-- Emulator smoke test in POSE64 with a Tungsten E or other 5-way ROM, and
-  on a Palm OS 3.5 ROM to confirm no regressions or missing-syscall errors.
-- On-device verification on a Tungsten E for focus ring appearance, link
-  cursor drawing and redraw, and Center button behavior (including held
-  Center if applicable).
+  scanner, link-cursor logic, and palmOne/Handspring event decoder.
+- Emulator smoke test in POSE64 on a Palm OS 3.5 ROM to confirm no
+  regressions or missing-syscall errors (POSE64 does not emulate ARM
+  Tungsten E hardware/ROMs).
+- On-device verification on a Tungsten E for navigation focus/selection,
+  link cursor drawing and redraw, and Center/Up/Down behavior.
 
 ## Left to the builder
 

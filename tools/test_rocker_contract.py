@@ -228,7 +228,6 @@ class NoteFormRockerContractTests(unittest.TestCase):
         for condition in left_right_conditions:
             self.assertIn("sLinkCursor.active", condition,
                           "Left/Right must require link-cursor mode")
-        self.assertIn("PSLinkCursorStep", section)
         up_down_conditions = [
             c for c in conditions
             if ("PS_NAV_KEY_UP" in c or "PS_NAV_KEY_DOWN" in c)
@@ -239,6 +238,14 @@ class NoteFormRockerContractTests(unittest.TestCase):
         for condition in up_down_conditions:
             self.assertIn("sLinkCursor.active", condition,
                           "Up/Down in link mode must require link-cursor mode")
+        up_index = section.find("PS_NAV_KEY_UP")
+        left_index = section.find("PS_NAV_KEY_LEFT")
+        step_index = section.find("PSLinkCursorStep")
+        self.assertGreater(step_index, up_index,
+                           "Up/Down must step the link cursor")
+        self.assertLess(step_index, left_index,
+                        "Left/Right must not step the link cursor")
+        self.assertIn("PSScrollToLinkCursor", section)
         self.assertIn("PSScrollBodyByLines", section)
 
     def test_activate_link_cursor_collects_spans_and_edits_without_links(self):

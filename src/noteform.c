@@ -742,18 +742,18 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
             return PSActivateNoteFocused(formP);
         }
         if (sLinkCursor.active &&
-            (navKey == PS_NAV_KEY_LEFT || navKey == PS_NAV_KEY_RIGHT)) {
-            step = (Int16)(navKey == PS_NAV_KEY_LEFT ? -1 : 1);
+            (navKey == PS_NAV_KEY_UP || navKey == PS_NAV_KEY_DOWN)) {
+            step = (Int16)(navKey == PS_NAV_KEY_UP ? -1 : 1);
             if (PSLinkCursorStep(&sLinkCursor, step)) {
                 PSScrollToLinkCursor(formP, bodyP, barP);
             }
             return true;
         }
         if (sLinkCursor.active &&
-            (navKey == PS_NAV_KEY_UP || navKey == PS_NAV_KEY_DOWN)) {
-            PSScrollBodyByLines(bodyP, barP,
-                navKey == PS_NAV_KEY_UP ? (Int16)(-pageLines) : pageLines);
-            PSDrawLinkHighlight(formP, bodyP);
+            (navKey == PS_NAV_KEY_LEFT || navKey == PS_NAV_KEY_RIGHT)) {
+            return true;
+        }
+        if (sLinkCursor.active && navEvent) {
             return true;
         }
         if (sObjectFocus && navEvent) {
@@ -766,16 +766,22 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
         }
         switch (eventP->data.keyDown.chr) {
         case chrUpArrow:
-            PSScrollBodyByLines(bodyP, barP, -1);
             if (sLinkCursor.active) {
-                PSDrawLinkHighlight(formP, bodyP);
+                if (PSLinkCursorStep(&sLinkCursor, -1)) {
+                    PSScrollToLinkCursor(formP, bodyP, barP);
+                }
+                return true;
             }
+            PSScrollBodyByLines(bodyP, barP, -1);
             return true;
         case chrDownArrow:
-            PSScrollBodyByLines(bodyP, barP, 1);
             if (sLinkCursor.active) {
-                PSDrawLinkHighlight(formP, bodyP);
+                if (PSLinkCursorStep(&sLinkCursor, 1)) {
+                    PSScrollToLinkCursor(formP, bodyP, barP);
+                }
+                return true;
             }
+            PSScrollBodyByLines(bodyP, barP, 1);
             return true;
         case vchrPageUp:
             PSScrollBodyByLines(bodyP, barP, (Int16)(-pageLines));
