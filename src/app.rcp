@@ -1,3 +1,5 @@
+#include "nav_ids.h"
+
 CATEGORIES ID 1000 "Unfiled"
 
 MENU ID AppMenu
@@ -193,3 +195,38 @@ BEGIN
   MESSAGE "PalmSid - wikilink notes for Palm OS."
   BUTTONS "OK"
 END
+
+NAVIGATION ID MainForm
+  INITIALSTATE kFrmNavHeaderFlagsAppFocusStartState
+  INITIALOBJECTID MainNoteList
+  NAVIGATIONMAP
+    ROW MainCategoryTrigger
+    ROW MainNoteList
+    ROW MainNewButton
+  END
+
+NAVIGATION ID NoteForm
+  INITIALSTATE kFrmNavHeaderFlagsAppFocusStartState
+  INITIALOBJECTID NoteBodyField
+  NAVIGATIONMAP
+    ROW NoteCategoryTrigger
+    ROW NoteTitleField
+    ROW NoteBodyField
+    ROW NoteDoneCommand NoteLinkButton NoteBackButton
+  END
+
+NAVIGATION ID LinkForm
+  INITIALSTATE kFrmNavHeaderFlagsObjectFocusStartState
+  INITIALOBJECTID LinkList
+  NAVIGATIONMAP
+    ROW LinkList
+    ROW LinkOpenButton LinkCancelButton
+  END
+
+NAVIGATION ID InsertLinkForm
+  INITIALSTATE kFrmNavHeaderFlagsObjectFocusStartState
+  INITIALOBJECTID InsertLinkList
+  NAVIGATIONMAP
+    ROW InsertLinkList
+    ROW InsertLinkSelectButton InsertLinkCancelButton
+  END

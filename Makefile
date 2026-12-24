@@ -114,9 +114,9 @@ $(BUILD_DIR)/version.rcp: VERSION | $(BUILD_DIR)
 $(BUILD_DIR)/app_all.rcp: src/app.rcp $(BUILD_DIR)/version.rcp | $(BUILD_DIR)
 	cat src/app.rcp $(BUILD_DIR)/version.rcp > $@
 
-$(RESOURCE_STAMP): $(BUILD_DIR)/app_all.rcp src/app.h tools/check_layout.py | $(BUILD_DIR) check-tools
+$(RESOURCE_STAMP): $(BUILD_DIR)/app_all.rcp src/app.h src/nav_ids.h tools/check_layout.py | $(BUILD_DIR) check-tools
 	@rm -f $(BUILD_DIR)/*.bin $(RESOURCE_IDS)
-	@"$(PILRC)" -H $(RESOURCE_IDS) -o $(BUILD_DIR) $(BUILD_DIR)/app_all.rcp > $(BUILD_DIR)/pilrc.log 2>&1 || { cat $(BUILD_DIR)/pilrc.log >&2; exit 1; }
+	@"$(PILRC)" -I src -H $(RESOURCE_IDS) -o $(BUILD_DIR) $(BUILD_DIR)/app_all.rcp > $(BUILD_DIR)/pilrc.log 2>&1 || { cat $(BUILD_DIR)/pilrc.log >&2; exit 1; }
 	@if grep -Ei 'warning|error' $(BUILD_DIR)/pilrc.log >/dev/null; then cat $(BUILD_DIR)/pilrc.log >&2; echo "resource compiler warnings are fatal" >&2; exit 1; fi
 	@touch $@
 

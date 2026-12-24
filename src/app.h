@@ -5,6 +5,7 @@
 #include "errors.h"
 #include "schema.h"
 #include "ui.h"
+#include "nav_ids.h"
 
 /* Cross-module runtime limits. */
 
