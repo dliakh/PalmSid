@@ -2,7 +2,7 @@
 
 **Project:** PalmSid v0.4.0 (Palm OS 3.5 note-taking app + Obsidian sync)
 **Audit scope:** device app UI and internals vs official PalmSource guidelines
-**Checklist:** [`palmos-guidelines-checklist.md`](palmos-guidelines-checklist.md) (40 rules, sections A–G)
+**Checklist:** [`palmos-guidelines-checklist.md`](palmos-guidelines-checklist.md) (45 rules, sections A–G)
 **Branch:** `docs/palmos-guidelines-checklist`
 
 ## Method
@@ -26,8 +26,9 @@
 
 **Emulator pass not performed:** no `pose64`/`mu78` and no ROM image on
 this machine (Palm OS ROMs are proprietary dumps; Homebrew has no emulator
-formula). Six rules remain `CHECK` pending an emulator run (A5 visual, D4,
-F10, F11, G2, and a final B4 look). Options: build
+formula). Four rules remain `CHECK` pending an emulator run (D4, F10, F11,
+G2); the pass should also visually confirm the two open FAILs (A5, B4).
+Options: build
 [`clintonthegeek/pose64`](https://github.com/clintonthegeek/pose64)
 (Qt6/amd64 port, GPLv3), use the **Mu** LibRetro core (runs OS 4 games well),
 or CloudpilotEmu (web-based). A ROM image must be sourced separately.
@@ -36,16 +37,16 @@ or CloudpilotEmu (web-based). A ROM image must be sourced separately.
 
 | Section | Rules | PASS | FIXED | FAIL (open) | CHECK | N/A |
 |---|---|---|---|---|---|---|
-| A. Fitting In | 6 | 3 | 1 | 1 (A5) | 0 | 0 |
-| B. Forms/dialogs | 7 | 5 | 0 | 1 (B4) | 0 | 0 |
-| C. Menus/commands | 5 | 3 | 1 (C2) | 0 | 0 | 0 |
+| A. Fitting In | 6 | 4 | 1 (A3) | 1 (A5) | 0 | 0 |
+| B. Forms/dialogs | 7 | 6 | 0 | 1 (B4) | 0 | 0 |
+| C. Menus/commands | 5 | 4 | 1 (C2) | 0 | 0 | 0 |
 | D. Lists/fields | 4 | 3 | 0 | 0 | 1 (D4) | 0 |
 | E. Scrolling | 6 | 6 | 0 | 0 | 0 | 0 |
-| F. Internals | 12 | 9 | 0 | 0 | 2 (F10, F11) | 1 |
-| G. Design principles | 5 | 3 | 0 | 0 | 1 (G2) | 1 |
-| **Total** | **45 verdicts** | **32** | **2** | **2** | **5** | **1** |
+| F. Internals | 12 | 9 | 0 | 0 | 2 (F10, F11) | 1 (F6) |
+| G. Design principles | 5 | 3 | 0 | 0 | 1 (G2) | 1 (G4) |
+| **Total** | **45** | **35** | **2** | **2** | **4** | **2** |
 
-*(40 rules; F9 reworded during the audit — see below.)*
+*(F9 reworded during the audit — see below.)*
 
 ## Defects found and fixed on this branch
 
