@@ -333,6 +333,7 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
     ScrollBarPtr barP;
     Int16 selection;
     Int16 newTop;
+    UInt16 focus;
     Boolean upward;
 
     switch (eventP->eType) {
@@ -362,10 +363,22 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         }
         return false;
     case frmObjectFocusLostEvent:
-        if (eventP->data.frmObjectFocusLost.formID == MainForm) {
-            sObjectFocus = false;
-            sFocusedObject = 0;
+        if (eventP->data.frmObjectFocusLost.formID != MainForm ||
+            !sObjectFocus ||
+            eventP->data.frmObjectFocusLost.objectID != sFocusedObject) {
+            return false;
         }
+        formP = FrmGetFormPtr(MainForm);
+        if (formP != NULL && FrmGetActiveFormID() == MainForm) {
+            focus = FrmGetFocus(formP);
+            if (focus != noFocus &&
+                focus == FrmGetObjectIndex(formP,
+                    eventP->data.frmObjectFocusLost.objectID)) {
+                return false;
+            }
+        }
+        sObjectFocus = false;
+        sFocusedObject = 0;
         return false;
     case ctlSelectEvent:
         switch (eventP->data.ctlSelect.controlID) {

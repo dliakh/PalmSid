@@ -147,6 +147,36 @@ class MainFormRockerContractTests(unittest.TestCase):
         body = function_body(MAINFORM, "PSActivateMainListRow")
         self.assertIn("lstSelectEvent", body)
 
+    def test_focus_take_records_object_and_lost_tracks_object_id(self):
+        body = function_body(MAINFORM, "PSMainFormHandleEvent")
+        take = event_section(
+            body, "frmObjectFocusTakeEvent", ["frmObjectFocusLostEvent"])
+        self.assertRegex(
+            take,
+            r"frmObjectFocusTake\.formID\s*==\s*MainForm",
+        )
+        self.assertIn("sObjectFocus = true", take)
+        self.assertIn("sFocusedObject = eventP->data.frmObjectFocusTake.objectID", take)
+        lost = event_section(
+            body, "frmObjectFocusLostEvent", ["ctlSelectEvent"])
+        conditions = if_conditions(lost)
+        self.assertTrue(
+            any(
+                "frmObjectFocusLost.formID" in c
+                and "MainForm" in c
+                and "frmObjectFocusLost.objectID" in c
+                and "sFocusedObject" in c
+                and "sObjectFocus" in c
+                for c in conditions
+            ),
+            "Lost must match formID and tracked objectID before clearing",
+        )
+        self.assertIn("FrmGetFocus", lost)
+        self.assertIn("FrmGetObjectIndex", lost)
+        clear = lost.find("sObjectFocus = false")
+        guard = lost.find("frmObjectFocusLost.objectID")
+        self.assertGreater(clear, guard)
+
 
 def event_section(body, case_label, next_labels):
     match = re.search(r"\bcase\s+" + re.escape(case_label) + r"\s*:", body)
@@ -218,15 +248,52 @@ class NoteFormRockerContractTests(unittest.TestCase):
         self.assertIn("FldSetSelection", highlight)
         self.assertIn("FldDrawField", highlight)
 
-    def test_follow_link_cursor_uses_link_at_position_and_follow(self):
+    def test_follow_link_cursor_uses_span_target_and_follow(self):
         body = function_body(NOTEFORM, "PSFollowLinkCursor")
-        self.assertIn("PSEngLinkAtPosition", body)
+        self.assertIn("PSEngLinkSpanTarget", body)
+        self.assertNotIn("PSEngLinkAtPosition", body)
         self.assertIn("PSFollowLink", body)
 
     def test_noteform_header_declares_link_cursor_reset(self):
         text = strip_comments(NOTEFORM_H.read_text(encoding="utf-8"))
         self.assertRegex(text,
                          r"\bvoid\s+PSNoteResetLinkCursor\s*\(\s*void\s*\)\s*;")
+
+    def test_note_focus_events_track_object_ids_and_use_active_form_guard(self):
+        helper = function_body(NOTEFORM, "PSNoteFormIfActive")
+        self.assertIn("FrmGetFormPtr(NoteForm)", helper)
+        self.assertIn("FrmGetActiveFormID() != NoteForm", helper)
+        body = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        take = event_section(
+            body, "frmObjectFocusTakeEvent", ["frmObjectFocusLostEvent"])
+        self.assertRegex(
+            take,
+            r"frmObjectFocusTake\.formID\s*==\s*NoteForm",
+        )
+        self.assertIn("sObjectFocus = true", take)
+        self.assertIn("sFocusedObject = eventP->data.frmObjectFocusTake.objectID", take)
+        self.assertIn("PSNoteFormIfActive", take)
+        self.assertNotIn("FrmGetActiveForm()", take)
+        lost = event_section(
+            body, "frmObjectFocusLostEvent", ["ctlSelectEvent"])
+        conditions = if_conditions(lost)
+        self.assertTrue(
+            any(
+                "frmObjectFocusLost.formID" in c
+                and "NoteForm" in c
+                and "frmObjectFocusLost.objectID" in c
+                and "sFocusedObject" in c
+                and "sObjectFocus" in c
+                for c in conditions
+            ),
+            "Lost must match formID and tracked objectID before clearing",
+        )
+        self.assertIn("FrmGetFocus", lost)
+        self.assertIn("PSNoteFormIfActive", lost)
+        self.assertNotIn("FrmGetActiveForm()", lost)
+        clear = lost.find("sObjectFocus = false")
+        guard = lost.find("frmObjectFocusLost.objectID")
+        self.assertGreater(clear, guard)
 
 
 if __name__ == "__main__":

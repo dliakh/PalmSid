@@ -153,9 +153,6 @@ def parse_navigation(rcp_text):
 class FnavContractTests(unittest.TestCase):
     def setUp(self):
         self.raw_defines = parse_nav_ids(NAV_IDS_H)
-        self.defines = {}
-        for name, value in self.raw_defines.items():
-            self.defines[name] = str(resolve(value, self.raw_defines))
         self.rcp_text = strip_comments(RCP.read_text(encoding="utf-8"))
         self.navigation = parse_navigation(self.rcp_text)
         self.forms = parse_forms(self.rcp_text)

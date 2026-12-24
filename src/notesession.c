@@ -34,7 +34,9 @@ void PSPopulateNoteForm(FormType *formP)
     WinDrawLine(PS_SEPARATOR_X1, PS_SEPARATOR_Y, PS_SEPARATOR_X2, PS_SEPARATOR_Y);
     PSUpdateBodyScrollBar(bodyP, barP);
     SclDrawScrollBar(barP);
-    FrmSetFocus(formP, FrmGetObjectIndex(formP, NoteBodyField));
+    if (FrmGetFocus(formP) != FrmGetObjectIndex(formP, NoteBodyField)) {
+        FrmSetFocus(formP, FrmGetObjectIndex(formP, NoteBodyField));
+    }
 }
 
 Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)

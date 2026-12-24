@@ -170,6 +170,26 @@ class LinkLifecycleContractTests(unittest.TestCase):
                 focused, act, "%s must clear focused object before %s" % (label, action)
             )
 
+    def test_delete_deactivates_link_cursor_before_resetting_state(self):
+        body = function_body(NOTEFORM, "PSDeleteCurrent")
+        self.assertIn("FrmGetFormPtr(NoteForm)", body)
+        conditions = if_conditions(body)
+        self.assertTrue(
+            any(
+                "formP != NULL" in condition and "sLinkCursor.active" in condition
+                for condition in conditions
+            ),
+            "delete must only deactivate when NoteForm and link cursor exist",
+        )
+        deactivate = body.find("PSDeactivateLinkCursor(formP, true)")
+        reset = body.find("PSLinkCursorReset(&sLinkCursor)")
+        delete = body.find("PSDBDeleteNote(")
+        self.assertGreater(deactivate, -1)
+        self.assertGreater(reset, -1)
+        self.assertGreater(delete, -1)
+        self.assertLess(deactivate, reset)
+        self.assertLess(reset, delete)
+
     def test_link_dialog_accepts_list_confirmation(self):
         body = function_body(NOTEFORM, "PSHandleLinkButton")
         self.assertRegex(body, r"button\s*==\s*LinkOpenButton")
