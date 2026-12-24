@@ -114,6 +114,9 @@ static void PSDrawLinkHighlight(FormType *formP, FieldType *bodyP)
         FldSetSelection(bodyP, 0, 0);
     }
     FldDrawField(bodyP);
+    if (sLinkCursor.active) {
+        InsPtEnable(false);
+    }
 }
 
 static void PSDeactivateLinkCursor(FormType *formP, Boolean redraw)
@@ -192,6 +195,7 @@ static void PSFollowLinkCursor(FormType *formP, FieldType *bodyP)
 {
     PSLinkSpan span;
     Char target[PS_TITLE_MAX + 1];
+    Boolean wasObjectFocus;
     Err err;
 
     (void)formP;
@@ -201,6 +205,7 @@ static void PSFollowLinkCursor(FormType *formP, FieldType *bodyP)
     }
     span = sLinkSpans[sLinkCursor.index];
     err = PSEngLinkSpanTarget(gNewBody, &span, target, sizeof(target));
+    wasObjectFocus = sObjectFocus;
     PSLinkCursorReset(&sLinkCursor);
     sLinkSpanCount = 0;
     FldSetSelection(bodyP, 0, 0);
@@ -208,6 +213,10 @@ static void PSFollowLinkCursor(FormType *formP, FieldType *bodyP)
     InsPtEnable(true);
     if (err == errNone) {
         PSFollowLink(target);
+        if (wasObjectFocus) {
+            sObjectFocus = true;
+            sFocusedObject = NoteBodyField;
+        }
     }
 }
 
@@ -218,8 +227,6 @@ void PSNoteResetLinkCursor(void)
 
     PSLinkCursorReset(&sLinkCursor);
     sLinkSpanCount = 0;
-    sObjectFocus = false;
-    sFocusedObject = 0;
     formP = FrmGetFormPtr(NoteForm);
     if (formP != NULL) {
         bodyP = (FieldType *)PSObject(formP, NoteBodyField);
@@ -227,6 +234,9 @@ void PSNoteResetLinkCursor(void)
             FldSetSelection(bodyP, 0, 0);
             InsPtEnable(true);
         }
+    }
+    if (sObjectFocus) {
+        sFocusedObject = NoteBodyField;
     }
 }
 

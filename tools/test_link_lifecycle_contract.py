@@ -91,8 +91,8 @@ class LinkLifecycleContractTests(unittest.TestCase):
         self.assertIn("sLinkSpanCount = 0", body)
         self.assertIn("FrmGetFormPtr(NoteForm)", body)
         self.assertIn("FldSetSelection(", body)
-        self.assertIn("sObjectFocus = false", body)
-        self.assertIn("sFocusedObject = 0", body)
+        self.assertIn("sObjectFocus", body)
+        self.assertIn("sFocusedObject = NoteBodyField", body)
         header = strip_comments(NOTEFORM_H.read_text(encoding="utf-8"))
         self.assertRegex(
             header, r"\bvoid\s+PSNoteResetLinkCursor\s*\(\s*void\s*\)\s*;"
@@ -233,6 +233,16 @@ class LinkLifecycleContractTests(unittest.TestCase):
         self.assertLess(select, draw)
         self.assertLess(draw, err_branch)
         self.assertLess(draw, follow)
+        self.assertIn("wasObjectFocus", body)
+        self.assertIn("sObjectFocus = true", body)
+        self.assertIn("sFocusedObject = NoteBodyField", body)
+
+    def test_link_highlight_hides_insertion_point_after_redraw(self):
+        body = function_body(NOTEFORM, "PSDrawLinkHighlight")
+        draw = body.find("FldDrawField(bodyP)")
+        hide = body.find("InsPtEnable(false)")
+        self.assertGreaterEqual(draw, 0)
+        self.assertGreater(hide, draw)
 
 
 if __name__ == "__main__":
