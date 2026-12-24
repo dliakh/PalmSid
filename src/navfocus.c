@@ -68,9 +68,9 @@ static void PSNavSendFocusTakeEvent(FormType *formP, UInt16 objectID)
     }
     MemSet(&event, sizeof(EventType), 0);
     event.eType = frmObjectFocusTakeEvent;
-    event.data.frmObjectFocusTake.formID = FrmGetFormId(formP);
-    event.data.frmObjectFocusTake.objectID = objectID;
-    event.data.frmObjectFocusTake.dispatchHint = 0;
+    PSNavFocusEvent(&event)->formID = FrmGetFormId(formP);
+    PSNavFocusEvent(&event)->objectID = objectID;
+    PSNavFocusEvent(&event)->dispatchHint = 0;
     FrmDispatchEvent(&event);
 }
 

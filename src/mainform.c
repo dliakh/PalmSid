@@ -373,9 +373,9 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         PSRefreshMain();
         return true;
     case frmObjectFocusTakeEvent:
-        if (eventP->data.frmObjectFocusTake.formID == MainForm) {
+        if (PSNavFocusEvent(eventP)->formID == MainForm) {
             sObjectFocus = true;
-            sFocusedObject = eventP->data.frmObjectFocusTake.objectID;
+            sFocusedObject = PSNavFocusEvent(eventP)->objectID;
             if (sFocusedObject == MainNoteList) {
                 formP = FrmGetActiveForm();
                 PSEnsureMainListSelection(formP);
@@ -383,9 +383,9 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         }
         return false;
     case frmObjectFocusLostEvent:
-        if (eventP->data.frmObjectFocusLost.formID != MainForm ||
+        if (PSNavFocusEvent(eventP)->formID != MainForm ||
             !sObjectFocus ||
-            eventP->data.frmObjectFocusLost.objectID != sFocusedObject) {
+            PSNavFocusEvent(eventP)->objectID != sFocusedObject) {
             return false;
         }
         formP = FrmGetFormPtr(MainForm);
@@ -393,7 +393,7 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
             focus = FrmGetFocus(formP);
             if (focus != noFocus &&
                 focus == FrmGetObjectIndex(formP,
-                    eventP->data.frmObjectFocusLost.objectID)) {
+                    PSNavFocusEvent(eventP)->objectID)) {
                 return false;
             }
         }

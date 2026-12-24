@@ -648,9 +648,9 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
         }
         return true;
     case frmObjectFocusTakeEvent:
-        if (eventP->data.frmObjectFocusTake.formID == NoteForm) {
+        if (PSNavFocusEvent(eventP)->formID == NoteForm) {
             sObjectFocus = true;
-            sFocusedObject = eventP->data.frmObjectFocusTake.objectID;
+            sFocusedObject = PSNavFocusEvent(eventP)->objectID;
             if (sFocusedObject != NoteBodyField && sLinkCursor.active) {
                 formP = PSNoteFormIfActive();
                 if (formP != NULL) {
@@ -662,9 +662,9 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
         }
         return false;
     case frmObjectFocusLostEvent:
-        if (eventP->data.frmObjectFocusLost.formID != NoteForm ||
+        if (PSNavFocusEvent(eventP)->formID != NoteForm ||
             !sObjectFocus ||
-            eventP->data.frmObjectFocusLost.objectID != sFocusedObject) {
+            PSNavFocusEvent(eventP)->objectID != sFocusedObject) {
             return false;
         }
         formP = PSNoteFormIfActive();
@@ -672,7 +672,7 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
             focus = FrmGetFocus(formP);
             if (focus != noFocus &&
                 focus == FrmGetObjectIndex(formP,
-                    eventP->data.frmObjectFocusLost.objectID)) {
+                    PSNavFocusEvent(eventP)->objectID)) {
                 return false;
             }
         }
