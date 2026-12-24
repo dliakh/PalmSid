@@ -128,20 +128,21 @@ class MainFormRockerContractTests(unittest.TestCase):
     def test_center_is_only_consumed_in_object_focus(self):
         body = function_body(MAINFORM, "PSMainFormHandleEvent")
         conditions = if_conditions(body)
-        center_conditions = [c for c in conditions if "vchrRockerCenter" in c]
+        center_conditions = [c for c in conditions if "PS_NAV_KEY_CENTER" in c]
         self.assertTrue(center_conditions,
-                        "handler must check vchrRockerCenter")
+                        "handler must check decoded Center key")
         for condition in center_conditions:
             self.assertIn("sObjectFocus", condition,
-                          "vchrRockerCenter must be gated on object focus")
+                          "Center key must be gated on object focus state")
         updown_conditions = [
             c for c in conditions
-            if "vchrRockerUp" in c or "vchrRockerDown" in c
+            if "PS_NAV_KEY_UP" in c or "PS_NAV_KEY_DOWN" in c
         ]
         self.assertTrue(
             any("sFocusedObject" in c and "MainNoteList" in c
                 for c in updown_conditions),
-            "rocker Up/Down list stepping must require MainNoteList focus")
+            "decoded Up/Down list stepping must require MainNoteList focus")
+        self.assertIn("PSNavDecodeKey", body)
 
     def test_activate_list_row_synthesizes_list_select_event(self):
         body = function_body(MAINFORM, "PSActivateMainListRow")
@@ -209,32 +210,35 @@ class NoteFormRockerContractTests(unittest.TestCase):
         body = function_body(NOTEFORM, "PSNoteFormHandleEvent")
         section = event_section(
             body, "keyDownEvent", ["fldChangedEvent", "sclRepeatEvent"])
+        self.assertIn("PSNavDecodeKey", section)
         conditions = if_conditions(section)
-        center_conditions = [c for c in conditions if "vchrRockerCenter" in c]
+        center_conditions = [c for c in conditions if "PS_NAV_KEY_CENTER" in c]
         self.assertTrue(center_conditions,
-                        "keyDownEvent must handle vchrRockerCenter")
+                        "keyDownEvent must handle decoded Center key")
         for condition in center_conditions:
             self.assertIn("sObjectFocus", condition,
-                          "vchrRockerCenter must be gated on sObjectFocus")
+                          "Center key must be gated on sObjectFocus state")
         left_right_conditions = [
             c for c in conditions
-            if "vchrRockerLeft" in c or "vchrRockerRight" in c
+            if ("PS_NAV_KEY_LEFT" in c or "PS_NAV_KEY_RIGHT" in c)
+            and "navEvent" not in c
         ]
         self.assertTrue(left_right_conditions,
-                        "keyDownEvent must handle vchrRockerLeft/Right")
+                        "keyDownEvent must handle decoded Left/Right keys")
         for condition in left_right_conditions:
             self.assertIn("sLinkCursor.active", condition,
-                          "rocker Left/Right must require link-cursor mode")
+                          "Left/Right must require link-cursor mode")
         self.assertIn("PSLinkCursorStep", section)
         up_down_conditions = [
             c for c in conditions
-            if "vchrRockerUp" in c or "vchrRockerDown" in c
+            if ("PS_NAV_KEY_UP" in c or "PS_NAV_KEY_DOWN" in c)
+            and "navEvent" not in c
         ]
         self.assertTrue(up_down_conditions,
-                        "keyDownEvent must handle vchrRockerUp/Down")
+                        "keyDownEvent must handle decoded Up/Down keys")
         for condition in up_down_conditions:
             self.assertIn("sLinkCursor.active", condition,
-                          "rocker Up/Down must require link-cursor mode")
+                          "Up/Down in link mode must require link-cursor mode")
         self.assertIn("PSScrollBodyByLines", section)
 
     def test_activate_link_cursor_collects_spans_and_edits_without_links(self):

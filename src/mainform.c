@@ -1,6 +1,7 @@
 #include <PalmOS.h>
 #include "navkeys.h"
 #include "navfocus.h"
+#include "navinput.h"
 #include "mainform.h"
 
 #include "uistate.h"
@@ -349,6 +350,8 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
     Int16 newTop;
     UInt16 focus;
     Boolean upward;
+    Boolean navEvent;
+    PSNavKey navKey;
 
     switch (eventP->eType) {
     case frmOpenEvent:
@@ -410,7 +413,11 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         }
         return true;
     case keyDownEvent:
-        if (!sObjectFocus && eventP->data.keyDown.chr == vchrRockerCenter) {
+        navKey = PSNavDecodeKey((UInt16)eventP->data.keyDown.chr,
+            eventP->data.keyDown.keyCode, eventP->data.keyDown.modifiers);
+        navEvent = PSNavIsNavEvent((UInt16)eventP->data.keyDown.chr,
+            eventP->data.keyDown.keyCode, eventP->data.keyDown.modifiers);
+        if (!sObjectFocus && navKey == PS_NAV_KEY_CENTER) {
             formP = FrmGetActiveForm();
             if (PSNavFocusObject(formP, MainNoteList)) {
                 sObjectFocus = true;
@@ -420,17 +427,23 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
             }
             break;
         }
-        if (sObjectFocus && eventP->data.keyDown.chr == vchrRockerCenter) {
+        if (sObjectFocus && navKey == PS_NAV_KEY_CENTER) {
             return PSActivateMainFocused();
         }
         if (sObjectFocus && sFocusedObject == MainNoteList &&
-            (eventP->data.keyDown.chr == vchrRockerUp ||
-            eventP->data.keyDown.chr == vchrRockerDown)) {
+            (navKey == PS_NAV_KEY_UP || navKey == PS_NAV_KEY_DOWN)) {
             formP = FrmGetActiveForm();
             listP = (ListType *)PSObject(formP, MainNoteList);
             barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
-            PSMoveMainSelection(formP, listP, barP,
-                eventP->data.keyDown.chr == vchrRockerUp);
+            PSMoveMainSelection(formP, listP, barP, navKey == PS_NAV_KEY_UP);
+            return true;
+        }
+        if (sObjectFocus && navEvent) {
+            break;
+        }
+        if (!sObjectFocus && navEvent &&
+            (navKey == PS_NAV_KEY_LEFT || navKey == PS_NAV_KEY_RIGHT ||
+            navKey == PS_NAV_KEY_NONE)) {
             return true;
         }
         if (eventP->data.keyDown.chr != vchrPageUp &&

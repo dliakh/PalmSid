@@ -1,6 +1,7 @@
 #include <PalmOS.h>
 #include "navkeys.h"
 #include "navfocus.h"
+#include "navinput.h"
 #include "noteform.h"
 
 #include "uistate.h"
@@ -570,6 +571,8 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
     UInt16 focus;
     Int16 pageLines;
     Int16 step;
+    Boolean navEvent;
+    PSNavKey navKey;
     Err err;
 
     switch (eventP->eType) {
@@ -714,8 +717,11 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
         if (pageLines > 1) {
             pageLines--;
         }
-        if (!sObjectFocus &&
-            eventP->data.keyDown.chr == vchrRockerCenter) {
+        navKey = PSNavDecodeKey((UInt16)eventP->data.keyDown.chr,
+            eventP->data.keyDown.keyCode, eventP->data.keyDown.modifiers);
+        navEvent = PSNavIsNavEvent((UInt16)eventP->data.keyDown.chr,
+            eventP->data.keyDown.keyCode, eventP->data.keyDown.modifiers);
+        if (!sObjectFocus && navKey == PS_NAV_KEY_CENTER) {
             if (PSNavFocusObject(formP, NoteBodyField)) {
                 sObjectFocus = true;
                 sFocusedObject = NoteBodyField;
@@ -723,26 +729,30 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
             }
             break;
         }
-        if (sObjectFocus &&
-            eventP->data.keyDown.chr == vchrRockerCenter) {
+        if (sObjectFocus && navKey == PS_NAV_KEY_CENTER) {
             return PSActivateNoteFocused(formP);
         }
         if (sLinkCursor.active &&
-            (eventP->data.keyDown.chr == vchrRockerLeft ||
-            eventP->data.keyDown.chr == vchrRockerRight)) {
-            step = (Int16)(eventP->data.keyDown.chr == vchrRockerLeft ? -1 : 1);
+            (navKey == PS_NAV_KEY_LEFT || navKey == PS_NAV_KEY_RIGHT)) {
+            step = (Int16)(navKey == PS_NAV_KEY_LEFT ? -1 : 1);
             if (PSLinkCursorStep(&sLinkCursor, step)) {
                 PSScrollToLinkCursor(formP, bodyP, barP);
             }
             return true;
         }
         if (sLinkCursor.active &&
-            (eventP->data.keyDown.chr == vchrRockerUp ||
-            eventP->data.keyDown.chr == vchrRockerDown)) {
+            (navKey == PS_NAV_KEY_UP || navKey == PS_NAV_KEY_DOWN)) {
             PSScrollBodyByLines(bodyP, barP,
-                eventP->data.keyDown.chr == vchrRockerUp ?
-                (Int16)(-pageLines) : pageLines);
+                navKey == PS_NAV_KEY_UP ? (Int16)(-pageLines) : pageLines);
             PSDrawLinkHighlight(formP, bodyP);
+            return true;
+        }
+        if (sObjectFocus && navEvent) {
+            break;
+        }
+        if (!sObjectFocus && navEvent &&
+            (navKey == PS_NAV_KEY_LEFT || navKey == PS_NAV_KEY_RIGHT ||
+            navKey == PS_NAV_KEY_NONE)) {
             return true;
         }
         switch (eventP->data.keyDown.chr) {

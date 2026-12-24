@@ -81,8 +81,8 @@ class NavFocusContractTests(unittest.TestCase):
             )
             self.assertRegex(
                 body,
-                r"!\s*sObjectFocus[^;]*vchrRockerCenter|"
-                r"vchrRockerCenter[^;]*!\s*sObjectFocus",
+                r"!\s*sObjectFocus[^;]*PS_NAV_KEY_CENTER|"
+                r"PS_NAV_KEY_CENTER[^;]*!\s*sObjectFocus",
             )
             self.assertIn("PSNavFocusObject(", body)
             self.assertIn(object_id, body)
