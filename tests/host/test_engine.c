@@ -207,6 +207,27 @@ static void test_links(void)
     assert(StrCompare(links[1], "Bob") == 0);
 }
 
+static void test_link_spans(void)
+{
+    PSLinkSpan spans[4];
+    Char body[] = "See [[Alice]] and [[bob]]";
+
+    assert(PSEngCollectLinkSpans(body, spans, 4) == 2);
+    assert(spans[0].start == 4 && spans[0].end == 13);
+    assert(spans[1].start == 18 && spans[1].end == 25);
+
+    /* repeats included, in text order */
+    assert(PSEngCollectLinkSpans("[[Alice]] [[alice]] [[Bob]]", spans, 4) == 3);
+    assert(spans[0].start == 0 && spans[1].start == 10 && spans[2].start == 20);
+
+    /* invalid forms skipped; nested inner link found */
+    assert(PSEngCollectLinkSpans("[[]] [[  ]] [[a\nb]]", spans, 4) == 0);
+    assert(PSEngCollectLinkSpans("[[a[[b]]", spans, 4) == 1);
+    assert(spans[0].start == 3 && spans[0].end == 8);
+    assert(PSEngCollectLinkSpans("[[  Alice  ]]", spans, 4) == 1);
+    assert(PSEngCollectLinkSpans(body, spans, 1) == 1); /* cap */
+}
+
 static void test_link_cursor_boundaries(void)
 {
     const Char *body = "[[Hello]]\n[[Another Note]]";
@@ -254,6 +275,7 @@ int main(int argc, char **argv)
     }
     test_validate();
     test_links();
+    test_link_spans();
     test_link_cursor_boundaries();
     test_resolve();
     puts("engine tests passed");

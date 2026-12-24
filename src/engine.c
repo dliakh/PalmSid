@@ -1,5 +1,6 @@
 #include <PalmOS.h>
 #include "app.h"
+#include "engine.h"
 #include "canonicalize.h"
 #include "db.h"
 
@@ -190,6 +191,42 @@ UInt16 PSEngCollectLinks(const Char *body, Char links[][PS_TITLE_MAX + 1], UInt1
                         StrCopy(sLinkKeys[keyIndex], key);
                         count++;
                     }
+                }
+                index = end + 2;
+                continue;
+            }
+        }
+        index++;
+    }
+    return count;
+}
+
+UInt16 PSEngCollectLinkSpans(const Char *body, PSLinkSpan *spansP, UInt16 maxSpans)
+{
+    UInt16 bodyLength;
+    UInt16 index;
+    UInt16 end;
+    UInt16 count;
+    Char target[PS_TITLE_MAX + 1];
+
+    if (body == NULL || spansP == NULL || maxSpans == 0) {
+        return 0;
+    }
+    if (maxSpans > PS_MAX_LINK_SPANS) {
+        maxSpans = PS_MAX_LINK_SPANS;
+    }
+    bodyLength = (UInt16)StrLen(body);
+    count = 0;
+    index = 0;
+    while (index + 3 < bodyLength && count < maxSpans) {
+        if (body[index] == '[' && body[index + 1] == '[') {
+            if (PSEngFindClosing(body, bodyLength, index + 2, &end)) {
+                if (PSEngTrimCopy(body + index + 2, end - index - 2,
+                        target, sizeof(target)) != 0 &&
+                    PSEngValidateTitle(target) == errNone) {
+                    spansP[count].start = index;
+                    spansP[count].end = end + 2;
+                    count++;
                 }
                 index = end + 2;
                 continue;
