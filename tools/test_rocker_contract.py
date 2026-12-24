@@ -154,18 +154,18 @@ class MainFormRockerContractTests(unittest.TestCase):
             body, "frmObjectFocusTakeEvent", ["frmObjectFocusLostEvent"])
         self.assertRegex(
             take,
-            r"frmObjectFocusTake\.formID\s*==\s*MainForm",
+            r"PSNavFocusEvent\(eventP\)->formID\s*==\s*MainForm",
         )
         self.assertIn("sObjectFocus = true", take)
-        self.assertIn("sFocusedObject = eventP->data.frmObjectFocusTake.objectID", take)
+        self.assertIn("sFocusedObject = PSNavFocusEvent(eventP)->objectID", take)
         lost = event_section(
             body, "frmObjectFocusLostEvent", ["ctlSelectEvent"])
         conditions = if_conditions(lost)
         self.assertTrue(
             any(
-                "frmObjectFocusLost.formID" in c
+                "PSNavFocusEvent(eventP)->formID" in c
                 and "MainForm" in c
-                and "frmObjectFocusLost.objectID" in c
+                and "PSNavFocusEvent(eventP)->objectID" in c
                 and "sFocusedObject" in c
                 and "sObjectFocus" in c
                 for c in conditions
@@ -175,7 +175,7 @@ class MainFormRockerContractTests(unittest.TestCase):
         self.assertIn("FrmGetFocus", lost)
         self.assertIn("FrmGetObjectIndex", lost)
         clear = lost.find("sObjectFocus = false")
-        guard = lost.find("frmObjectFocusLost.objectID")
+        guard = lost.find("PSNavFocusEvent(eventP)->objectID")
         self.assertGreater(clear, guard)
 
 
@@ -279,10 +279,10 @@ class NoteFormRockerContractTests(unittest.TestCase):
             body, "frmObjectFocusTakeEvent", ["frmObjectFocusLostEvent"])
         self.assertRegex(
             take,
-            r"frmObjectFocusTake\.formID\s*==\s*NoteForm",
+            r"PSNavFocusEvent\(eventP\)->formID\s*==\s*NoteForm",
         )
         self.assertIn("sObjectFocus = true", take)
-        self.assertIn("sFocusedObject = eventP->data.frmObjectFocusTake.objectID", take)
+        self.assertIn("sFocusedObject = PSNavFocusEvent(eventP)->objectID", take)
         self.assertIn("PSNoteFormIfActive", take)
         self.assertNotIn("FrmGetActiveForm()", take)
         lost = event_section(
@@ -290,9 +290,9 @@ class NoteFormRockerContractTests(unittest.TestCase):
         conditions = if_conditions(lost)
         self.assertTrue(
             any(
-                "frmObjectFocusLost.formID" in c
+                "PSNavFocusEvent(eventP)->formID" in c
                 and "NoteForm" in c
-                and "frmObjectFocusLost.objectID" in c
+                and "PSNavFocusEvent(eventP)->objectID" in c
                 and "sFocusedObject" in c
                 and "sObjectFocus" in c
                 for c in conditions
@@ -303,7 +303,7 @@ class NoteFormRockerContractTests(unittest.TestCase):
         self.assertIn("PSNoteFormIfActive", lost)
         self.assertNotIn("FrmGetActiveForm()", lost)
         clear = lost.find("sObjectFocus = false")
-        guard = lost.find("frmObjectFocusLost.objectID")
+        guard = lost.find("PSNavFocusEvent(eventP)->objectID")
         self.assertGreater(clear, guard)
 
 
