@@ -237,6 +237,21 @@ class LinkLifecycleContractTests(unittest.TestCase):
         self.assertIn("sObjectFocus = true", body)
         self.assertIn("sFocusedObject = NoteBodyField", body)
 
+    def test_first_center_on_note_activates_body_immediately(self):
+        handler = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        section = case_section(handler, "keyDownEvent")
+        center_conditions = [
+            condition for condition in if_conditions(section)
+            if "!sObjectFocus" in condition
+            and "PS_NAV_KEY_CENTER" in condition
+        ]
+        self.assertTrue(center_conditions)
+        first = section.find("!sObjectFocus")
+        focus_call = section.find("PSNavFocusObject(")
+        activate = section.find("PSActivateNoteFocused(")
+        self.assertGreater(focus_call, first)
+        self.assertGreater(activate, focus_call)
+
     def test_link_highlight_hides_insertion_point_after_redraw(self):
         body = function_body(NOTEFORM, "PSDrawLinkHighlight")
         draw = body.find("FldDrawField(bodyP)")

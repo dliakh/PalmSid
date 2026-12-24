@@ -734,7 +734,7 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
             if (PSNavFocusObject(formP, NoteBodyField)) {
                 sObjectFocus = true;
                 sFocusedObject = NoteBodyField;
-                return true;
+                return PSActivateNoteFocused(formP);
             }
             break;
         }
