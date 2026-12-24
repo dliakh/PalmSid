@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
-"""Obsidian vault I/O: frontmatter, rendering, paths and filenames."""
+"""Obsidian vault I/O: frontmatter, rendering, paths and filenames.
 
+Containment checks reject static symlinks that resolve outside the vault.
+A concurrent local attacker able to modify the vault directory between
+validation and filesystem syscalls is outside this tool's threat model.
+"""
+
+import errno
 import json
 import os
 import re
@@ -14,6 +20,7 @@ from palmsid_pdb import (
     SyncError,
     TITLE_MAX,
     UNFILED,
+    atomic_write,
     decode_text,
     display_category,
     encode_text,
@@ -27,7 +34,11 @@ FRONT_CATEGORY = "palmsid_category"
 FRONT_TRUNCATED = "palmsid_truncated"
 FRONT_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):[ \t]*(.*)$")
 SLUG_WS_RE = re.compile(r"\s+")
-SLUG_UNDERSCORE_RE = re.compile(r"_+")
+SLUG_MAX_CHARS = 80
+# The longest generated filename suffix is a trash artifact:
+# ".YYYYMMDD-HHMMSS.vault-deleted_9999.md" (38 bytes). Keep the slug
+# within NAME_MAX (255 bytes) once that suffix is appended.
+SLUG_MAX_BYTES = 255 - len(".YYYYMMDD-HHMMSS.vault-deleted_9999.md")
 
 __all__ = [
     "FRONT_TITLE", "FRONT_CATEGORY", "FRONT_TRUNCATED", "FrontMatter",
@@ -123,25 +134,41 @@ def safe_vault_path(vault, relative):
     return candidate
 
 
+def _truncate_utf8(text, max_bytes):
+    parts = []
+    used = 0
+    for char in text:
+        size = len(char.encode("utf-8"))
+        if used + size > max_bytes:
+            break
+        parts.append(char)
+        used += size
+    return "".join(parts)
+
+
 def slugify_title(title):
     value = unicodedata.normalize("NFKD", title)
+    # Deny only desktop-unsafe characters and non-printable Unicode
+    # (C1 controls, bidi/format controls, lone surrogates); *?"<>| are
+    # legal on macOS/Linux and are kept until cross-platform Windows
+    # vaults become a requirement.
     chars = []
     for char in value:
         code = ord(char)
-        if code < 0x20 or code == 0x7F or char in "/\\":
+        if code < 0x20 or code == 0x7F or char in "\\/:":
             continue
-        if char.isalnum() or char in "-_.":
-            chars.append(char)
-        elif char.isspace():
+        if not char.isprintable():
+            continue
+        if char.isspace():
             chars.append(" ")
         else:
-            chars.append("_")
-    slug = "".join(chars).strip(" .")
-    slug = SLUG_WS_RE.sub(" ", slug)
-    slug = SLUG_UNDERSCORE_RE.sub("_", slug)
+            chars.append(char)
+    slug = SLUG_WS_RE.sub(" ", "".join(chars)).strip(" .")
+    slug = slug[:SLUG_MAX_CHARS].strip(" .")
+    slug = _truncate_utf8(slug, SLUG_MAX_BYTES).strip(" .")
     if not slug or slug in (".", ".."):
         slug = "note"
-    return slug[:80]
+    return slug
 
 
 def choose_filename(vault, title, used, suffix=None):
@@ -231,6 +258,34 @@ def source_text_for_note(vault, note):
     return None
 
 
+def _exclusive_write_flags():
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    return flags
+
+
+def _write_fd(fd, path, text):
+    written = False
+    try:
+        try:
+            handle = os.fdopen(
+                fd, "w", encoding="utf-8", errors="surrogateescape"
+            )
+        except BaseException:
+            os.close(fd)
+            raise
+        with handle:
+            handle.write(text)
+        written = True
+    finally:
+        if not written:
+            try:
+                os.unlink(str(path))
+            except OSError:
+                pass
+
+
 def write_vault_note(vault, relative, note, result):
     path = safe_vault_path(vault, relative)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -238,22 +293,48 @@ def write_vault_note(vault, relative, note, result):
     if path.is_file():
         existing = path.read_text(encoding="utf-8", errors="surrogateescape")
     text = render_note_text(note, existing)
-    temporary = path.with_name(path.name + ".palmsid-tmp")
-    temporary.write_text(text, encoding="utf-8", errors="surrogateescape")
-    os.replace(str(temporary), str(path))
+    root = vault.resolve()
+
+    def validate_temporary(temporary):
+        relative_temporary = temporary.relative_to(root).as_posix()
+        safe_vault_path(vault, relative_temporary)
+
+    atomic_write(
+        path,
+        text,
+        encoding="utf-8",
+        errors="surrogateescape",
+        validate=validate_temporary,
+    )
     result.vault_writes += 1
 
 
 def write_trash_artifact(vault, relative, text, label, result):
-    root = vault / ".trash" / "PalmSid"
+    trash_root = Path(".trash") / "PalmSid"
+    root = safe_vault_path(vault, trash_root.as_posix())
     root.mkdir(parents=True, exist_ok=True)
     stem = Path(relative).stem or "note"
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    candidate = root / (stem + "." + stamp + "." + label + ".md")
-    counter = 2
-    while candidate.exists():
-        candidate = root / (stem + "." + stamp + "." + label + "_" + str(counter) + ".md")
-        counter += 1
-    path = safe_vault_path(vault, candidate.relative_to(vault).as_posix())
-    path.write_text(text, encoding="utf-8", errors="surrogateescape")
+    flags = _exclusive_write_flags()
+    counter = 1
+    while True:
+        extra = "" if counter == 1 else "_" + str(counter)
+        name = stem + "." + stamp + "." + label + extra + ".md"
+        candidate = trash_root / name
+        safe_vault_path(vault, candidate.as_posix())
+        path = root / name
+        if path.parent != root:
+            raise SyncError("unsafe trash path: %r" % candidate.as_posix())
+        try:
+            fd = os.open(str(path), flags, 0o666)
+            break
+        except OSError as exc:
+            if exc.errno in (errno.EEXIST, errno.ELOOP):
+                counter += 1
+                continue
+            raise SyncError(
+                "cannot create trash artifact %r: %s"
+                % (candidate.as_posix(), exc)
+            )
+    _write_fd(fd, path, text)
     result.trash_writes += 1

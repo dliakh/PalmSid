@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -379,6 +380,71 @@ class SyncTests(unittest.TestCase):
         _, restored = self.find_note("My Grocery List")
         self.assertEqual(restored.body, "milk")
 
+    def test_palm_note_with_punctuation_round_trips_through_vault(self):
+        title = "Note.1: Draft?"
+        note = self.note(title, "body")
+        self.write_pdb([note])
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.conflicts, 0)
+        path = self.vault / "Note.1 Draft?.md"
+        self.assertTrue(path.is_file())
+        self.assertIn("palmsid_title: " + json.dumps(title),
+                      path.read_text(encoding="utf-8"))
+        self.assertEqual(self.read_markdown(path).title, title)
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].title, title)
+
+    def test_palm_note_with_non_printable_title_round_trips_through_vault(self):
+        title = b"A\x80B".decode("utf-8", "surrogateescape")
+        note = self.note(title, "body")
+        self.write_pdb([note])
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.conflicts, 0)
+        path = self.vault / "AB.md"
+        self.assertTrue(path.is_file())
+        self.assertEqual(self.read_markdown(path).title, title)
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].title, title)
+
+    def test_backslash_slash_and_colon_are_accepted_as_titles(self):
+        title = "A/B: C\\D"
+        note = self.note(title, "body")
+        self.write_pdb([note])
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.conflicts, 0)
+        path = self.vault / "AB CD.md"
+        self.assertTrue(path.is_file())
+        self.assertIn("palmsid_title: " + json.dumps(title),
+                      path.read_text(encoding="utf-8"))
+        self.assertEqual(self.read_markdown(path).title, title)
+        _, stored = self.pdb_notes()
+        self.assertEqual(stored[note.key].title, title)
+
+    def test_filename_only_obsidian_rename_with_punctuation_creates_no_duplicate(self):
+        title = "Note.1: Draft?"
+        note = self.note(title, "body")
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+        original = self.vault / "Note.1 Draft?.md"
+        renamed = self.vault / "Renamed Draft?.md"
+        original.rename(renamed)
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.conflicts, 0)
+        self.assertEqual(result.trash_writes, 0)
+        self.assertEqual(self.active_markdown(), [renamed])
+        self.assertEqual(self.read_markdown(renamed).title, title)
+        self.assertEqual(
+            self.load_state()["notes"][note.key]["filename"],
+            "Renamed Draft?.md",
+        )
 
     def test_scan_vault_rejects_duplicate_titles(self):
         first = self.note("Duplicate", "one")
@@ -663,6 +729,58 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(alpha_path.read_bytes(), before_alpha)
         self.assertEqual(self.pdb.read_bytes(), before_pdb)
         self.assertEqual(self.state.read_bytes(), before_state)
+
+    def test_vault_write_failure_leaves_state_and_pdb_at_baseline(self):
+        note = self.note("Alpha", "original")
+        self.write_note_file("alpha.md", note)
+        self.write_pdb([note])
+        sync.sync(self.vault, self.pdb, self.state)
+
+        document, notes = self.pdb_notes()
+        palm = notes[note.key].clone()
+        palm.body = "palm edit"
+        self.write_pdb([palm], document)
+        before_pdb = self.pdb.read_bytes()
+        before_state = self.state.read_bytes()
+        before_vault = (self.vault / "alpha.md").read_bytes()
+
+        with mock.patch.object(
+            sync, "write_vault_note", side_effect=OSError("vault write failed")
+        ):
+            with self.assertRaises(OSError):
+                sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(self.pdb.read_bytes(), before_pdb)
+        self.assertEqual(self.state.read_bytes(), before_state)
+        self.assertEqual((self.vault / "alpha.md").read_bytes(), before_vault)
+
+    def test_write_pdb_ignores_pre_planted_temporary_symlink(self):
+        target = self.root / "outside.txt"
+        target.write_text("original", encoding="utf-8")
+        (self.root / "PalmSidDB.pdb.palmsid-tmp").symlink_to(target)
+        note = self.note("Safe", "body")
+
+        sync.write_pdb(self.pdb, sync.PdbDocument(), [note])
+
+        self.assertEqual(target.read_text(encoding="utf-8"), "original")
+        self.assertTrue(self.pdb.is_file())
+        self.assertFalse(self.pdb.is_symlink())
+        self.assertEqual(sync.read_pdb(self.pdb).notes[0].title, "Safe")
+
+    def test_save_state_ignores_pre_planted_temporary_symlink(self):
+        target = self.root / "outside.txt"
+        target.write_text("original", encoding="utf-8")
+        (self.root / ".palmsid_state.json.palmsid-tmp").symlink_to(target)
+        state = {"version": 1, "notes": {}}
+
+        sync.save_state(self.state, state)
+
+        self.assertEqual(target.read_text(encoding="utf-8"), "original")
+        self.assertTrue(self.state.is_file())
+        self.assertFalse(self.state.is_symlink())
+        self.assertEqual(
+            json.loads(self.state.read_text(encoding="utf-8")), state
+        )
 
 
 class PackedRecordTests(unittest.TestCase):
