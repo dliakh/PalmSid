@@ -9,10 +9,11 @@ BASELINE_SHA = "23f21fcc18ed483238e0801d475503e9157ea1b1"
 
 class ChangelogTests(unittest.TestCase):
     def test_version_is_planned_release(self):
-        self.assertEqual(VERSION.read_text(encoding="utf-8").strip(), "0.4.0")
+        self.assertEqual(VERSION.read_text(encoding="utf-8").strip(), "0.5.0")
 
     def test_changelog_has_baseline_and_release_sections(self):
         text = CHANGELOG.read_text(encoding="utf-8")
+        self.assertIn("## [0.5.0] - 2026-12-24", text)
         self.assertIn("## [0.4.0] - 2026-12-22", text)
         self.assertIn("## [0.3.0] - 2026-12-17", text)
         self.assertIn("## [0.2.4] - 2026-12-16", text)
