@@ -12,7 +12,7 @@
    2004, Developing Palm OS 3.0 Applications Pt 1–3 1998) from
    `github.com/discatte/palm-development-docs` into
    `docs/reference/palmos-guidelines/` (gitignored — copyrighted).
-2. Derived a 40-rule checklist, each rule tagged `static` or `emulator`.
+2. Derived a 45-rule checklist, each rule tagged `static` or `emulator`.
 3. Resolved every static rule by reading `src/`, `app.rcp`, the Makefile,
    and the **built artifacts** (`out/`), including binary-level verification
    of compiled resources (`tFRM`, `tAIS`, `tver`, `Talt`).
