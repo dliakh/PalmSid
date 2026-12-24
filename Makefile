@@ -109,7 +109,7 @@ $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
 $(BUILD_DIR)/version.rcp: VERSION | $(BUILD_DIR)
-	printf 'VERSION ID 1 "%s"\n' "$(APP_VERSION)" > $@
+	printf 'VERSION ID 1000 "%s"\n' "$(APP_VERSION)" > $@
 
 $(BUILD_DIR)/app_all.rcp: src/app.rcp $(BUILD_DIR)/version.rcp | $(BUILD_DIR)
 	cat src/app.rcp $(BUILD_DIR)/version.rcp > $@
