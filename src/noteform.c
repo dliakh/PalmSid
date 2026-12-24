@@ -1,5 +1,6 @@
 #include <PalmOS.h>
 #include "navkeys.h"
+#include "navfocus.h"
 #include "noteform.h"
 
 #include "uistate.h"
@@ -712,6 +713,15 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
         pageLines = (Int16)FldGetVisibleLines(bodyP);
         if (pageLines > 1) {
             pageLines--;
+        }
+        if (!sObjectFocus &&
+            eventP->data.keyDown.chr == vchrRockerCenter) {
+            if (PSNavFocusObject(formP, NoteBodyField)) {
+                sObjectFocus = true;
+                sFocusedObject = NoteBodyField;
+                return true;
+            }
+            break;
         }
         if (sObjectFocus &&
             eventP->data.keyDown.chr == vchrRockerCenter) {

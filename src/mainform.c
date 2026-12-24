@@ -1,5 +1,6 @@
 #include <PalmOS.h>
 #include "navkeys.h"
+#include "navfocus.h"
 #include "mainform.h"
 
 #include "uistate.h"
@@ -306,6 +307,19 @@ static Boolean PSActivateMainListRow(Int16 selection)
     return PSMainFormHandleEvent(&event);
 }
 
+static void PSEnsureMainListSelection(FormType *formP)
+{
+    ListType *listP;
+    ScrollBarPtr barP;
+
+    if (gListCount == 0 || gMainHasSelection) {
+        return;
+    }
+    listP = (ListType *)PSObject(formP, MainNoteList);
+    barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
+    PSSelectMainRow(formP, listP, barP, 0);
+}
+
 static Boolean PSActivateMainFocused(void)
 {
     Int16 row;
@@ -353,12 +367,9 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         if (eventP->data.frmObjectFocusTake.formID == MainForm) {
             sObjectFocus = true;
             sFocusedObject = eventP->data.frmObjectFocusTake.objectID;
-            if (sFocusedObject == MainNoteList && gListCount > 0 &&
-                !gMainHasSelection) {
+            if (sFocusedObject == MainNoteList) {
                 formP = FrmGetActiveForm();
-                listP = (ListType *)PSObject(formP, MainNoteList);
-                barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
-                PSSelectMainRow(formP, listP, barP, 0);
+                PSEnsureMainListSelection(formP);
             }
         }
         return false;
@@ -399,6 +410,16 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         }
         return true;
     case keyDownEvent:
+        if (!sObjectFocus && eventP->data.keyDown.chr == vchrRockerCenter) {
+            formP = FrmGetActiveForm();
+            if (PSNavFocusObject(formP, MainNoteList)) {
+                sObjectFocus = true;
+                sFocusedObject = MainNoteList;
+                PSEnsureMainListSelection(formP);
+                return true;
+            }
+            break;
+        }
         if (sObjectFocus && eventP->data.keyDown.chr == vchrRockerCenter) {
             return PSActivateMainFocused();
         }
