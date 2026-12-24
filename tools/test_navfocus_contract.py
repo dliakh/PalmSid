@@ -48,25 +48,27 @@ class NavFocusContractTests(unittest.TestCase):
             r"\s*UInt16\s+objectID\s*\)\s*;",
         )
 
-    def test_navfocus_uses_selector_trap_and_feature_gating(self):
+    def test_navfocus_uses_selector_traps_and_feature_gating(self):
         text = strip_comments(NAVFOCUS.read_text(encoding="utf-8"))
-        self.assertIn("0xA46F", text)
-        self.assertIn("0xA", text)
-        self.assertIn("'fway'", text)
-        self.assertIn("32", text)
-        self.assertIn("FtrGet(", text)
-        supported = function_body(NAVFOCUS, "PSNavFocusSupported")
-        self.assertGreaterEqual(supported.count("FtrGet("), 2)
-        self.assertIn("errNone", supported)
+        for token in ("0xA46F", "0xA", "0xA349", "0xB7",
+                      "'fway'", "'hsEx'", "14", "32", "FtrGet("):
+            self.assertIn(token, text)
+        detect = function_body(NAVFOCUS, "PSNavDetectApi")
+        self.assertGreaterEqual(detect.count("FtrGet("), 3)
+        self.assertIn("errNone", detect)
+        self.assertIn("version >= 2", detect)
+        self.assertIn("version == 1", detect)
 
     def test_take_focus_calls_trap_only_when_supported(self):
         body = function_body(NAVFOCUS, "PSNavFocusObject")
-        self.assertIn("PSNavFocusSupported()", body)
-        guard = body.find("PSNavFocusSupported()")
-        trap = body.find("PSNavObjectTakeFocusRaw(")
-        self.assertGreater(trap, guard)
         self.assertIn("formP == NULL", body)
         self.assertIn("objectID == 0", body)
+        detect = body.find("PSNavDetectApi()")
+        hs = body.find("PSNavHsObjectTakeFocusRaw(")
+        frm = body.find("PSNavFrmObjectTakeFocusRaw(")
+        self.assertGreaterEqual(detect, 0)
+        self.assertGreater(hs, detect)
+        self.assertGreater(frm, detect)
 
     def test_forms_hand_off_object_focus_on_center_in_app_focus(self):
         for path, object_id in (
