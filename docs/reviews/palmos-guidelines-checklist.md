@@ -124,11 +124,17 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
    20 tests, all passing.
 3. **Emulator pass**: ✅ complete 2026-12-25 with POSE64 0.9.1 + Palm III
    Palm OS 3.5 ROM (160×160 monochrome), driven over the ReControl TCP
-   protocol. Walked D4, F10, F11, G2 and visually confirmed A5 (Launcher
-   icon: exact 484/484 pixel match of the generated 22×22 grid) and B4
-   (About dialog: version read from `tver`, text inside its fields).
-   Screenshots in `docs/reviews/screenshots/`. The pass also found and
-   fixed a crash on app switch (F11).
+   protocol. Launch it by name (the Makefile target uses `$(EMULATOR)`,
+   default `pose64`, from `PATH`; `EMULATOR=` overrides):
+   `make emulate ROM_IMAGE=<rom> EMU_ARGS='-device PalmIII -ram 2048'`
+   — it runs `build` first, so where the Palm toolchain only exists in a
+   container, build there and run the same flags directly:
+   `pose64 -rom <rom> -device PalmIII -ram 2048 -load_apps out/PalmSid.prc -run_app PalmSid`
+   (`-device` needs a matching `-ram`). Walked D4, F10, F11, G2 and
+   visually confirmed A5 (Launcher icon: exact 484/484 pixel match of the
+   generated 22×22 grid) and B4 (About dialog: version read from `tver`,
+   text inside its fields). Screenshots in `docs/reviews/screenshots/`.
+   The pass also found and fixed a crash on app switch (F11).
 4. **Report**: ✅ `docs/reviews/2026-12-24-palmos-guidelines-conformance-report.md`.
 
 ## Findings summary
