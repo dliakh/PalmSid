@@ -93,11 +93,6 @@ Rebuild verified `b2 08` / `a2 0c`. `MainCountField` is NONEDITABLE →
 exempt per the rule. Pinned by
 `test_editable_fields_enable_autoshift`.
 
-## Open findings
-
-No static `FAIL` remains. The four `CHECK` rules (D4, F10, F11, G2) need
-the emulator pass described above.
-
 ### A5 — No application icon (FIXED)
 
 *Rule:* "A large icon of type tAIB, with an ID of 1000 … 22 × 22 pixels …
@@ -139,6 +134,13 @@ pulldown. The version line is read at runtime from the same `tver` ID 1000
 resource the Launcher shows (`PS_TVER_ID`), so the two cannot diverge.
 `tools/check_layout.py` gained an explicit dialog geometry table
 (`DIALOG_FORM_RECTS`) rather than relaxing the full-screen rule.
+
+## Open items
+
+No static `FAIL` remains — four defects were found and fixed (A3, C2, A5,
+B4). The four `CHECK` rules (D4, F10, F11, G2) still need the emulator
+pass described above, which should also visually confirm the A5 Launcher
+icon and the B4 About dialog.
 
 ## Documented deviations (PASS with notes)
 
