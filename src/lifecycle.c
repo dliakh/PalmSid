@@ -40,7 +40,7 @@ static void PSBuildAboutVersion(Char *buffer, UInt16 bufferSize)
         buffer[dstLen + srcLen] = '\0';
         MemHandleUnlock(versionH);
     }
-    MemHandleFree(versionH);
+    DmReleaseResource(versionH);
 }
 
 /* Standard About dialog: 156x156 at (2,2), title "About PalmSid",

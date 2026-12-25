@@ -15,6 +15,10 @@ Rules pinned here (checklist refs):
   A5     application icon family: large 22x22 icon (tAIB ID 1000) and
          small 15x9 icon for Launcher list mode (tAIB ID 1001)
          (Programmer's Companion Vol 1, "Application Launcher")
+  F8     resource handles from DmGetResource are released with
+         DmReleaseResource (API Reference: "DmGetResource Function" —
+         the application should call DmReleaseResource as soon as it
+         finishes accessing the resource data)
   C1     Edit menu with the standard command set (UI Guidelines ch. 4)
   A2     no Exit command (UI Guidelines ch. 2 "Fitting In")
   A3     version string resource uses ID 1000 (Developing Palm OS 3.0
@@ -337,6 +341,42 @@ class LauncherIconContractTests(unittest.TestCase):
             self.assertGreater(black, 0, "%s icon is blank" % stem)
             self.assertLess(black, sum(len(row) for row in rows),
                             "%s icon has no background" % stem)
+
+
+def top_level_functions(text):
+    """Yield (header, body) for every top-level C function in text."""
+    index = 0
+    while True:
+        start = text.find("\n{\n", index)
+        if start < 0:
+            return
+        end = text.find("\n}\n", start)
+        if end < 0:
+            return
+        header_start = text.rfind("\n", 0, start)
+        yield text[header_start + 1 : start + 1], text[start : end + 3]
+        index = end + 3
+
+
+class ResourceHandleContractTests(unittest.TestCase):
+    def test_dm_get_resource_handles_are_released_not_freed(self):
+        checked = 0
+        for source in sorted((ROOT / "src").glob("*.c")):
+            text = strip_comments(source.read_text(encoding="utf-8"))
+            for header, body in top_level_functions(text):
+                if "DmGetResource(" not in body:
+                    continue
+                checked += 1
+                where = "%s: %s" % (source.name, header.strip().splitlines()[0])
+                self.assertIn("DmReleaseResource(", body,
+                              "%s acquires a resource handle but never calls "
+                              "DmReleaseResource" % where)
+                self.assertNotIn("MemHandleFree(", body,
+                                 "%s frees a DmGetResource handle with "
+                                 "MemHandleFree instead of DmReleaseResource "
+                                 "(API Reference: DmGetResource)" % where)
+        self.assertGreater(checked, 0,
+                           "expected at least one DmGetResource user")
 
 
 if __name__ == "__main__":
