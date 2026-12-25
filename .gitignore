@@ -5,3 +5,6 @@ __pycache__/
 
 # PalmSource reference PDFs/text (copyrighted, for local audit only)
 docs/reference/
+
+# Machine-local session handoff (never committed; per-machine state)
+handoff.md
