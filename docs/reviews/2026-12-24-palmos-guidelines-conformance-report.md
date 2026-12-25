@@ -22,16 +22,14 @@
 5. Ran a controlled PilRC experiment to establish ground truth for field
    attribute bits (see C2 below).
 6. Pinned mechanically checkable rules as contract tests in
-   `tools/test_guidelines_contract.py` (19 tests).
+   `tools/test_guidelines_contract.py` (20 tests).
+7. Emulator pass on 2026-12-25: POSE64 0.9.1 with a Palm III Palm OS 3.5
+   ROM (160×160 monochrome), driven over the ReControl TCP protocol
+   (`screenshot`, `ui`, `tap`, `install`, `launch`). Walked D4, F10, F11,
+   G2 and visually confirmed A5 and B4. Screenshots in
+   `docs/reviews/screenshots/`.
 
-**Emulator pass not performed:** no `pose64`/`mu78` and no ROM image on
-this machine (Palm OS ROMs are proprietary dumps; Homebrew has no emulator
-formula). Four rules remain `CHECK` pending an emulator run (D4, F10, F11,
-G2); the pass should also visually confirm the fixed A5 icon and B4 About
-dialog. Options: build
-[`clintonthegeek/pose64`](https://github.com/clintonthegeek/pose64)
-(Qt6/amd64 port, GPLv3), use the **Mu** LibRetro core (runs OS 4 games well),
-or CloudpilotEmu (web-based). A ROM image must be sourced separately.
+**Emulator pass performed:** see step 7. No rule is left `CHECK`.
 
 ## Results
 
@@ -40,11 +38,11 @@ or CloudpilotEmu (web-based). A ROM image must be sourced separately.
 | A. Fitting In | 6 | 4 | 2 (A3, A5) | 0 | 0 | 0 |
 | B. Forms/dialogs | 7 | 6 | 1 (B4) | 0 | 0 | 0 |
 | C. Menus/commands | 5 | 4 | 1 (C2) | 0 | 0 | 0 |
-| D. Lists/fields | 4 | 3 | 0 | 0 | 1 (D4) | 0 |
+| D. Lists/fields | 4 | 4 | 0 | 0 | 0 | 0 |
 | E. Scrolling | 6 | 6 | 0 | 0 | 0 | 0 |
-| F. Internals | 12 | 9 | 0 | 0 | 2 (F10, F11) | 1 (F6) |
-| G. Design principles | 5 | 3 | 0 | 0 | 1 (G2) | 1 (G4) |
-| **Total** | **45** | **35** | **4** | **0** | **4** | **2** |
+| F. Internals | 12 | 11 | 0 | 0 | 0 | 1 (F6) |
+| G. Design principles | 5 | 4 | 0 | 0 | 0 | 1 (G4) |
+| **Total** | **45** | **39** | **4** | **0** | **0** | **2** |
 
 *(F9 reworded during the audit — see below.)*
 
@@ -135,12 +133,31 @@ resource the Launcher shows (`PS_TVER_ID`), so the two cannot diverge.
 `tools/check_layout.py` gained an explicit dialog geometry table
 (`DIALOG_FORM_RECTS`) rather than relaxing the full-screen rule.
 
+### F11 — Crash on app switch after viewing About (FIXED)
+
+*Found by:* the 2026-12-25 emulator pass. After opening and dismissing the
+About dialog, switching to the Launcher raised
+`SysFatalAlert "MemoryMgrNew.c, Line:3970, Invalid handle"` while the OS
+called `MemHandleLock`, and the device stayed `blocked_on_ui`.
+
+*Cause:* `PSBuildAboutVersion` read the version with `DmGetResource` and
+released the handle with `MemHandleFree`. API Reference, `DmGetResource`:
+"The application should call DmReleaseResource() as soon as it finishes
+accessing the resource data." Freeing the resource chunk corrupted the
+app's resource database, which the OS touched on the next app switch.
+
+*Fix:* `DmReleaseResource(versionH)` (`lifecycle.c`). Re-tested on the
+emulator: About → OK → Launcher now stays `running`; ten launch/stop
+cycles produce no alert and the same main-form screen CRC (`718b1e29`).
+Pinned by `tools/test_guidelines_contract.py::ResourceHandleContractTests`
+(every `DmGetResource` user must call `DmReleaseResource` and must not
+call `MemHandleFree`).
+
 ## Open items
 
-No static `FAIL` remains — four defects were found and fixed (A3, C2, A5,
-B4). The four `CHECK` rules (D4, F10, F11, G2) still need the emulator
-pass described above, which should also visually confirm the A5 Launcher
-icon and the B4 About dialog.
+Nothing is left open: 39 `PASS`, 4 `FIXED` (A3, C2, A5, B4), 2 `N/A`.
+The 2026-12-25 emulator pass closed D4, F10, F11 and G2 and visually
+confirmed the A5 Launcher icon and the B4 About dialog.
 
 ## Documented deviations (PASS with notes)
 
@@ -170,13 +187,19 @@ icon and the B4 About dialog.
   icon-class words (0/1/3), raised only via `FrmAlert`/`FrmCustomAlert`
   with resource-defined IDs; destructive actions confirmed.
 - **Memory discipline** in `db.c`: lock/unlock paired and NULL-checked,
-  `MemHandleFree` on every error path, `Dm*` errors propagated.
+  `MemHandleFree` on every error path, `Dm*` errors propagated; resource
+  handles released with `DmReleaseResource` (`lifecycle.c`).
+- **Emulator pass (2026-12-25)**: POSE64 0.9.1 + Palm III Palm OS 3.5
+  ROM. Launcher shows the generated 22×22 icon (exact 484/484 pixel
+  match), About is the standard 156×156 dialog with the live `tver`
+  version, list/note forms lay out cleanly, ten launch/stop cycles are
+  stable. Screenshots in `docs/reviews/screenshots/`.
 - **Scrolling**: full-screenful clamping (`count - visible`), scrollbar
   repeat tracking, hardware-key scrolling, hidden-when-fits — all covered
   by `tools/test_scroll_contract.py` + the new contract test.
 
 ## Recommended next steps
 
-1. Set up an emulator + ROM to close the four `CHECK` rules (D4, F10, F11,
-   G2) and visually confirm the A5 Launcher icon and the B4 About dialog —
-   options above.
+1. Merge/rebase this branch onto `master` (v0.5.0) and open the PR.
+2. Optional: add beaming for individual notes (F10 is currently a
+documented limitation), and CP1252/worldwide encoding (F12).

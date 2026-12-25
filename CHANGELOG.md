@@ -14,6 +14,7 @@ Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21f
 ### Fixed
 - Graffiti auto-shift (`AUTOSHIFT`) now enabled on both editable note fields.
 - Version resource uses the Launcher's `tver` ID 1000 instead of ID 1.
+- About dialog no longer corrupts the heap: the `tver` resource handle is released with `DmReleaseResource` instead of `MemHandleFree`, which crashed with `SysFatalAlert "Invalid handle"` on the next app switch.
 
 ## [0.4.0] - 2026-12-22
 

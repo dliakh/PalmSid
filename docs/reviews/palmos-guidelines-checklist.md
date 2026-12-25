@@ -69,7 +69,7 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
 | D1 | Use system list control for note lists (not hand-drawn rows) | static | `PASS` | `LIST` controls `MainNoteList`, `LinkList`, `InsertLinkList` |
 | D2 | Choose lists over tables where appropriate | static | `PASS` | Single-column title lists; no tables used |
 | D3 | System fonts used for text | static | `PASS` | `out/pilrc.log` is exhaustive (tAIS, MBAR, 4×tFRM, 18×Talt, tver): no font resources; no `FldSetFont`/custom-font usage in `src/` → system fonts only |
-| D4 | Non-editable count field labeled clearly / no overcrowding | emulator | `CHECK` | `MainCountField` NONEDITABLE at bottom; visual check on emulator |
+| D4 | Non-editable count field labeled clearly / no overcrowding | emulator | `PASS` | POSE64 (Palm III, Palm OS 3.5 ROM): `MainCountField` (98,149,60,10) renders "0 notes" / "7 notes" (NONEDITABLE, bottom-right, self-labelling); list shows 7 rows on a 15 px pitch with the scrollbar at x=152 and no clipping or overlap. Screenshot: `screenshots/2026-12-25-main-list.png` |
 
 ## E. Scrolling (UI Guidelines ch. 7)
 
@@ -95,8 +95,8 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
 | F7 | App info block: creator `PlmS`, unique type, version, app flags | static | `PASS` | `APP_CREATOR := PlmS` (valid 4-char) in Makefile, pinned by contract test; `tAIS` 16-entry string list ✓ (A4); DB header version = `PS_DB_SCHEMA_CURRENT` via `DmSetDatabaseInfo` (`db.c:325-327`) — correct schema-version usage; user-visible version via `tver` ID 1000 (fixed, see A3) |
 | F8 | Database access via Dm\* APIs with proper error handling | static | `PASS` | `db.c`: `MemHandleLock`/`Unlock` paired and NULL-checked (`PSDBWriteRecord`, `db.c:36-63`); `MemHandleFree` on every error path (`db.c:300`, `:320`, `:329`); `Dm*` errors propagated to callers; category app-info handle released |
 | F9 | App doesn't block system events; modal dialogs use standard dispatch | static | `PASS` (wording corrected) | Original wording referenced `appEnterAppPauseEvent`, which **does not exist** in the Palm OS 3.5-era API (API Reference checked — only `SndStreamPause`). Real rule: standard event chain (F1), loop exits on `appStopEvent` (F2); modal dialogs via `FrmDoDialog` (OS-dispatched, `noteform.c:210`/`:308`); `EvtAddEventToQueue` used only to enqueue `launchChr` — the documented pattern (Pt 2, Listing 1.13). No custom event loops |
-| F10 | Beaming of records works or is deliberately unsupported | emulator | `CHECK` | Custom binary record format — test beam of a note between devices; document decision if broken |
-| F11 | Memory: no leaks across launch/stop cycles; heap checked in emulator debug build | emulator | `CHECK` | Run with MemTune/palm-dlmalloc debug if available |
+| F10 | Beaming of records works or is deliberately unsupported | emulator | `PASS` (documented: unsupported) | No `Exg*`/beam code anywhere in `src/` (no `sysAppLaunchCmdExgReceiveData` handler): notes are custom binary records in the PDB and cannot be beamed individually. The Launcher can still beam the application itself (standard PRC transfer). Deliberate limitation, recorded here |
+| F11 | Memory: no leaks across launch/stop cycles; heap checked in emulator debug build | emulator | `PASS` | POSE64: 10 launch/stop cycles (PalmSid ↔ Launcher) with `state` staying `running`, no `SysFatalAlert`, and an identical main-form screen CRC (`718b1e29`) every cycle. The pass uncovered a real crash and it was fixed: `PSBuildAboutVersion` called `MemHandleFree` on the `DmGetResource` handle for `tver` (API Reference: use `DmReleaseResource`), destroying the resource chunk → `SysFatalAlert "MemoryMgrNew.c, Line:3970, Invalid handle"` on app switch. Now `DmReleaseResource`, pinned by `tools/test_guidelines_contract.py` (`ResourceHandleContractTests`). `MemTune` is not present in this ROM, so no heap-walk numbers |
 | F12 | Worldwide compatibility (character encoding) | static | `PASS` (documented deviation) | `find.c` does ASCII-only case folding; full CP1252/worldwide support is a tracked future milestone (`docs/plans/2026-12-22-palm-codepage-encoding-future-milestone.md`) |
 
 ## G. Design principles (Zen of Palm / UI Guidelines ch. 1)
@@ -104,7 +104,7 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
 | # | Rule | Method | Status | Evidence / notes |
 |---|---|---|---|---|
 | G1 | Fast and simple; single-purpose | static | `PASS` | Note-taking only; ~3,400 lines C total |
-| G2 | Don't overcrowd the screen | emulator | `CHECK` | Visual pass on emulator |
+| G2 | Don't overcrowd the screen | emulator | `PASS` | POSE64 visual pass: main form (title band, category trigger, 7-note list, scrollbar, New button, count field) and note form (title + body fields, scrollbar, Done/Link/Back) stay inside 160×160 with clear separation; no overlapping or clipped objects. Screenshots: `screenshots/2026-12-25-main-list.png`, `screenshots/2026-12-25-note-form.png` |
 | G3 | Don't duplicate desktop concepts; integrate with HotSync | static | `PASS` | PDB + Obsidian two-way sync is the desktop bridge |
 | G4 | Respect user preferences (date/number formats) | static | `N/A` | App displays no dates/times/numbers requiring format prefs |
 | G5 | Allow system messages (beep, alerts) | static | `PASS` | Nothing suppresses system feedback; no `VolBeep` usage (guidelines do not require beeps); alerts provide confirmations |
@@ -120,11 +120,15 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
    geometry, Options menu, modal pattern, `tver` ID), C1 (Edit menu), A2
    (no Exit), A3 (tver ID 1000), A5 (icon families, 22×22 / 15×9,
    BMP/PBM parity, generator grid), C2 (AUTOSHIFT on editable fields), E3
-   (full-screenful clamping), F7 (creator code). 19 tests, all passing.
-3. **Emulator pass**: outstanding — `make emulate ROM_IMAGE=...`; walk
-   A5 (visual), B4, D4, F10/F11, G2; capture screenshots as evidence.
-   Blocked on this machine: no `pose64` and no ROM image (proprietary
-   dumps). Options in the conformance report.
+   (full-screenful clamping), F7 (creator code), F8 (resource handles),
+   20 tests, all passing.
+3. **Emulator pass**: ✅ complete 2026-12-25 with POSE64 0.9.1 + Palm III
+   Palm OS 3.5 ROM (160×160 monochrome), driven over the ReControl TCP
+   protocol. Walked D4, F10, F11, G2 and visually confirmed A5 (Launcher
+   icon: exact 484/484 pixel match of the generated 22×22 grid) and B4
+   (About dialog: version read from `tver`, text inside its fields).
+   Screenshots in `docs/reviews/screenshots/`. The pass also found and
+   fixed a crash on app switch (F11).
 4. **Report**: ✅ `docs/reviews/2026-12-24-palmos-guidelines-conformance-report.md`.
 
 ## Findings summary
