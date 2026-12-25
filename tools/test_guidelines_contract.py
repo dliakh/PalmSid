@@ -9,6 +9,12 @@ Rules pinned here (checklist refs):
          handling; Programmers Companion ch. on events)
   B2     alerts are system alert resources (Talt) invoked via FrmAlert*
          (API Reference: "Alert dialog— Alert Resource (Talt)")
+  B4     About dialog is the standard 156x156 form at (2,2) with a
+         centered OK, no Cancel, reached from the Options menu
+         (UI Guidelines ch. 3 "About Dialogs", Table 3.6)
+  A5     application icon family: large 22x22 icon (tAIB ID 1000) and
+         small 15x9 icon for Launcher list mode (tAIB ID 1001)
+         (Programmer's Companion Vol 1, "Application Launcher")
   C1     Edit menu with the standard command set (UI Guidelines ch. 4)
   A2     no Exit command (UI Guidelines ch. 2 "Fitting In")
   A3     version string resource uses ID 1000 (Developing Palm OS 3.0
@@ -23,11 +29,13 @@ Rules pinned here (checklist refs):
          appInfoType/appInfoCreator)
 """
 
+import importlib.util
 import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+ICON_DIR = ROOT / "resources" / "icons"
 LIFECYCLE = ROOT / "src" / "lifecycle.c"
 MAINFORM = ROOT / "src" / "mainform.c"
 RCP = ROOT / "src" / "app.rcp"
@@ -170,6 +178,165 @@ class ScrollingContractTests(unittest.TestCase):
         scroll = function_body(MAINFORM, "PSScrollMainList")
         self.assertIn("PSMainMaxTop(", scroll)
         self.assertIn("SclSetScrollBar(", scroll)
+
+
+class AboutDialogContractTests(unittest.TestCase):
+    def pulldown_body(self, name):
+        text = rcp_text()
+        match = re.search(r'PULLDOWN\s+"%s"\s*\n\s*BEGIN(.*?)\n\s*END' % name,
+                          text, re.S)
+        self.assertIsNotNone(match, "no PULLDOWN %r" % name)
+        return match.group(1)
+
+    def test_about_dialog_follows_the_standard_geometry(self):
+        text = rcp_text()
+        match = re.search(
+            r"FORM\s+ID\s+AboutForm\s+AT\s+\(([^)]*)\)(.*?)\nEND", text, re.S)
+        self.assertIsNotNone(match, "no AboutForm found")
+        self.assertEqual([int(part) for part in match.group(1).split()],
+                         [2, 2, 156, 156],
+                         "About dialog must be 156x156 at (2,2) "
+                         "(UI Guidelines Table 3.6)")
+        body = match.group(2)
+        self.assertIn('TITLE "About PalmSid"', body)
+        self.assertRegex(body, r'BUTTON\s+"OK"\s+ID\s+\w+',
+                         "About dialog needs an OK button")
+        self.assertNotIn("Cancel", body,
+                         "About dialog must not have a Cancel button "
+                         "(UI Guidelines: About Dialogs)")
+
+    def test_about_command_lives_in_the_options_menu(self):
+        options = self.pulldown_body("Options")
+        self.assertRegex(options,
+                         r'MENUITEM\s+"About[^"]*"\s+ID\s+MenuAbout\b',
+                         "Options pulldown must carry the About command "
+                         "(UI Guidelines: About is reached from the Options "
+                         "menu on the main form)")
+        note = self.pulldown_body("Note")
+        self.assertNotIn("About", note,
+                         "About belongs in Options, not the Note pulldown")
+
+    def test_about_dialog_is_shown_modally_not_as_an_alert(self):
+        body = function_body(LIFECYCLE, "PSShowAboutDialog")
+        for token in ("FrmInitForm(AboutForm)", "FrmDoDialog(",
+                      "FrmDeleteForm("):
+            self.assertIn(token, body,
+                          "PSShowAboutDialog must use %s" % token)
+        lifecycle = strip_comments(LIFECYCLE.read_text(encoding="utf-8"))
+        self.assertNotRegex(lifecycle, r"FrmAlert\(\s*AlertAbout\s*\)",
+                            "About must be a dialog form, not a Talt alert")
+
+    def test_version_resource_id_constant_matches_the_launcher_id(self):
+        app_h = (ROOT / "src" / "app.h").read_text(encoding="utf-8")
+        self.assertRegex(app_h, r"#\s*define\s+PS_TVER_ID\s+1000\b",
+                         "PS_TVER_ID must stay 1000: the Makefile writes "
+                         "the tver resource with ID 1000 and the About "
+                         "dialog reads it back at runtime")
+
+
+def read_pbm(path):
+    """Decode an ASCII netpbm P1 bitmap. Returns (width, height, rows)
+    where rows[y][x] is True for a black (foreground) pixel."""
+    tokens = path.read_text(encoding="ascii").split()
+    assert tokens[0] == "P1", "%s is not an ASCII PBM" % path.name
+    width, height = int(tokens[1]), int(tokens[2])
+    bits = tokens[3:]
+    assert len(bits) == width * height, "%s pixel count mismatch" % path.name
+    rows = []
+    for y in range(height):
+        row = bits[y * width : (y + 1) * width]
+        rows.append([bit == "1" for bit in row])
+    return width, height, rows
+
+
+def read_1bpp_bmp(path):
+    """Decode a 1bpp Windows BMP. Returns (width, height, rows) where
+    rows[y][x] is True for a black (foreground) pixel."""
+    data = path.read_bytes()
+    assert data[:2] == b"BM", "%s is not a BMP" % path.name
+    offset = int.from_bytes(data[10:14], "little")
+    width = int.from_bytes(data[18:22], "little", signed=True)
+    height = int.from_bytes(data[22:26], "little", signed=True)
+    assert int.from_bytes(data[28:30], "little") == 1, \
+        "%s is not a 1bpp BMP" % path.name
+    row_bytes = ((width + 31) // 32) * 4
+    rows = []
+    for y in range(height):
+        # BMP rows are stored bottom-up; bit 1 is white, bit 0 is black.
+        start = offset + (height - 1 - y) * row_bytes
+        word = int.from_bytes(data[start : start + row_bytes].ljust(4, b"\0"),
+                              "big")
+        rows.append([not (word >> (31 - x) & 1) for x in range(width)])
+    return width, height, rows
+
+
+class LauncherIconContractTests(unittest.TestCase):
+    def icon_block(self, keyword):
+        text = rcp_text()
+        match = re.search(r"\b%s\b\s*\n\s*BEGIN(.*?)\n\s*END" % keyword,
+                          text, re.S)
+        self.assertIsNotNone(match, "missing %s block in app.rcp" % keyword)
+        return match.group(1)
+
+    def test_icon_family_and_small_icon_family_are_declared(self):
+        large = self.icon_block("ICONFAMILYEX")
+        self.assertIn("icon_lg_1bpp", large,
+                      "ICONFAMILYEX must embed the large icon bitmap")
+        self.assertRegex(large, r"BPP\s+1\b",
+                         "the large icon must be a 1-bit bitmap")
+        small = self.icon_block("SMALLICONFAMILYEX")
+        self.assertIn("icon_sm_1bpp", small,
+                      "SMALLICONFAMILYEX must embed the small icon bitmap")
+        self.assertRegex(small, r"BPP\s+1\b",
+                         "the small icon must be a 1-bit bitmap")
+
+    def test_icon_bitmaps_referenced_by_the_resource_file_exist(self):
+        text = rcp_text()
+        for match in re.finditer(r'BITMAP\s+"([^"]+)"', text):
+            path = ROOT / match.group(1)
+            self.assertTrue(path.is_file(),
+                            "app.rcp references missing bitmap %s" % path)
+
+    def test_icon_sizes_match_the_launcher_requirements(self):
+        # Programmer's Companion Vol 1: large icon 22x22 (ID 1000),
+        # small icon 15x9 for Launcher list mode (ID 1001).
+        width, height, _ = read_pbm(ICON_DIR / "icon_lg_1bpp.pbm")
+        self.assertEqual((width, height), (22, 22),
+                         "large icon must be 22x22")
+        width, height, _ = read_pbm(ICON_DIR / "icon_sm_1bpp.pbm")
+        self.assertEqual((width, height), (15, 9),
+                         "small icon must be 15x9")
+
+    def test_bmp_and_pbm_carry_the_same_pixels(self):
+        # The .pbm is what PilRC reads (its BMP loader is broken on 64-bit
+        # hosts); the .bmp is the artwork. Both must describe one image.
+        for stem in ("icon_lg_1bpp", "icon_sm_1bpp"):
+            self.assertEqual(read_1bpp_bmp(ICON_DIR / (stem + ".bmp")),
+                             read_pbm(ICON_DIR / (stem + ".pbm")),
+                             "%s.bmp and %s.pbm disagree" % (stem, stem))
+
+    def test_committed_icons_match_the_generator_grids(self):
+        # The bitmaps are files, the artwork is the ASCII grid in
+        # tools/generate_palmsid_icons.py; the two must not drift apart.
+        spec = importlib.util.spec_from_file_location(
+            "generate_palmsid_icons",
+            ROOT / "tools" / "generate_palmsid_icons.py")
+        gen = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gen)
+        for grid, stem in ((gen.large_gem, "icon_lg_1bpp"),
+                           (gen.small_gem, "icon_sm_1bpp")):
+            expected = [[ch != "." for ch in row] for row in grid]
+            _, _, rows = read_pbm(ICON_DIR / (stem + ".pbm"))
+            self.assertEqual(rows, expected,
+                             "%s does not match its generator grid" % stem)
+
+    def test_icons_are_not_blank(self):
+        for stem in ("icon_lg_1bpp", "icon_sm_1bpp"):
+            _, _, rows = read_pbm(ICON_DIR / (stem + ".pbm"))
+            black = sum(1 for row in rows for pixel in row if pixel)
+            self.assertGreater(black, 0, "%s icon is blank" % stem)
+            self.assertLess(black, sum(len(row) for row in rows),
+                            "%s icon has no background" % stem)
 
 
 if __name__ == "__main__":
