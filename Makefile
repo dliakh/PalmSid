@@ -27,6 +27,9 @@ PRC := $(BUILD_DIR)/$(APP_NAME).prc
 ELF := $(BUILD_DIR)/$(APP_NAME)
 RESOURCE_STAMP := $(BUILD_DIR)/.resources.stamp
 RESOURCE_IDS := $(BUILD_DIR)/resource_ids.h
+# Launcher icon bitmaps referenced by src/app.rcp (ICONFAMILYEX/
+# SMALLICONFAMILYEX). Regenerate with tools/generate_palmsid_icons.py.
+ICON_SOURCES := resources/icons/icon_lg_1bpp.pbm resources/icons/icon_sm_1bpp.pbm
 
 SOURCES := src/db.c src/engine.c src/lifecycle.c src/alerts.c src/navigation.c src/find.c src/navstate.c src/uistate.c src/uihelp.c src/notesession.c src/noteform.c src/mainform.c
 HEADERS := src/app.h src/ps_types.h src/schema.h src/ui.h src/errors.h src/db.h src/engine.h src/find.h src/navstate.h src/uistate.h src/uihelp.h src/notesession.h src/noteform.h src/mainform.h
@@ -114,7 +117,7 @@ $(BUILD_DIR)/version.rcp: VERSION | $(BUILD_DIR)
 $(BUILD_DIR)/app_all.rcp: src/app.rcp $(BUILD_DIR)/version.rcp | $(BUILD_DIR)
 	cat src/app.rcp $(BUILD_DIR)/version.rcp > $@
 
-$(RESOURCE_STAMP): $(BUILD_DIR)/app_all.rcp src/app.h tools/check_layout.py | $(BUILD_DIR) check-tools
+$(RESOURCE_STAMP): $(BUILD_DIR)/app_all.rcp src/app.h tools/check_layout.py $(ICON_SOURCES) | $(BUILD_DIR) check-tools
 	@rm -f $(BUILD_DIR)/*.bin $(RESOURCE_IDS)
 	@"$(PILRC)" -H $(RESOURCE_IDS) -o $(BUILD_DIR) $(BUILD_DIR)/app_all.rcp > $(BUILD_DIR)/pilrc.log 2>&1 || { cat $(BUILD_DIR)/pilrc.log >&2; exit 1; }
 	@if grep -Ei 'warning|error' $(BUILD_DIR)/pilrc.log >/dev/null; then cat $(BUILD_DIR)/pilrc.log >&2; echo "resource compiler warnings are fatal" >&2; exit 1; fi

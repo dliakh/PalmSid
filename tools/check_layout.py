@@ -13,6 +13,10 @@ ALLOWED_OVERLAPS = {
     frozenset(("NoteBodyField", "NoteBodyScrollBar")),
 }
 
+# Dialog forms are exempt from the full-screen rule; each must match its
+# guideline geometry exactly (About dialog: UI Guidelines Table 3.6).
+DIALOG_FORM_RECTS = {"AboutForm": (2, 2, 156, 156)}
+
 FORM_RE = re.compile(r"^FORM\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")
 OBJECT_RES = (
     ("BUTTON", re.compile(r'^BUTTON\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)')),
@@ -249,8 +253,9 @@ def require(condition, message):
 
 def check_form(name, form):
     x, y, width, height = form["rect"]
-    require((x, y, width, height) == (0, 0, SCREEN_W, SCREEN_H),
-            name + " must be exactly 0,0,160,160")
+    expected = DIALOG_FORM_RECTS.get(name, (0, 0, SCREEN_W, SCREEN_H))
+    require((x, y, width, height) == expected,
+            name + " must be exactly " + ",".join(str(part) for part in expected))
     for obj in form["objects"]:
         ox, oy, ow, oh = obj["rect"]
         require(ox >= 0 and oy >= 0 and ox + ow <= SCREEN_W and oy + oh <= SCREEN_H,
@@ -361,7 +366,7 @@ def main():
     for name, form in forms.items():
         form["name"] = name
         check_form(name, form)
-    for name in ("MainForm", "NoteForm", "LinkForm", "InsertLinkForm"):
+    for name in ("MainForm", "NoteForm", "LinkForm", "InsertLinkForm", "AboutForm"):
         require(name in forms, "missing required form " + name)
     check_main(forms["MainForm"], constants)
     check_note(forms["NoteForm"], constants)

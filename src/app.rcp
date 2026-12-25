@@ -8,8 +8,6 @@ BEGIN
     MENUITEM "Insert Link" ID MenuInsertLink "L"
     MENUITEM SEPARATOR
     MENUITEM "Delete Note" ID MenuDeleteNote "D"
-    MENUITEM SEPARATOR
-    MENUITEM "About" ID MenuAbout "A"
   END
   PULLDOWN "Edit"
   BEGIN
@@ -20,6 +18,10 @@ BEGIN
     MENUITEM "Paste" ID MenuPaste "V"
     MENUITEM SEPARATOR
     MENUITEM "Select All" ID MenuSelectAll "S"
+  END
+  PULLDOWN "Options"
+  BEGIN
+    MENUITEM "About PalmSid" ID MenuAbout "A"
   END
 END
 
@@ -66,6 +68,15 @@ BEGIN
   LIST ID InsertLinkList AT (4 16 152 120) VISIBLEITEMS 10
   BUTTON "Insert" ID InsertLinkSelectButton AT (18 146 54 13)
   BUTTON "Cancel" ID InsertLinkCancelButton AT (88 146 54 13)
+END
+
+FORM ID AboutForm AT (2 2 156 156)
+BEGIN
+  TITLE "About PalmSid"
+  FIELD ID AboutVersionField AT (8 28 140 12) MAXCHARS 32 NONEDITABLE
+  FIELD ID AboutCopyrightField AT (8 48 140 24) MAXCHARS 96 MULTIPLELINES NONEDITABLE
+  FIELD ID AboutSupportField AT (8 84 140 24) MAXCHARS 48 MULTIPLELINES NONEDITABLE
+  BUTTON "OK" ID AboutOkButton AT (51 136 54 13)
 END
 
 ALERT ID AlertCreateNote
@@ -187,9 +198,12 @@ BEGIN
   BUTTONS "OK"
 END
 
-ALERT ID AlertAbout
-INFORMATION
+ICONFAMILYEX
 BEGIN
-  MESSAGE "PalmSid - wikilink notes for Palm OS."
-  BUTTONS "OK"
+  BITMAP "resources/icons/icon_lg_1bpp.pbm" BPP 1 DENSITY 72
+END
+
+SMALLICONFAMILYEX
+BEGIN
+  BITMAP "resources/icons/icon_sm_1bpp.pbm" BPP 1 DENSITY 72
 END

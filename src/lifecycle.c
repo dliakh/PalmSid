@@ -11,6 +11,63 @@
 #include "uihelp.h"
 #include "uistate.h"
 
+/* Builds the About dialog version line ("Version <tver string>"). Reads
+ * the same tver resource (ID 1000) that the Launcher shows in Info, so
+ * the in-app and launcher versions never diverge. bufferSize must be at
+ * least 16; VERSION is enforced as MAJOR.MINOR.PATCH by check-version. */
+static void PSBuildAboutVersion(Char *buffer, UInt16 bufferSize)
+{
+    MemHandle versionH;
+    Char *versionP;
+    UInt16 dstLen;
+    UInt16 srcLen;
+
+    StrCopy(buffer, "Version ");
+    dstLen = StrLen(buffer);
+    versionH = DmGetResource(PS_TVER_TYPE, PS_TVER_ID);
+    if (versionH == NULL) {
+        StrCat(buffer, "?");
+        return;
+    }
+    versionP = MemHandleLock(versionH);
+    if (versionP != NULL) {
+        srcLen = 0;
+        while (versionP[srcLen] != '\0'
+                && (UInt16)(dstLen + srcLen + 1) < bufferSize) {
+            srcLen++;
+        }
+        MemMove(buffer + dstLen, versionP, srcLen);
+        buffer[dstLen + srcLen] = '\0';
+        MemHandleUnlock(versionH);
+    }
+    MemHandleFree(versionH);
+}
+
+/* Standard About dialog: 156x156 at (2,2), title "About PalmSid",
+ * centered OK button, no Cancel (UI Guidelines ch. 3 "About Dialogs",
+ * Table 3.6). Modal, via the same FrmDoDialog pattern as the pickers. */
+static void PSShowAboutDialog(void)
+{
+    FormType *dialogP;
+    FieldType *fieldP;
+    Char versionText[32];
+
+    PSBuildAboutVersion(versionText, sizeof(versionText));
+    dialogP = FrmInitForm(AboutForm);
+    fieldP = (FieldType *)PSObject(dialogP, AboutVersionField);
+    PSSetField(fieldP, versionText, sizeof(versionText));
+    FldDrawField(fieldP);
+    fieldP = (FieldType *)PSObject(dialogP, AboutCopyrightField);
+    PSSetField(fieldP, PS_ABOUT_LICENSE, sizeof(PS_ABOUT_LICENSE));
+    FldDrawField(fieldP);
+    fieldP = (FieldType *)PSObject(dialogP, AboutSupportField);
+    PSSetField(fieldP, PS_ABOUT_SUPPORT, sizeof(PS_ABOUT_SUPPORT));
+    FldDrawField(fieldP);
+    FrmDoDialog(dialogP);
+    FrmDeleteForm(dialogP);
+    FrmSetActiveForm(FrmGetFormPtr(MainForm));
+}
+
 static Boolean PSAppHandleEvent(EventType *eventP)
 {
     FormType *formP;
@@ -45,7 +102,7 @@ static Boolean PSAppHandleEvent(EventType *eventP)
             }
             return true;
         case MenuAbout:
-            FrmAlert(AlertAbout);
+            PSShowAboutDialog();
             return true;
         default:
             return false;
