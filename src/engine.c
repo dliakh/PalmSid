@@ -270,4 +270,117 @@ Err PSEngResolveLink(const Char *target, UInt16 *indexP)
     return PSDBFindByTitle(target, indexP);
 }
 
+static Boolean PSEngSelectionInBounds(const Char *text, UInt16 start, UInt16 end)
+{
+    if (text == NULL || start > end) {
+        return false;
+    }
+    return end <= (UInt16)StrLen(text);
+}
+
+static Boolean PSEngSelectionHasLineBreak(const Char *text, UInt16 start, UInt16 end)
+{
+    UInt16 index;
+
+    for (index = start; index < end; index++) {
+        if (text[index] == '\r' || text[index] == '\n') {
+            return true;
+        }
+    }
+    return false;
+}
+
+UInt16 PSEngNewLinkText(const Char *text, UInt16 start, UInt16 end,
+    Char *outBuf, UInt16 outCap)
+{
+    UInt16 sliceLen;
+    UInt16 outputLen;
+    UInt16 index;
+
+    if (outBuf == NULL || outCap < 5 || !PSEngSelectionInBounds(text, start, end)) {
+        return 0;
+    }
+    if (start < end && PSEngSelectionHasLineBreak(text, start, end)) {
+        return 0;
+    }
+    sliceLen = (UInt16)(end - start);
+    if ((UInt32)sliceLen + 5 > outCap) {
+        return 0;
+    }
+    outputLen = (UInt16)(sliceLen + 4);
+    outBuf[0] = '[';
+    outBuf[1] = '[';
+    for (index = 0; index < sliceLen; index++) {
+        outBuf[index + 2] = text[start + index];
+    }
+    outBuf[sliceLen + 2] = ']';
+    outBuf[sliceLen + 3] = ']';
+    outBuf[outputLen] = '\0';
+    return outputLen;
+}
+
+Err PSEngValidateLinkSelection(const Char *text, UInt16 start, UInt16 end)
+{
+    Char target[PS_TITLE_MAX + 1];
+    UInt16 sliceLen;
+    UInt16 index;
+
+    if (!PSEngSelectionInBounds(text, start, end)) {
+        return PS_ERR_BAD_TITLE;
+    }
+    if (start == end) {
+        return errNone;
+    }
+    if (PSEngSelectionHasLineBreak(text, start, end)) {
+        return PS_ERR_BAD_TITLE;
+    }
+    sliceLen = (UInt16)(end - start);
+    if (sliceLen > PS_TITLE_MAX) {
+        return PS_ERR_TITLE_TOO_LONG;
+    }
+    for (index = 0; index < sliceLen; index++) {
+        target[index] = text[start + index];
+    }
+    target[sliceLen] = '\0';
+    return PSEngValidateTitle(target);
+}
+
+Err PSEngLinkSpanAtSelection(const Char *body, UInt16 selStart, UInt16 selEnd,
+    Char *targetBuf, UInt16 targetCap)
+{
+    UInt16 bodyLength;
+    UInt16 index;
+    UInt16 end;
+    PSLinkSpan span;
+    Char target[PS_TITLE_MAX + 1];
+
+    if (body == NULL || targetBuf == NULL || targetCap == 0) {
+        return PS_ERR_BAD_TITLE;
+    }
+    if (selStart >= selEnd) {
+        return PS_ERR_NO_LINK;
+    }
+    bodyLength = (UInt16)StrLen(body);
+    index = 0;
+    while (index + 3 < bodyLength) {
+        if (body[index] == '[' && body[index + 1] == '[') {
+            if (PSEngFindClosing(body, bodyLength, index + 2, &end)) {
+                if (PSEngTrimCopy(body + index + 2, end - index - 2,
+                        target, sizeof(target)) != 0 &&
+                    PSEngValidateTitle(target) == errNone) {
+                    span.start = index;
+                    span.end = (UInt16)(end + 2);
+                    if (span.start <= selStart && selEnd <= span.end) {
+                        return PSEngLinkSpanTarget(body, &span, targetBuf, targetCap);
+                    }
+                }
+                index = (UInt16)(end + 2);
+                continue;
+            }
+        }
+        index++;
+    }
+    return PS_ERR_NO_LINK;
+}
+
 

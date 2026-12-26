@@ -288,6 +288,64 @@ static void test_link_cursor_boundaries(void)
     assert(PSEngLinkAtPosition(body, 26, target, sizeof(target)) == PS_ERR_NO_LINK);
 }
 
+static void test_new_link_text(void)
+{
+    Char out[PS_BODY_MAX + 6];
+
+    assert(PSEngNewLinkText("hello world", 0, 5, out, sizeof(out)) == 9);
+    assert(StrCompare(out, "[[hello]]") == 0);
+    assert(PSEngNewLinkText("hello world", 6, 11, out, sizeof(out)) == 9);
+    assert(StrCompare(out, "[[world]]") == 0);
+    assert(PSEngNewLinkText("hello", 2, 2, out, sizeof(out)) == 4);
+    assert(StrCompare(out, "[[]]") == 0);
+    assert(PSEngNewLinkText("a[b", 0, 3, out, sizeof(out)) == 7);
+    assert(StrCompare(out, "[[a[b]]") == 0);
+    assert(PSEngNewLinkText("line1\nline2", 0, 11, out, sizeof(out)) == 0);
+    assert(PSEngNewLinkText("line1\rline2", 0, 11, out, sizeof(out)) == 0);
+    assert(PSEngNewLinkText("abc", 0, 2, out, 6) == 0);
+    assert(PSEngNewLinkText("abc", 2, 1, out, sizeof(out)) == 0);
+    assert(PSEngNewLinkText("abc", 0, 4, out, sizeof(out)) == 0);
+    assert(PSEngNewLinkText(NULL, 0, 1, out, sizeof(out)) == 0);
+    assert(PSEngNewLinkText("abc", 0, 1, NULL, 8) == 0);
+}
+
+static void test_validate_link_selection(void)
+{
+    Char tooLong[PS_TITLE_MAX + 2];
+    UInt16 index;
+
+    assert(PSEngValidateLinkSelection("hello world", 0, 5) == errNone);
+    assert(PSEngValidateLinkSelection("hello", 2, 2) == errNone);
+    assert(PSEngValidateLinkSelection("   ", 0, 3) != errNone);
+    assert(PSEngValidateLinkSelection("a\nb", 0, 3) != errNone);
+    assert(PSEngValidateLinkSelection("a\rb", 0, 3) != errNone);
+    assert(PSEngValidateLinkSelection(NULL, 0, 1) != errNone);
+    assert(PSEngValidateLinkSelection("abc", 2, 1) != errNone);
+    assert(PSEngValidateLinkSelection("abc", 0, 4) != errNone);
+    for (index = 0; index < PS_TITLE_MAX + 1; index++) {
+        tooLong[index] = 'x';
+    }
+    tooLong[PS_TITLE_MAX + 1] = '\0';
+    assert(PSEngValidateLinkSelection(tooLong, 0, PS_TITLE_MAX + 1) != errNone);
+}
+
+static void test_link_span_at_selection(void)
+{
+    const Char *body = "See [[Alice]] and [[bob]]";
+    Char target[PS_TITLE_MAX + 1];
+
+    assert(PSEngLinkSpanAtSelection(body, 6, 11, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Alice") == 0);
+    assert(PSEngLinkSpanAtSelection(body, 4, 13, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Alice") == 0);
+    assert(PSEngLinkSpanAtSelection(body, 18, 23, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "bob") == 0);
+    assert(PSEngLinkSpanAtSelection(body, 4, 13 + 5, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkSpanAtSelection(body, 10, 10, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkSpanAtSelection(body, 0, 3, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkSpanAtSelection("bad [[ ]]", 5, 6, target, sizeof(target)) != errNone);
+}
+
 static void test_resolve(void)
 {
     UInt16 index;
@@ -310,6 +368,9 @@ int main(int argc, char **argv)
     test_link_spans();
     test_link_span_target();
     test_link_cursor_boundaries();
+    test_new_link_text();
+    test_validate_link_selection();
+    test_link_span_at_selection();
     test_resolve();
     puts("engine tests passed");
     return 0;
