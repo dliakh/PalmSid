@@ -101,6 +101,20 @@ static void PSFocusFieldAt(FieldType *fieldP, UInt16 fieldID, UInt16 pos)
     FldDrawField(fieldP);
 }
 
+static void PSFocusFieldSelection(FieldType *fieldP, UInt16 fieldID,
+    UInt16 start, UInt16 end)
+{
+    FormType *formP;
+
+    formP = FrmGetFormPtr(NoteForm);
+    FrmSetActiveForm(formP);
+    PSSetNoteFocus(formP, fieldID);
+    FldGrabFocus(fieldP);
+    InsPtEnable(true);
+    FldSetSelection(fieldP, start, end);
+    FldDrawField(fieldP);
+}
+
 static void PSDrawLinkHighlight(FormType *formP, FieldType *bodyP)
 {
     (void)formP;
@@ -334,12 +348,15 @@ void PSApplyEditCommand(UInt16 command)
 void PSInsertLinkPlaceholder(void)
 {
     enum { linkCursorOffset = 2 };
-    static const Char placeholder[] = "[[]]";
     FieldType *fieldP;
     UInt16 fieldID;
     UInt16 start;
     UInt16 end;
-    UInt16 length;
+    UInt16 selectionLen;
+    UInt16 newLen;
+    UInt16 oldLen;
+    UInt16 insertLen;
+    Char *insertP;
 
     if (!PSActiveField(&fieldP, &fieldID)) {
         return;
@@ -347,19 +364,42 @@ void PSInsertLinkPlaceholder(void)
     if (sLinkCursor.active) {
         PSDeactivateLinkCursor(FrmGetFormPtr(NoteForm), true);
     }
-    length = (UInt16)(sizeof(placeholder) - 1);
     FldGetSelection(fieldP, &start, &end);
-    if ((UInt16)(FldGetTextLength(fieldP) - (end - start) + length) >
-        FldGetMaxChars(fieldP)) {
+    PSReadField(fieldP, gNewBody, sizeof(gNewBody));
+    if (start < end) {
+        if (PSEngValidateLinkSelection(gNewBody, start, end) != errNone) {
+            FrmAlert(AlertInvalidLink);
+            return;
+        }
+    }
+    selectionLen = (UInt16)(end - start);
+    newLen = (UInt16)(selectionLen + 4);
+    oldLen = FldGetTextLength(fieldP);
+    if ((UInt16)(oldLen - selectionLen + newLen) > FldGetMaxChars(fieldP)) {
         FrmAlert(AlertInsertFailed);
         return;
     }
-    if (!FldInsert(fieldP, placeholder, length)) {
+    insertP = (Char *)MemPtrNew((UInt32)newLen + 1);
+    insertLen = 0;
+    if (insertP != NULL) {
+        insertLen = PSEngNewLinkText(gNewBody, start, end, insertP,
+            (UInt16)(newLen + 1));
+    }
+    if (insertLen == 0 || !FldInsert(fieldP, insertP, insertLen)) {
+        if (insertP != NULL) {
+            MemPtrFree(insertP);
+        }
         FrmAlert(AlertInsertFailed);
         return;
     }
+    MemPtrFree(insertP);
     PSSyncFieldAfterEdit(fieldP, fieldID);
-    PSFocusFieldAt(fieldP, fieldID, (UInt16)(start + linkCursorOffset));
+    if (start < end) {
+        PSFocusFieldSelection(fieldP, fieldID, (UInt16)(start + 2),
+            (UInt16)(start + 2 + selectionLen));
+    } else {
+        PSFocusFieldAt(fieldP, fieldID, (UInt16)(start + linkCursorOffset));
+    }
 }
 
 void PSInsertLinkMenu(void)
@@ -504,6 +544,8 @@ static void PSHandleLinkButton(void)
     ListType *listP;
     Char target[PS_TITLE_MAX + 1];
     UInt16 cursor;
+    UInt16 selStart;
+    UInt16 selEnd;
     UInt16 index;
     Int16 selection;
     UInt16 button;
@@ -523,6 +565,13 @@ static void PSHandleLinkButton(void)
         PSDeactivateLinkCursor(formP, true);
     }
     PSReadField(bodyP, gNewBody, sizeof(gNewBody));
+    FldGetSelection(bodyP, &selStart, &selEnd);
+    if (selStart < selEnd &&
+        PSEngLinkSpanAtSelection(gNewBody, selStart, selEnd, target,
+            sizeof(target)) == errNone) {
+        PSFollowLink(target);
+        return;
+    }
     cursor = FldGetInsPtPosition(bodyP);
     if (PSEngLinkAtPosition(gNewBody, cursor, target, sizeof(target)) == errNone) {
         PSFollowLink(target);
