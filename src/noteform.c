@@ -112,6 +112,7 @@ static void PSFocusFieldSelection(FieldType *fieldP, UInt16 fieldID,
     FldGrabFocus(fieldP);
     InsPtEnable(true);
     FldSetSelection(fieldP, start, end);
+    FldSetInsPtPosition(fieldP, end);
     FldDrawField(fieldP);
 }
 

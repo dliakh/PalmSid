@@ -132,6 +132,38 @@ class NewLinkContractTests(unittest.TestCase):
             r"\s*UInt16\s+fieldID\s*,\s*UInt16\s+start\s*,\s*UInt16\s+end\s*\)",
         )
 
+    def test_focus_field_selection_sets_insertion_point_to_selection_end(self):
+        body = function_body(NOTEFORM, "PSFocusFieldSelection")
+        select = re.search(
+            r"\bFldSetSelection\s*\(\s*fieldP\s*,\s*start\s*,\s*end\s*\)\s*;",
+            body,
+        )
+        self.assertIsNotNone(
+            select,
+            "PSFocusFieldSelection must select the wrapped inner text",
+        )
+        ins = re.search(
+            r"\bFldSetInsPtPosition\s*\(\s*fieldP\s*,\s*end\s*\)\s*;",
+            body,
+        )
+        self.assertIsNotNone(
+            ins,
+            "PSFocusFieldSelection must set the insertion point to the "
+            "selection end so Center focuses the newly wrapped link",
+        )
+        self.assertGreater(
+            ins.start(),
+            select.end(),
+            "the insertion point must be set after FldSetSelection",
+        )
+        draw = re.search(r"\bFldDrawField\s*\(\s*fieldP\s*\)\s*;", body)
+        self.assertIsNotNone(draw)
+        self.assertLess(
+            ins.start(),
+            draw.start(),
+            "the selection/insertion-point state must be set before redraw",
+        )
+
     def test_handle_link_button_prefers_selection_span(self):
         body = function_body(NOTEFORM, "PSHandleLinkButton")
         for call in (
