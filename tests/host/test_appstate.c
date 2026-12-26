@@ -19,6 +19,30 @@ void *MemSet(void *target, UInt32 size, UInt8 value)
     return memset(target, (int)value, (size_t)size);
 }
 
+UInt16 StrLen(const Char *string)
+{
+    UInt16 length;
+
+    for (length = 0; string[length] != '\0'; length++) {
+    }
+    return length;
+}
+
+Int16 StrCompare(const Char *first, const Char *second)
+{
+    while (*first != '\0' && *first == *second) {
+        first++;
+        second++;
+    }
+    if ((UInt8)*first < (UInt8)*second) {
+        return -1;
+    }
+    if ((UInt8)*first > (UInt8)*second) {
+        return 1;
+    }
+    return 0;
+}
+
 Int16 PrefGetAppPreferences(UInt32 creator, UInt16 id, void *prefs,
     UInt16 *prefsSize, Boolean saved)
 {
@@ -40,14 +64,14 @@ Int16 PrefGetAppPreferences(UInt32 creator, UInt16 id, void *prefs,
     return gPrefVersion;
 }
 
-Err PrefSetAppPreferences(UInt32 creator, UInt16 id, Int16 version,
+void PrefSetAppPreferences(UInt32 creator, UInt16 id, Int16 version,
     const void *prefs, UInt16 prefsSize, Boolean saved)
 {
     UInt16 copySize;
 
     gPrefSetCalls++;
     if (prefs == NULL || prefsSize == 0) {
-        return PS_ERR_DATABASE;
+        return;
     }
     gPrefCreator = creator;
     gPrefID = id;
@@ -61,7 +85,6 @@ Err PrefSetAppPreferences(UInt32 creator, UInt16 id, Int16 version,
     }
     memcpy(&gPrefData, prefs, copySize);
     gPrefExists = true;
-    return errNone;
 }
 
 static void reset_prefs(void)
@@ -251,9 +274,48 @@ static void test_load_rejects_invalid_draft_fields(void)
     assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
 
     PSAppStateDefaults(&raw);
+    raw.hasDraftTitle = 1;
+    raw.draftTitleLen = 3;
+    raw.draftTitle[0] = 'a';
+    raw.draftTitle[1] = '\0';
+    raw.draftTitle[2] = 'c';
+    raw.draftTitle[3] = '\0';
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+
+    PSAppStateDefaults(&raw);
     raw.hasDraftTitle = 0;
     raw.draftTitleLen = 1;
     assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+}
+
+static void test_should_delete_fresh_after_save_data_title_rename(void)
+{
+    /* SaveData commits a renamed valid title to the record while the session
+       still considers the note fresh. Stop must compare the draft title with
+       the generated title captured by PSNewNote, not the stored record title. */
+    assert(!PSAppStateShouldDeleteFresh("Foo", "Untitled", ""));
+    assert(PSAppStateShouldDeleteFresh("Untitled", "Untitled", ""));
+    assert(PSAppStateShouldDeleteFresh("", "Untitled", ""));
+    assert(PSAppStateShouldDeleteFresh("Untitled 2", "Untitled 2", ""));
+    assert(!PSAppStateShouldDeleteFresh("Untitled", "Untitled 2", ""));
+}
+
+static void test_should_delete_fresh_requires_exact_generated_title(void)
+{
+    assert(!PSAppStateShouldDeleteFresh("untitled", "Untitled", ""));
+    assert(!PSAppStateShouldDeleteFresh("Untitled ", "Untitled", ""));
+    assert(!PSAppStateShouldDeleteFresh("untitled ", "Untitled", ""));
+    assert(!PSAppStateShouldDeleteFresh(" Untitled", "Untitled", ""));
+}
+
+static void test_should_delete_fresh_requires_empty_body(void)
+{
+    assert(!PSAppStateShouldDeleteFresh("Untitled", "Untitled", " "));
+    assert(!PSAppStateShouldDeleteFresh("", "Untitled", "x"));
+    assert(!PSAppStateShouldDeleteFresh("Foo", "Untitled", "body"));
+    assert(!PSAppStateShouldDeleteFresh(NULL, "Untitled", ""));
+    assert(!PSAppStateShouldDeleteFresh("Untitled", NULL, ""));
+    assert(!PSAppStateShouldDeleteFresh("Untitled", "Untitled", NULL));
 }
 
 static void test_save_skips_invalid_state(void)
@@ -300,6 +362,9 @@ int main(void)
     test_load_rejects_invalid_draft_fields();
     test_save_skips_invalid_state();
     test_valid_accepts_boundaries();
+    test_should_delete_fresh_after_save_data_title_rename();
+    test_should_delete_fresh_requires_exact_generated_title();
+    test_should_delete_fresh_requires_empty_body();
     puts("app state tests passed");
     return 0;
 }

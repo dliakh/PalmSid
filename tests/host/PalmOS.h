@@ -91,7 +91,7 @@ extern Boolean TxtFindString(const Char *inSourceStr, const Char *inTargetStr,
 
 extern Int16 PrefGetAppPreferences(UInt32 creator, UInt16 id, void *prefs,
     UInt16 *prefsSize, Boolean saved);
-extern Err PrefSetAppPreferences(UInt32 creator, UInt16 id, Int16 version,
+extern void PrefSetAppPreferences(UInt32 creator, UInt16 id, Int16 version,
     const void *prefs, UInt16 prefsSize, Boolean saved);
 
 #endif

@@ -491,6 +491,7 @@ void PSDeleteCurrent(void)
     gTitle[0] = '\0';
     gBody[0] = '\0';
     gNoteFresh = false;
+    gNoteFreshTitle[0] = '\0';
     PSNavReset();
     PSResetMainState();
     FrmGotoForm(MainForm);
@@ -570,6 +571,7 @@ void PSNewNote(void)
         return;
     }
     PSOpenNote(newIndex);
+    StrCopy(gNoteFreshTitle, candidate);
     gNoteFresh = true;
 }
 

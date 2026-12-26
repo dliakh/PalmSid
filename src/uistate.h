@@ -14,6 +14,7 @@ extern UInt16 gLinkCount;
 extern UInt16 gCurrentIndex;
 extern Boolean gCurrentValid;
 extern Boolean gNoteFresh;
+extern Char gNoteFreshTitle[PS_TITLE_MAX + 2];
 extern Char **gListChoices;
 extern Char *gListTitles;
 extern UInt16 *gListIndices;

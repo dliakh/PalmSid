@@ -40,6 +40,9 @@ Boolean PSAppStateValid(const PSPersistState *stateP)
     if (stateP->draftTitle[stateP->draftTitleLen] != '\0') {
         return false;
     }
+    if (StrLen(stateP->draftTitle) != stateP->draftTitleLen) {
+        return false;
+    }
     if (!stateP->hasDraftTitle && stateP->draftTitleLen != 0) {
         return false;
     }
@@ -72,6 +75,21 @@ void PSAppStateSave(const PSPersistState *stateP)
     if (!PSAppStateValid(stateP)) {
         return;
     }
-    (void)PrefSetAppPreferences(PS_DB_CREATOR, PS_PERSIST_PREF_ID,
+    PrefSetAppPreferences(PS_DB_CREATOR, PS_PERSIST_PREF_ID,
         PS_PERSIST_VERSION, stateP, (UInt16)sizeof(*stateP), true);
+}
+
+Boolean PSAppStateShouldDeleteFresh(const Char *draftTitle,
+    const Char *generatedTitle, const Char *body)
+{
+    if (draftTitle == NULL || generatedTitle == NULL || body == NULL) {
+        return false;
+    }
+    if (body[0] != '\0') {
+        return false;
+    }
+    if (draftTitle[0] == '\0') {
+        return true;
+    }
+    return (Boolean)(StrCompare(draftTitle, generatedTitle) == 0);
 }

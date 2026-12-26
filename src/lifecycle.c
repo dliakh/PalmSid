@@ -12,12 +12,12 @@
 #include "uihelp.h"
 #include "uistate.h"
 
+static UInt16 sStartupFormID = MainForm;
+
 /* Builds the About dialog version line ("Version <tver string>"). Reads
  * the same tver resource (ID 1000) that the Launcher shows in Info, so
  * the in-app and launcher versions never diverge. bufferSize must be at
  * least 16; VERSION is enforced as MAJOR.MINOR.PATCH by check-version. */
-static UInt16 sStartupFormID = MainForm;
-
 static void PSBuildAboutVersion(Char *buffer, UInt16 bufferSize)
 {
     MemHandle versionH;
@@ -236,6 +236,7 @@ static Err PSStartApplication(void)
     }
     gCurrentValid = false;
     gNoteFresh = false;
+    gNoteFreshTitle[0] = '\0';
     gMainCategory = dmAllCategories;
     gNoteCategory = dmUnfiledCategory;
     PSResetMainState();

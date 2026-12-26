@@ -63,11 +63,24 @@ class FreshNoteTrackingContractTests(unittest.TestCase):
         self.assertRegex(header, r"\bextern\s+Boolean\s+gNoteFresh\s*;")
         self.assertRegex(source, r"\bBoolean\s+gNoteFresh\s*=\s*false\s*;")
 
+    def test_g_note_fresh_title_is_declared_and_defined(self):
+        header = strip_comments(UISTATE_H.read_text(encoding="utf-8"))
+        source = strip_comments(UISTATE.read_text(encoding="utf-8"))
+        self.assertRegex(
+            header,
+            r"\bextern\s+Char\s+gNoteFreshTitle\s*\[\s*PS_TITLE_MAX\s*\+\s*2\s*\]\s*;",
+        )
+        self.assertRegex(
+            source,
+            r"\bChar\s+gNoteFreshTitle\s*\[\s*PS_TITLE_MAX\s*\+\s*2\s*\]\s*;",
+        )
+
     def test_load_note_clears_fresh_flag_before_success(self):
         body = function_body(NOTESESSION, "PSLoadNote")
         clear = body.find("gNoteFresh = false")
         self.assertGreater(clear, -1)
         self.assertLess(clear, body.find("return true;"))
+        self.assertIn("gNoteFreshTitle[0] = '\\0'", body)
 
     def test_new_note_marks_fresh_after_opening_record(self):
         body = function_body(NOTEFORM, "PSNewNote")
@@ -76,6 +89,8 @@ class FreshNoteTrackingContractTests(unittest.TestCase):
         self.assertGreater(open_call, -1)
         self.assertGreater(mark, -1)
         self.assertLess(open_call, mark)
+        self.assertRegex(body, r"StrCopy\s*\(\s*gNoteFreshTitle\s*,\s*candidate\s*\)")
+        self.assertLess(body.find("gNoteFreshTitle"), mark)
 
     def test_save_current_clears_fresh_only_on_success(self):
         body = function_body(NOTESESSION, "PSSaveCurrent")
@@ -85,6 +100,7 @@ class FreshNoteTrackingContractTests(unittest.TestCase):
             re.S,
         )
         self.assertIsNotNone(match)
+        self.assertIn("gNoteFreshTitle[0] = '\\0'", body)
 
     def test_delete_current_clears_fresh_after_delete(self):
         body = function_body(NOTEFORM, "PSDeleteCurrent")
@@ -92,6 +108,8 @@ class FreshNoteTrackingContractTests(unittest.TestCase):
         clear = body.find("gNoteFresh = false")
         self.assertGreater(delete, -1)
         self.assertGreater(clear, delete)
+        title_clear = body.find("gNoteFreshTitle[0] = '\\0'")
+        self.assertGreater(title_clear, delete)
 
 
 class FlushActiveNoteContractTests(unittest.TestCase):
@@ -126,7 +144,8 @@ class FlushActiveNoteContractTests(unittest.TestCase):
         for token in (
             "PSReadField(",
             "gNoteFresh",
-            "PSDBGetTitle(",
+            "gNoteFreshTitle",
+            "PSAppStateShouldDeleteFresh(",
             "PSDBDeleteNote(",
             "PSDBSaveBody(",
             "PSEngValidateTitle(",
@@ -154,19 +173,23 @@ class FlushActiveNoteContractTests(unittest.TestCase):
         for condition in (
             "allowDelete",
             "gNoteFresh",
-            "gNewBody[0] == '\\0'",
-            "PSDBGetTitle(",
-            "gNewTitle[0] == '\\0'",
-            "StrCompare(",
+            "PSAppStateShouldDeleteFresh(",
         ):
             self.assertIn(condition, before)
-        self.assertRegex(before, r"StrCompare\s*\(\s*gNewTitle\s*,")
+        self.assertRegex(
+            before,
+            r"PSAppStateShouldDeleteFresh\s*\(\s*gNewTitle\s*,\s*"
+            r"gNoteFreshTitle\s*,\s*gNewBody\s*\)",
+        )
+        self.assertNotIn("PSDBGetTitle(", body)
+        self.assertNotIn("StrCompare(", body)
         after = body[delete:]
         for assignment in (
             "gCurrentValid = false",
             "gTitle[0] = '\\0'",
             "gBody[0] = '\\0'",
             "gNoteFresh = false",
+            "gNoteFreshTitle[0] = '\\0'",
             "gMainHasSelection = false",
             "gMainSelectedIndex = 0",
         ):
@@ -198,6 +221,9 @@ class FlushActiveNoteContractTests(unittest.TestCase):
             "PS_FLUSH_SAVED",
         ):
             self.assertIn(assignment, after)
+        saved_branch = body[save : body.find("PS_FLUSH_SAVED", save)]
+        self.assertNotIn("gNoteFresh", saved_branch)
+        self.assertNotIn("gNoteFreshTitle", saved_branch)
 
     def test_flush_draft_branch_saves_body_only(self):
         body = self.flush_body()
@@ -276,6 +302,7 @@ class LifecycleContractTests(unittest.TestCase):
             "sStartupFormID = NoteForm",
             "state.lastNoteID",
             "gNoteFresh = false",
+            "gNoteFreshTitle[0] = '\\0'",
         ):
             self.assertIn(token, body)
         self.assertLess(body.find("sStartupFormID = MainForm"),

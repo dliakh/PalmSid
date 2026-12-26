@@ -23,5 +23,7 @@ void PSAppStateDefaults(PSPersistState *stateP);
 Boolean PSAppStateValid(const PSPersistState *stateP);
 Boolean PSAppStateLoad(PSPersistState *stateP);
 void PSAppStateSave(const PSPersistState *stateP);
+Boolean PSAppStateShouldDeleteFresh(const Char *draftTitle,
+    const Char *generatedTitle, const Char *body);
 
 #endif

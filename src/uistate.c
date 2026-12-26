@@ -12,6 +12,7 @@ UInt16 gLinkCount;
 UInt16 gCurrentIndex;
 Boolean gCurrentValid;
 Boolean gNoteFresh = false;
+Char gNoteFreshTitle[PS_TITLE_MAX + 2];
 Char **gListChoices;
 Char *gListTitles;
 UInt16 *gListIndices;

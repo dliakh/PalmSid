@@ -1,6 +1,7 @@
 #include <PalmOS.h>
 #include "notesession.h"
 
+#include "appstate.h"
 #include "uistate.h"
 #include "uihelp.h"
 #include "db.h"
@@ -56,6 +57,7 @@ Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)
     gCurrentIndex = index;
     gCurrentValid = true;
     gNoteFresh = false;
+    gNoteFreshTitle[0] = '\0';
     gMainHasSelection = true;
     gMainSelectedIndex = index;
     if (inNoteForm) {
@@ -96,6 +98,7 @@ Err PSSaveCurrent(UInt16 *indexP)
         StrCopy(gTitle, gNewTitle);
         StrCopy(gBody, gNewBody);
         gNoteFresh = false;
+        gNoteFreshTitle[0] = '\0';
     }
     return err;
 }
@@ -120,7 +123,6 @@ static void PSFlushCopyTitle(Char *titleBuf, UInt16 titleCap, const Char *title)
 PSFlushResult PSFlushActiveNote(Boolean allowDelete, Char *titleBuf, UInt16 titleCap)
 {
     FormType *formP;
-    Char storedTitle[PS_TITLE_MAX + 2];
     UInt16 existingIndex;
     UInt16 newIndex;
     Boolean titleValid;
@@ -146,24 +148,20 @@ PSFlushResult PSFlushActiveNote(Boolean allowDelete, Char *titleBuf, UInt16 titl
         sizeof(gNewBody));
     PSFlushCopyTitle(titleBuf, titleCap, gNewTitle);
 
-    if (allowDelete && gNoteFresh && gNewBody[0] == '\0') {
-        err = PSDBGetTitle(gCurrentIndex, storedTitle, sizeof(storedTitle));
-        if (err != errNone) {
-            return PS_FLUSH_NONE;
+    if (allowDelete && gNoteFresh &&
+        PSAppStateShouldDeleteFresh(gNewTitle, gNoteFreshTitle, gNewBody)) {
+        err = PSDBDeleteNote(gCurrentIndex);
+        if (err == errNone) {
+            gCurrentValid = false;
+            gTitle[0] = '\0';
+            gBody[0] = '\0';
+            gNoteFresh = false;
+            gNoteFreshTitle[0] = '\0';
+            gMainHasSelection = false;
+            gMainSelectedIndex = 0;
+            return PS_FLUSH_DELETED;
         }
-        if (gNewTitle[0] == '\0' || StrCompare(gNewTitle, storedTitle) == 0) {
-            err = PSDBDeleteNote(gCurrentIndex);
-            if (err == errNone) {
-                gCurrentValid = false;
-                gTitle[0] = '\0';
-                gBody[0] = '\0';
-                gNoteFresh = false;
-                gMainHasSelection = false;
-                gMainSelectedIndex = 0;
-                return PS_FLUSH_DELETED;
-            }
-            return PS_FLUSH_NONE;
-        }
+        return PS_FLUSH_NONE;
     }
 
     titleValid = (Boolean)(PSEngValidateTitle(gNewTitle) == errNone);
