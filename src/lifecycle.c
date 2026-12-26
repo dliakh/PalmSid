@@ -72,6 +72,7 @@ static void PSShowAboutDialog(void)
     FrmDeleteForm(dialogP);
     if (previousFormP != NULL) {
         FrmSetActiveForm(previousFormP);
+        FrmUpdateForm(FrmGetFormId(previousFormP), frmRedrawUpdateCode);
     }
 }
 

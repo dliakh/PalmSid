@@ -247,7 +247,7 @@ class AboutDialogContractTests(unittest.TestCase):
         self.assertRegex(
             body,
             r"if\s*\(\s*%s\s*!=\s*NULL\s*\)\s*\{\s*"
-            r"FrmSetActiveForm\s*\(\s*%s\s*\)\s*;\s*\}"
+            r"FrmSetActiveForm\s*\(\s*%s\s*\)\s*;"
             % (re.escape(previous), re.escape(previous)),
             "PSShowAboutDialog must restore the previously active form "
             "when it exists")
@@ -255,6 +255,30 @@ class AboutDialogContractTests(unittest.TestCase):
             "MainForm", body,
             "PSShowAboutDialog must not hardcode returning to MainForm; "
             "Options -> About is reachable from NoteForm too")
+
+    def test_about_dialog_redraws_previous_form_after_closing(self):
+        body = function_body(LIFECYCLE, "PSShowAboutDialog")
+        save = re.search(r"\b(\w+)\s*=\s*FrmGetActiveForm\s*\(\s*\)\s*;", body)
+        self.assertIsNotNone(save)
+        previous = save.group(1)
+        restore = re.search(
+            r"if\s*\(\s*%s\s*!=\s*NULL\s*\)\s*\{\s*"
+            r"FrmSetActiveForm\s*\(\s*%s\s*\)\s*;\s*"
+            r"FrmUpdateForm\s*\(\s*FrmGetFormId\s*\(\s*%s\s*\)\s*,\s*"
+            r"frmRedrawUpdateCode\s*\)\s*;\s*\}"
+            % ((re.escape(previous),) * 3),
+            body,
+        )
+        self.assertIsNotNone(
+            restore,
+            "PSShowAboutDialog must request a full redraw of the restored "
+            "previous form with FrmUpdateForm(FrmGetFormId(previous), "
+            "frmRedrawUpdateCode) so dialog pixels do not remain")
+        delete = body.find("FrmDeleteForm(")
+        self.assertGreaterEqual(delete, 0)
+        self.assertGreater(
+            restore.start(), delete,
+            "redraw must be requested after the About dialog is deleted")
 
     def test_version_resource_id_constant_matches_the_launcher_id(self):
         app_h = (ROOT / "src" / "app.h").read_text(encoding="utf-8")
