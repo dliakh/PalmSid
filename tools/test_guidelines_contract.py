@@ -482,6 +482,38 @@ class LauncherIconContractTests(unittest.TestCase):
         self.assertFalse(all(inner),
                          "interior must leave white space around the glyph")
 
+    def test_one_bit_icons_place_the_gem_glyph_inside_the_badge(self):
+        _, _, large = read_pbm(ICON_DIR / "icon_lg_1bpp.pbm")
+        # The gem diamond starts just inside the top of the ring and is
+        # centered; the old two-ring link left this area white.
+        self.assertEqual(large[4][9:13], [False, True, True, False],
+                         "large badge must carry the gem diamond tip at top")
+        self.assertEqual(large[5][8:14],
+                         [False, True, True, True, True, False],
+                         "gem must widen below its centered tip")
+        self.assertEqual(large[10][7:15],
+                         [True, True, False, False, False, False, True, True],
+                         "gem must keep its symmetric chevron facets")
+        self.assertEqual(large[16][8:14],
+                         [False, True, True, True, True, False],
+                         "gem must narrow toward its bottom tip")
+        self.assertEqual(large[17][9:13], [False, True, True, False],
+                         "large badge must carry the gem diamond tip at bottom")
+
+        _, _, small = read_pbm(ICON_DIR / "icon_sm_1bpp.pbm")
+        self.assertEqual(small[2][6:9], [False, True, False],
+                         "small badge must carry the gem tip at top")
+        self.assertEqual(small[3][4:11],
+                         [False, True, True, True, True, True, False],
+                         "small gem must widen below its tip")
+        self.assertEqual(
+            small[4][2:13],
+            [False, True, True, True, False, False, False,
+             True, True, True, False],
+            "small gem must keep its symmetric chevron facets")
+        self.assertEqual(small[6][6:9], [False, True, False],
+                         "small badge must carry the gem tip at bottom")
+
     def test_hi_res_color_icons_match_double_density_dimensions(self):
         width, height, _ = read_ppm(ICON_DIR / "icon_lg_8bpp_d144.ppm")
         self.assertEqual((width, height), (44, 44),
@@ -547,7 +579,7 @@ class LauncherIconContractTests(unittest.TestCase):
         self.assertIn(blue, inner,
                       "colour badge must have a solid blue centre")
         self.assertIn(white, inner,
-                      "blue centre must contain the white link glyph")
+                      "blue centre must contain the white gem glyph")
 
         width, height, small = read_ppm(
             ICON_DIR / "icon_sm_8bpp_d144.ppm")
@@ -561,6 +593,34 @@ class LauncherIconContractTests(unittest.TestCase):
         self.assertIn(blue, flat)
         self.assertIn(white, flat)
         self.assertNotEqual(flat[0], blue, "background must be visible")
+
+    def test_hi_res_color_icons_place_the_gem_glyph_inside_the_badge(self):
+        white = (255, 255, 255)
+        blue = (0, 0, 204)
+        _, _, large = read_ppm(ICON_DIR / "icon_lg_8bpp_d144.ppm")
+        self.assertEqual(
+            large[9][19:25],
+            [blue, blue, white, white, blue, blue],
+            "colour large badge must carry the white gem tip on blue")
+        self.assertEqual(
+            large[11][17:27],
+            [blue, blue] + [white] * 6 + [blue, blue],
+            "colour large gem must widen below its centered tip")
+
+        _, _, small = read_ppm(ICON_DIR / "icon_sm_8bpp_d144.ppm")
+        self.assertEqual(
+            small[4][12:18],
+            [blue, blue, white, white, blue, blue],
+            "colour small badge must carry the white gem tip on blue")
+        self.assertEqual(
+            small[6][8:22],
+            [blue, blue] + [white] * 10 + [blue, blue],
+            "colour small gem must widen below its centered tip")
+        self.assertEqual(
+            small[8][4:26],
+            [blue, blue] + [white] * 6 + [blue] * 6 + [white] * 6
+            + [blue, blue],
+            "colour small gem must keep its symmetric chevron facets")
 
     def test_icons_are_not_blank(self):
         for stem in ("icon_lg_1bpp", "icon_sm_1bpp"):
