@@ -24,6 +24,10 @@ UInt16 gMainCategory = dmAllCategories;
 UInt16 gNoteCategory = dmUnfiledCategory;
 Char gMainCategoryName[dmCategoryLength];
 Char gNoteCategoryName[dmCategoryLength];
+Boolean gRestoreCursor = false;
+UInt16 gRestoreTitleCursor;
+UInt16 gRestoreBodyCursor;
+UInt16 gRestoreFocusField;
 
 void PSFreeList(void)
 {

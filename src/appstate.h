@@ -4,7 +4,7 @@
 #include "app.h"
 
 #define PS_PERSIST_PREF_ID 0x5053
-#define PS_PERSIST_VERSION 1
+#define PS_PERSIST_VERSION 2
 #define PS_PERSIST_NO_SELECTION 0xFFFF
 
 typedef struct PSPersistStateTag {
@@ -17,6 +17,9 @@ typedef struct PSPersistStateTag {
     UInt16 hasDraftTitle;
     UInt16 draftTitleLen;
     Char draftTitle[PS_TITLE_MAX + 1];
+    UInt16 titleCursor;
+    UInt16 bodyCursor;
+    UInt16 focusField;
 } PSPersistState;
 
 void PSAppStateDefaults(PSPersistState *stateP);

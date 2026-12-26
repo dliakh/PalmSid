@@ -46,6 +46,15 @@ Boolean PSAppStateValid(const PSPersistState *stateP)
     if (!stateP->hasDraftTitle && stateP->draftTitleLen != 0) {
         return false;
     }
+    if (stateP->titleCursor > PS_TITLE_MAX) {
+        return false;
+    }
+    if (stateP->bodyCursor > PS_BODY_MAX) {
+        return false;
+    }
+    if (stateP->focusField > 1) {
+        return false;
+    }
     return true;
 }
 

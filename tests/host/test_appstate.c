@@ -122,6 +122,9 @@ static void assert_defaults(const PSPersistState *stateP)
     assert(stateP->hasDraftTitle == 0);
     assert(stateP->draftTitleLen == 0);
     assert(stateP->draftTitle[0] == '\0');
+    assert(stateP->titleCursor == 0);
+    assert(stateP->bodyCursor == 0);
+    assert(stateP->focusField == 0);
 }
 
 static void test_defaults(void)
@@ -148,6 +151,9 @@ static void test_save_and_load_roundtrip(void)
     saved.hasDraftTitle = 1;
     strcpy(saved.draftTitle, "Draft title");
     saved.draftTitleLen = (UInt16)strlen(saved.draftTitle);
+    saved.titleCursor = 3;
+    saved.bodyCursor = 120;
+    saved.focusField = 1;
 
     PSAppStateSave(&saved);
     assert(gPrefSetCalls == 1);
@@ -168,6 +174,9 @@ static void test_save_and_load_roundtrip(void)
     assert(loaded.hasDraftTitle == 1);
     assert(loaded.draftTitleLen == (UInt16)strlen("Draft title"));
     assert(strcmp(loaded.draftTitle, "Draft title") == 0);
+    assert(loaded.titleCursor == 3);
+    assert(loaded.bodyCursor == 120);
+    assert(loaded.focusField == 1);
 }
 
 static void test_empty_draft_title_roundtrip(void)
@@ -212,6 +221,11 @@ static void assert_rejected(const PSPersistState *raw, UInt16 size, Int16 versio
     assert_defaults(&loaded);
 }
 
+static void test_persist_version_is_two(void)
+{
+    assert(PS_PERSIST_VERSION == 2);
+}
+
 static void test_load_rejects_wrong_version(void)
 {
     PSPersistState raw;
@@ -220,6 +234,8 @@ static void test_load_rejects_wrong_version(void)
     assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION + 1);
     raw.version = PS_PERSIST_VERSION + 1;
     assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+    raw.version = PS_PERSIST_VERSION;
+    assert_rejected(&raw, sizeof(raw), 1);
 }
 
 static void test_load_rejects_wrong_size(void)
@@ -288,6 +304,23 @@ static void test_load_rejects_invalid_draft_fields(void)
     assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
 }
 
+static void test_load_rejects_invalid_cursor_fields(void)
+{
+    PSPersistState raw;
+
+    PSAppStateDefaults(&raw);
+    raw.titleCursor = PS_TITLE_MAX + 1;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+
+    PSAppStateDefaults(&raw);
+    raw.bodyCursor = PS_BODY_MAX + 1;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+
+    PSAppStateDefaults(&raw);
+    raw.focusField = 2;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+}
+
 static void test_should_delete_fresh_after_save_data_title_rename(void)
 {
     /* SaveData commits a renamed valid title to the record while the session
@@ -344,8 +377,20 @@ static void test_valid_accepts_boundaries(void)
     state.draftTitleLen = PS_TITLE_MAX;
     memset(state.draftTitle, 'x', PS_TITLE_MAX);
     state.draftTitle[PS_TITLE_MAX] = '\0';
+    state.titleCursor = PS_TITLE_MAX;
+    state.bodyCursor = PS_BODY_MAX;
+    state.focusField = 1;
     assert(PSAppStateValid(&state));
     state.topItem = 0x8000;
+    assert(!PSAppStateValid(&state));
+    PSAppStateDefaults(&state);
+    state.titleCursor = PS_TITLE_MAX + 1;
+    assert(!PSAppStateValid(&state));
+    PSAppStateDefaults(&state);
+    state.bodyCursor = PS_BODY_MAX + 1;
+    assert(!PSAppStateValid(&state));
+    PSAppStateDefaults(&state);
+    state.focusField = 2;
     assert(!PSAppStateValid(&state));
 }
 
@@ -360,6 +405,8 @@ int main(void)
     test_load_rejects_invalid_form();
     test_load_rejects_invalid_category();
     test_load_rejects_invalid_draft_fields();
+    test_persist_version_is_two();
+    test_load_rejects_invalid_cursor_fields();
     test_save_skips_invalid_state();
     test_valid_accepts_boundaries();
     test_should_delete_fresh_after_save_data_title_rename();

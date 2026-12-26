@@ -26,6 +26,10 @@ extern UInt16 gMainCategory;
 extern UInt16 gNoteCategory;
 extern Char gMainCategoryName[dmCategoryLength];
 extern Char gNoteCategoryName[dmCategoryLength];
+extern Boolean gRestoreCursor;
+extern UInt16 gRestoreTitleCursor;
+extern UInt16 gRestoreBodyCursor;
+extern UInt16 gRestoreFocusField;
 
 void PSFreeList(void);
 void PSResetMainState(void);

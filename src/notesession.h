@@ -11,6 +11,8 @@ typedef enum PSFlushResultTag {
 } PSFlushResult;
 
 void PSPopulateNoteForm(FormType *formP);
+void PSCaptureNoteCursor(UInt16 *titleCursorP, UInt16 *bodyCursorP,
+    UInt16 *focusFieldP);
 Boolean PSLoadNote(UInt16 index, Boolean inNoteForm);
 void PSOpenNote(UInt16 index);
 Err PSSaveCurrent(UInt16 *indexP);

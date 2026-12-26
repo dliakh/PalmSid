@@ -16,6 +16,11 @@ void PSPopulateNoteForm(FormType *formP)
     FieldType *titleP;
     FieldType *bodyP;
     ScrollBarPtr barP;
+    UInt16 titleCursor;
+    UInt16 bodyCursor;
+    UInt16 focusField;
+    UInt16 focusID;
+    UInt16 textLen;
 
     if (formP == NULL) {
         return;
@@ -28,9 +33,29 @@ void PSPopulateNoteForm(FormType *formP)
     FldSetMaxChars(bodyP, PS_BODY_MAX);
     PSSetField(titleP, gTitle, sizeof(gTitle));
     PSSetField(bodyP, gBody, sizeof(gBody));
-    FldSetInsPtPosition(bodyP, 0);
-    if (FrmGetFocus(formP) != FrmGetObjectIndex(formP, NoteBodyField)) {
-        FrmSetFocus(formP, FrmGetObjectIndex(formP, NoteBodyField));
+    if (gRestoreCursor) {
+        titleCursor = gRestoreTitleCursor;
+        textLen = FldGetTextLength(titleP);
+        if (titleCursor > textLen) {
+            titleCursor = textLen;
+        }
+        bodyCursor = gRestoreBodyCursor;
+        textLen = FldGetTextLength(bodyP);
+        if (bodyCursor > textLen) {
+            bodyCursor = textLen;
+        }
+        focusField = gRestoreFocusField;
+        gRestoreCursor = false;
+    } else {
+        titleCursor = 0;
+        bodyCursor = 0;
+        focusField = 0;
+    }
+    FldSetInsPtPosition(titleP, titleCursor);
+    FldSetInsPtPosition(bodyP, bodyCursor);
+    focusID = focusField == 1 ? NoteTitleField : NoteBodyField;
+    if (FrmGetFocus(formP) != FrmGetObjectIndex(formP, focusID)) {
+        FrmSetFocus(formP, FrmGetObjectIndex(formP, focusID));
     }
     FldDrawField(titleP);
     FldDrawField(bodyP);
@@ -38,6 +63,50 @@ void PSPopulateNoteForm(FormType *formP)
     WinDrawLine(PS_SEPARATOR_X1, PS_SEPARATOR_Y, PS_SEPARATOR_X2, PS_SEPARATOR_Y);
     PSUpdateBodyScrollBar(bodyP, barP);
     SclDrawScrollBar(barP);
+}
+
+void PSCaptureNoteCursor(UInt16 *titleCursorP, UInt16 *bodyCursorP,
+    UInt16 *focusFieldP)
+{
+    FormType *formP;
+    FieldType *titleP;
+    FieldType *bodyP;
+    UInt16 titleCursor;
+    UInt16 bodyCursor;
+    UInt16 focusField;
+    UInt16 focusIndex;
+
+    if (titleCursorP == NULL || bodyCursorP == NULL || focusFieldP == NULL) {
+        return;
+    }
+    titleCursor = 0;
+    bodyCursor = 0;
+    focusField = 0;
+    formP = FrmGetFormPtr(NoteForm);
+    if (formP != NULL) {
+        titleP = (FieldType *)PSObject(formP, NoteTitleField);
+        bodyP = (FieldType *)PSObject(formP, NoteBodyField);
+        if (titleP != NULL) {
+            titleCursor = FldGetInsPtPosition(titleP);
+            if (titleCursor > PS_TITLE_MAX) {
+                titleCursor = PS_TITLE_MAX;
+            }
+        }
+        if (bodyP != NULL) {
+            bodyCursor = FldGetInsPtPosition(bodyP);
+            if (bodyCursor > PS_BODY_MAX) {
+                bodyCursor = PS_BODY_MAX;
+            }
+        }
+        focusIndex = FrmGetFocus(formP);
+        if (titleP != NULL && focusIndex != noFocus &&
+            focusIndex == FrmGetObjectIndex(formP, NoteTitleField)) {
+            focusField = 1;
+        }
+    }
+    *titleCursorP = titleCursor;
+    *bodyCursorP = bodyCursor;
+    *focusFieldP = focusField;
 }
 
 Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)

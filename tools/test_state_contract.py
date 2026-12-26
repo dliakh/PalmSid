@@ -308,6 +308,74 @@ class LifecycleContractTests(unittest.TestCase):
         self.assertLess(body.find("sStartupFormID = MainForm"),
                         body.find("sStartupFormID = NoteForm"))
 
+
+    def test_stop_application_captures_note_cursor_state(self):
+        body = function_body(LIFECYCLE, "PSStopApplication")
+        capture = body.find("PSCaptureNoteCursor(")
+        flush = body.find("PSFlushActiveNote(true")
+        self.assertGreater(flush, -1)
+        self.assertGreater(capture, -1)
+        self.assertLess(flush, capture)
+        self.assertRegex(
+            body,
+            r"PSCaptureNoteCursor\s*\(\s*&\s*state\.titleCursor\s*,\s*"
+            r"&\s*state\.bodyCursor\s*,\s*&\s*state\.focusField\s*\)\s*;",
+        )
+
+    def test_capture_note_cursor_reads_fields_and_focus(self):
+        body = function_body(NOTESESSION, "PSCaptureNoteCursor")
+        for token in (
+            "FrmGetFormPtr(NoteForm)",
+            "NoteTitleField",
+            "NoteBodyField",
+            "FldGetInsPtPosition(",
+            "FrmGetFocus(",
+            "PS_TITLE_MAX",
+            "PS_BODY_MAX",
+        ):
+            self.assertIn(token, body)
+        self.assertGreaterEqual(body.count("FldGetInsPtPosition("), 2)
+        self.assertRegex(body, r"focusField\s*=\s*1|\*focusFieldP\s*=\s*1")
+
+    def test_start_application_restores_cursor_state(self):
+        body = function_body(LIFECYCLE, "PSStartApplication")
+        for token in (
+            "gRestoreTitleCursor = state.titleCursor",
+            "gRestoreBodyCursor = state.bodyCursor",
+            "gRestoreFocusField = state.focusField",
+            "gRestoreCursor = true",
+        ):
+            self.assertIn(token, body)
+        reset = body.find("gRestoreCursor = false")
+        load = body.find("PSAppStateLoad(&state)")
+        self.assertGreater(reset, -1)
+        self.assertGreater(load, -1)
+        self.assertLess(reset, load)
+
+    def test_populate_note_form_applies_restored_cursor_and_focus(self):
+        body = function_body(NOTESESSION, "PSPopulateNoteForm")
+        for token in (
+            "gRestoreCursor",
+            "gRestoreTitleCursor",
+            "gRestoreBodyCursor",
+            "gRestoreFocusField",
+            "FldSetInsPtPosition(titleP",
+            "FldSetInsPtPosition(bodyP",
+            "FrmSetFocus(",
+        ):
+            self.assertIn(token, body)
+        self.assertRegex(body, r"gRestoreCursor\s*=\s*false")
+        title_pos = body.find("FldSetInsPtPosition(titleP")
+        body_pos = body.find("FldSetInsPtPosition(bodyP")
+        self.assertGreater(title_pos, -1)
+        self.assertGreater(body_pos, -1)
+        self.assertIn("NoteTitleField", body)
+        self.assertIn("NoteBodyField", body)
+        self.assertLess(body.find("PSSetField("), title_pos)
+        self.assertLess(body.find("PSSetField("), body_pos)
+        self.assertLess(title_pos, body.find("FldDrawField(bodyP)"))
+        self.assertLess(body_pos, body.find("FldDrawField(bodyP)"))
+
     def test_pilot_main_normal_launch_uses_startup_form(self):
         body = function_body(LIFECYCLE, "PilotMain")
         start = body.find("sysAppLaunchCmdNormalLaunch")

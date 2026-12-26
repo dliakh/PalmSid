@@ -242,6 +242,10 @@ static Err PSStartApplication(void)
     gNoteCategory = dmUnfiledCategory;
     PSResetMainState();
     PSNavReset();
+    gRestoreCursor = false;
+    gRestoreTitleCursor = 0;
+    gRestoreBodyCursor = 0;
+    gRestoreFocusField = 0;
     sStartupFormID = MainForm;
     if (PSAppStateLoad(&state)) {
         if (state.category == dmAllCategories ||
@@ -254,6 +258,10 @@ static Err PSStartApplication(void)
                 if (state.hasDraftTitle) {
                     StrCopy(gTitle, state.draftTitle);
                 }
+                gRestoreTitleCursor = state.titleCursor;
+                gRestoreBodyCursor = state.bodyCursor;
+                gRestoreFocusField = state.focusField;
+                gRestoreCursor = true;
                 sStartupFormID = NoteForm;
             }
         }
@@ -290,6 +298,8 @@ static void PSStopApplication(void)
         if (PSDBGetRecordInfo(gCurrentIndex, &attributes, &noteID) == errNone) {
             state.lastFormID = NoteForm;
             state.lastNoteID = noteID;
+            PSCaptureNoteCursor(&state.titleCursor, &state.bodyCursor,
+                &state.focusField);
             if (flushed == PS_FLUSH_DRAFT) {
                 state.hasDraftTitle = 1;
                 StrNCopy(state.draftTitle, draftTitle, PS_TITLE_MAX);
