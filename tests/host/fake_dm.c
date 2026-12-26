@@ -302,6 +302,7 @@ DmOpenRef DmOpenDatabaseByTypeCreator(UInt32 type, UInt32 creator, UInt16 mode)
     if (!gFakeDB.exists || gFakeDB.type != type || gFakeDB.creator != creator) {
         return NULL;
     }
+    gFakeDB.openDatabaseCount++;
     gFakeDB.open = true;
     return &gFakeDB;
 }

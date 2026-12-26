@@ -540,6 +540,7 @@ Err PSDBVisitSearchRecords(PSDBSearchRecordFn visitor, void *context, Boolean *s
     MemHandle recordH;
     Char *recordP;
     Boolean stop;
+    Boolean openedHere;
     Err err;
 
     if (visitor == NULL) {
@@ -548,9 +549,20 @@ Err PSDBVisitSearchRecords(PSDBSearchRecordFn visitor, void *context, Boolean *s
     if (stoppedP != NULL) {
         *stoppedP = false;
     }
-    err = PSDBOpenForSearchInternal(&dbP, &info);
-    if (err != errNone) {
-        return err;
+    if (gNoteDB != NULL) {
+        dbP = gNoteDB;
+        openedHere = false;
+        err = DmOpenDatabaseInfo(dbP, &info.dbID, NULL, NULL, &info.cardNo,
+            NULL);
+        if (err != errNone) {
+            return err;
+        }
+    } else {
+        err = PSDBOpenForSearchInternal(&dbP, &info);
+        if (err != errNone) {
+            return err;
+        }
+        openedHere = true;
     }
     recordNum = 0;
     for (;;) {
@@ -567,13 +579,17 @@ Err PSDBVisitSearchRecords(PSDBSearchRecordFn visitor, void *context, Boolean *s
                 if (stoppedP != NULL) {
                     *stoppedP = true;
                 }
-                PSDBCloseForSearch(dbP);
+                if (openedHere) {
+                    PSDBCloseForSearch(dbP);
+                }
                 return errNone;
             }
         }
         recordNum++;
     }
-    PSDBCloseForSearch(dbP);
+    if (openedHere) {
+        PSDBCloseForSearch(dbP);
+    }
     return errNone;
 }
 

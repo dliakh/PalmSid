@@ -22,6 +22,7 @@ typedef struct FakeDBTag {
     LocalID appInfoID;
     UInt32 uniqueIDSeed;
     UInt16 recordCount;
+    int openDatabaseCount;
     FakeRecord records[FAKE_DM_MAX_RECORDS];
     int failNewRecordAfter;
     int failNextNewRecord;

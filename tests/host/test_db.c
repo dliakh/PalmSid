@@ -728,6 +728,132 @@ static void test_save_body_keeps_title_and_allows_unvalidated_content(void)
     assert(PSDBSaveBody(0, "body") == PS_ERR_DATABASE);
 }
 
+typedef struct {
+    UInt16 visited;
+    UInt16 cardNo;
+    LocalID dbID;
+    Boolean stopAfter;
+} SearchVisitCtx;
+
+static Boolean count_search_visitor(UInt16 recordNum, const Char *recordP,
+    UInt32 recordSize, UInt16 cardNo, LocalID dbID, void *context)
+{
+    SearchVisitCtx *ctx;
+
+    (void)recordNum;
+    (void)recordP;
+    (void)recordSize;
+    ctx = (SearchVisitCtx *)context;
+    ctx->visited++;
+    ctx->cardNo = cardNo;
+    ctx->dbID = dbID;
+    return ctx->stopAfter;
+}
+
+static void test_visit_search_records_reuses_open_database(void)
+{
+    UInt16 index;
+    SearchVisitCtx ctx;
+    Boolean stopped;
+
+    open_database();
+    assert(PSDBCreateNote("Alpha", "first", &index) == errNone);
+    assert(PSDBCreateNote("Beta", "second", &index) == errNone);
+    memset(&ctx, 0, sizeof(ctx));
+    stopped = true;
+
+    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+        == errNone);
+    assert(ctx.visited == 2);
+    assert(ctx.cardNo == 0);
+    assert(ctx.dbID == 1);
+    assert(!stopped);
+    assert(PSDBIsOpen());
+    assert(gFakeDB.open);
+    assert(gFakeDB.openDatabaseCount == 1);
+    assert(PSDBCount() == 2);
+    PSDBClose();
+}
+
+static void test_visit_search_records_early_stop_keeps_open_database(void)
+{
+    UInt16 index;
+    SearchVisitCtx ctx;
+    Boolean stopped;
+
+    open_database();
+    assert(PSDBCreateNote("Alpha", "first", &index) == errNone);
+    assert(PSDBCreateNote("Beta", "second", &index) == errNone);
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.stopAfter = true;
+    stopped = false;
+
+    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+        == errNone);
+    assert(ctx.visited == 1);
+    assert(stopped);
+    assert(PSDBIsOpen());
+    assert(gFakeDB.open);
+    assert(gFakeDB.openDatabaseCount == 1);
+    PSDBClose();
+}
+
+static void test_visit_search_records_closed_database_opens_and_closes(void)
+{
+    SearchVisitCtx ctx;
+    Boolean stopped;
+
+    reset_database();
+    add_raw_note("Closed", "body");
+    memset(&ctx, 0, sizeof(ctx));
+    stopped = true;
+
+    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+        == errNone);
+    assert(ctx.visited == 1);
+    assert(!stopped);
+    assert(!PSDBIsOpen());
+    assert(!gFakeDB.open);
+    assert(gFakeDB.openDatabaseCount == 1);
+}
+
+static void test_visit_search_records_closed_early_stop_closes_opened_db(void)
+{
+    SearchVisitCtx ctx;
+    Boolean stopped;
+
+    reset_database();
+    add_raw_note("Closed", "body");
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.stopAfter = true;
+    stopped = false;
+
+    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+        == errNone);
+    assert(ctx.visited == 1);
+    assert(stopped);
+    assert(!PSDBIsOpen());
+    assert(!gFakeDB.open);
+    assert(gFakeDB.openDatabaseCount == 1);
+}
+
+static void test_visit_search_records_missing_database_fails(void)
+{
+    SearchVisitCtx ctx;
+    Boolean stopped;
+
+    PSDBClose();
+    fake_dm_reset();
+    memset(&ctx, 0, sizeof(ctx));
+    stopped = true;
+
+    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+        == PS_ERR_DATABASE);
+    assert(ctx.visited == 0);
+    assert(!stopped);
+    assert(gFakeDB.openDatabaseCount == 0);
+}
+
 int main(void)
 {
     test_title_length_stops_at_terminator();
@@ -769,6 +895,11 @@ int main(void)
     test_database_identity_helper();
     test_helpers_reject_missing_database();
     test_save_body_keeps_title_and_allows_unvalidated_content();
+    test_visit_search_records_reuses_open_database();
+    test_visit_search_records_early_stop_keeps_open_database();
+    test_visit_search_records_closed_database_opens_and_closes();
+    test_visit_search_records_closed_early_stop_closes_opened_db();
+    test_visit_search_records_missing_database_fails();
     puts("database tests passed");
     return 0;
 }
