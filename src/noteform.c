@@ -490,6 +490,7 @@ void PSDeleteCurrent(void)
     gCurrentValid = false;
     gTitle[0] = '\0';
     gBody[0] = '\0';
+    gNoteFresh = false;
     PSNavReset();
     PSResetMainState();
     FrmGotoForm(MainForm);
@@ -569,6 +570,7 @@ void PSNewNote(void)
         return;
     }
     PSOpenNote(newIndex);
+    gNoteFresh = true;
 }
 
 Boolean PSNoteFormHandleEvent(EventType *eventP)

@@ -55,6 +55,7 @@ Boolean PSLoadNote(UInt16 index, Boolean inNoteForm)
     gNoteCategory = PSDBCategoryOrUnfiled(category);
     gCurrentIndex = index;
     gCurrentValid = true;
+    gNoteFresh = false;
     gMainHasSelection = true;
     gMainSelectedIndex = index;
     if (inNoteForm) {
@@ -94,8 +95,105 @@ Err PSSaveCurrent(UInt16 *indexP)
         gMainSelectedIndex = *indexP;
         StrCopy(gTitle, gNewTitle);
         StrCopy(gBody, gNewBody);
+        gNoteFresh = false;
     }
     return err;
+}
+
+static void PSFlushCopyTitle(Char *titleBuf, UInt16 titleCap, const Char *title)
+{
+    UInt16 length;
+
+    if (titleBuf == NULL || titleCap == 0) {
+        return;
+    }
+    length = StrLen(title);
+    if (length >= titleCap) {
+        length = (UInt16)(titleCap - 1);
+    }
+    if (length > 0) {
+        MemMove(titleBuf, title, length);
+    }
+    titleBuf[length] = '\0';
+}
+
+PSFlushResult PSFlushActiveNote(Boolean allowDelete, Char *titleBuf, UInt16 titleCap)
+{
+    FormType *formP;
+    Char storedTitle[PS_TITLE_MAX + 2];
+    UInt16 existingIndex;
+    UInt16 newIndex;
+    Boolean titleValid;
+    Boolean titleUnique;
+    Err err;
+
+    if (FrmGetActiveFormID() != NoteForm || !gCurrentValid) {
+        if (titleBuf != NULL && titleCap > 0) {
+            titleBuf[0] = '\0';
+        }
+        return PS_FLUSH_NONE;
+    }
+    formP = FrmGetFormPtr(NoteForm);
+    if (formP == NULL) {
+        if (titleBuf != NULL && titleCap > 0) {
+            titleBuf[0] = '\0';
+        }
+        return PS_FLUSH_NONE;
+    }
+    PSReadField((FieldType *)PSObject(formP, NoteTitleField), gNewTitle,
+        sizeof(gNewTitle));
+    PSReadField((FieldType *)PSObject(formP, NoteBodyField), gNewBody,
+        sizeof(gNewBody));
+    PSFlushCopyTitle(titleBuf, titleCap, gNewTitle);
+
+    if (allowDelete && gNoteFresh && gNewBody[0] == '\0') {
+        err = PSDBGetTitle(gCurrentIndex, storedTitle, sizeof(storedTitle));
+        if (err != errNone) {
+            return PS_FLUSH_NONE;
+        }
+        if (gNewTitle[0] == '\0' || StrCompare(gNewTitle, storedTitle) == 0) {
+            err = PSDBDeleteNote(gCurrentIndex);
+            if (err == errNone) {
+                gCurrentValid = false;
+                gTitle[0] = '\0';
+                gBody[0] = '\0';
+                gNoteFresh = false;
+                gMainHasSelection = false;
+                gMainSelectedIndex = 0;
+                return PS_FLUSH_DELETED;
+            }
+            return PS_FLUSH_NONE;
+        }
+    }
+
+    titleValid = (Boolean)(PSEngValidateTitle(gNewTitle) == errNone);
+    titleUnique = false;
+    if (titleValid) {
+        err = PSDBFindByTitle(gNewTitle, &existingIndex);
+        if (err == PS_ERR_NOT_FOUND ||
+            (err == errNone && existingIndex == gCurrentIndex)) {
+            titleUnique = true;
+        }
+    }
+    if (titleValid && titleUnique) {
+        err = PSDBSaveNote(gCurrentIndex, gNewTitle, gNewBody, &newIndex);
+        if (err == errNone) {
+            gCurrentIndex = newIndex;
+            gMainHasSelection = true;
+            gMainSelectedIndex = newIndex;
+            StrCopy(gTitle, gNewTitle);
+            StrCopy(gBody, gNewBody);
+            return PS_FLUSH_SAVED;
+        }
+        return PS_FLUSH_NONE;
+    }
+
+    err = PSDBSaveBody(gCurrentIndex, gNewBody);
+    if (err == errNone) {
+        StrCopy(gBody, gNewBody);
+        return PS_FLUSH_DRAFT;
+    }
+    return PS_FLUSH_NONE;
 }
 
 /* Navigation and GoTo must use the title produced by this save: PSSaveCurrent
