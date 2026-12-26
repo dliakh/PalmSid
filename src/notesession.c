@@ -310,7 +310,22 @@ static Boolean PSConfirmCreateNote(const Char *target)
 
 static Err PSCreateNoteForNavigation(const Char *target, UInt16 *indexP)
 {
-    return PSDBCreateNote(target, "", indexP);
+    UInt16 index;
+    Err err;
+
+    err = PSDBCreateNote(target, "", &index);
+    if (err != errNone) {
+        return err;
+    }
+    err = PSDBSetCategory(index, PSDBCategoryOrUnfiled(gNoteCategory));
+    if (err != errNone) {
+        (void)PSDBDeleteNote(index);
+        return err;
+    }
+    if (indexP != NULL) {
+        *indexP = index;
+    }
+    return errNone;
 }
 
 static Err PSLoadNoteForNavigation(UInt16 index)

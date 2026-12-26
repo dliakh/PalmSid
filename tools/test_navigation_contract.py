@@ -97,6 +97,38 @@ class NavigationOrderContractTests(unittest.TestCase):
             self.assertIn("PSCommitCurrentNote(", body)
             self.assertNotIn("PSSaveCurrent(", body)
 
+    def test_link_created_note_inherits_parent_category(self):
+        body = function_body(NOTESESSION, "PSCreateNoteForNavigation")
+        create = body.find("PSDBCreateNote(")
+        set_category = body.find("PSDBSetCategory(")
+        delete = body.find("PSDBDeleteNote(")
+        self.assertGreater(create, -1)
+        self.assertGreater(set_category, create)
+        self.assertGreater(delete, set_category)
+        self.assertRegex(
+            body,
+            r'PSDBCreateNote\s*\(\s*target\s*,\s*""\s*,\s*&\s*index\s*\)',
+        )
+        self.assertRegex(
+            body,
+            r"PSDBSetCategory\s*\(\s*index\s*,\s*"
+            r"PSDBCategoryOrUnfiled\s*\(\s*gNoteCategory\s*\)\s*\)",
+        )
+        self.assertRegex(body, r"PSDBDeleteNote\s*\(\s*index\s*\)")
+        failure = body[set_category:delete]
+        self.assertIn("err != errNone", failure)
+
+    def test_link_created_note_category_failure_rolls_back(self):
+        body = function_body(NOTESESSION, "PSCreateNoteForNavigation")
+        set_category = body.find("PSDBSetCategory(")
+        delete = body.find("PSDBDeleteNote(")
+        self.assertGreater(set_category, -1)
+        self.assertGreater(delete, set_category)
+        after_delete = body[delete:]
+        self.assertRegex(after_delete, r"return\s+err\s*;")
+        self.assertLess(delete, body.find("return errNone"))
+        self.assertGreater(body.find("*indexP = index"), delete)
+
     def test_commit_gate_guards_valid_note_and_active_form(self):
         body = function_body(NOTESESSION, "PSCommitCurrentNote")
         self.assertIn("gCurrentValid", body)
