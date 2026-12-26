@@ -351,12 +351,48 @@ class LauncherIconContractTests(unittest.TestCase):
             ROOT / "tools" / "generate_palmsid_icons.py")
         gen = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gen)
-        for grid, stem in ((gen.large_gem, "icon_lg_1bpp"),
-                           (gen.small_gem, "icon_sm_1bpp")):
+        for grid, stem in ((gen.large_icon, "icon_lg_1bpp"),
+                           (gen.small_icon, "icon_sm_1bpp")):
             expected = [[ch != "." for ch in row] for row in grid]
             _, _, rows = read_pbm(ICON_DIR / (stem + ".pbm"))
             self.assertEqual(rows, expected,
                              "%s does not match its generator grid" % stem)
+
+    def test_large_icon_is_a_circular_badge(self):
+        width, height, rows = read_pbm(ICON_DIR / "icon_lg_1bpp.pbm")
+        self.assertEqual((width, height), (22, 22))
+        for y in (0, height - 1):
+            for x in (0, width - 1):
+                self.assertFalse(rows[y][x],
+                                 "circular badge must leave corner (%d,%d) "
+                                 "as background" % (x, y))
+        middle_row = rows[11]
+        self.assertTrue(any(middle_row[:3]),
+                        "ring must touch the left mid-edge")
+        self.assertTrue(any(middle_row[-3:]),
+                        "ring must touch the right mid-edge")
+        for band in (10, 11):
+            self.assertTrue(any(rows[y][band] for y in range(3)),
+                            "ring must touch the top mid-edge")
+            self.assertTrue(any(rows[y][band] for y in range(height - 3,
+                                                              height)),
+                            "ring must touch the bottom mid-edge")
+        # A straight-edged diamond can also touch all four mid-edges and be
+        # symmetric; the ring must also pass through the diagonal directions.
+        for x, y in ((3, 3), (18, 3), (3, 18), (18, 18)):
+            self.assertTrue(rows[y][x],
+                            "ring must pass through the diagonal (%d,%d)"
+                            % (x, y))
+        for y, row in enumerate(rows):
+            self.assertEqual(row, list(reversed(row)),
+                             "row %d is not horizontally symmetric" % y)
+        self.assertEqual(rows, list(reversed(rows)),
+                         "badge is not vertically symmetric")
+        inner = [pixel for row in rows[4:18] for pixel in row[4:18]]
+        self.assertTrue(any(inner),
+                        "interior glyph must contain black pixels")
+        self.assertFalse(all(inner),
+                         "interior must leave white space around the glyph")
 
     def test_icons_are_not_blank(self):
         for stem in ("icon_lg_1bpp", "icon_sm_1bpp"):
