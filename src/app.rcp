@@ -203,11 +203,13 @@ END
 ICONFAMILYEX
 BEGIN
   BITMAP "resources/icons/icon_lg_1bpp.pbm" BPP 1 DENSITY 72
+  BITMAP "resources/icons/icon_lg_8bpp_d144.ppm" BPP 8 DENSITY 144
 END
 
 SMALLICONFAMILYEX
 BEGIN
   BITMAP "resources/icons/icon_sm_1bpp.pbm" BPP 1 DENSITY 72
+  BITMAP "resources/icons/icon_sm_8bpp_d144.ppm" BPP 8 DENSITY 144
 END
 
 NAVIGATION ID MainForm

@@ -29,7 +29,8 @@ RESOURCE_STAMP := $(BUILD_DIR)/.resources.stamp
 RESOURCE_IDS := $(BUILD_DIR)/resource_ids.h
 # Launcher icon bitmaps referenced by src/app.rcp (ICONFAMILYEX/
 # SMALLICONFAMILYEX). Regenerate with tools/generate_palmsid_icons.py.
-ICON_SOURCES := resources/icons/icon_lg_1bpp.pbm resources/icons/icon_sm_1bpp.pbm
+ICON_SOURCES := resources/icons/icon_lg_1bpp.pbm resources/icons/icon_sm_1bpp.pbm \
+	resources/icons/icon_lg_8bpp_d144.ppm resources/icons/icon_sm_8bpp_d144.ppm
 
 SOURCES := src/db.c src/engine.c src/lifecycle.c src/alerts.c src/navigation.c src/find.c src/navstate.c src/linkcursor.c src/uistate.c src/uihelp.c src/notesession.c src/noteform.c src/mainform.c src/navfocus.c src/navinput.c src/appstate.c
 HEADERS := src/app.h src/ps_types.h src/schema.h src/ui.h src/errors.h src/navkeys.h src/nav_ids.h src/db.h src/engine.h src/find.h src/navstate.h src/linkcursor.h src/uistate.h src/uihelp.h src/notesession.h src/noteform.h src/mainform.h src/navfocus.h src/navinput.h src/appstate.h

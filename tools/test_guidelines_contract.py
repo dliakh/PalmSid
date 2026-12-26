@@ -14,7 +14,9 @@ Rules pinned here (checklist refs):
          (UI Guidelines ch. 3 "About Dialogs", Table 3.6)
   A5     application icon family: large 22x22 icon (tAIB ID 1000) and
          small 15x9 icon for Launcher list mode (tAIB ID 1001)
-         (Programmer's Companion Vol 1, "Application Launcher")
+         (Programmer's Companion Vol 1, "Application Launcher"), plus
+         optional double-density colour 44x44/30x18 members
+         (UI Guidelines ch. 2 "Application Icons" and ch. 8 "Graphics")
   F8     resource handles from DmGetResource are released with
          DmReleaseResource (API Reference: "DmGetResource Function" —
          the application should call DmReleaseResource as soon as it
@@ -298,6 +300,49 @@ def read_1bpp_bmp(path):
     return width, height, rows
 
 
+def read_ppm(path):
+    """Decode a binary netpbm P6 colour image. Returns (width, height, rows)
+    where rows[y][x] is an (r, g, b) tuple."""
+    data = path.read_bytes()
+    assert data[:2] == b"P6", "%s is not a binary PPM (P6)" % path.name
+    index = 2
+    values = []
+    while len(values) < 3:
+        while data[index:index + 1].isspace():
+            index += 1
+        if data[index:index + 1] == b"#":
+            while data[index:index + 1] not in (b"\n", b"\r"):
+                index += 1
+            continue
+        start = index
+        while not data[index:index + 1].isspace():
+            index += 1
+        values.append(int(data[start:index]))
+    index += 1  # single whitespace byte after maxval
+    width, height, maxval = values
+    assert maxval == 255, "%s has non-8-bit samples" % path.name
+    pixels = data[index:]
+    assert len(pixels) == width * height * 3, \
+        "%s pixel payload size mismatch" % path.name
+    rows = []
+    for y in range(height):
+        row = []
+        for x in range(width):
+            offset = (y * width + x) * 3
+            row.append(tuple(pixels[offset:offset + 3]))
+        rows.append(row)
+    return width, height, rows
+
+
+def load_icon_generator():
+    spec = importlib.util.spec_from_file_location(
+        "generate_palmsid_icons",
+        ROOT / "tools" / "generate_palmsid_icons.py")
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    return gen
+
+
 class LauncherIconContractTests(unittest.TestCase):
     def icon_block(self, keyword):
         text = rcp_text()
@@ -317,6 +362,29 @@ class LauncherIconContractTests(unittest.TestCase):
                       "SMALLICONFAMILYEX must embed the small icon bitmap")
         self.assertRegex(small, r"BPP\s+1\b",
                          "the small icon must be a 1-bit bitmap")
+
+    def icon_bitmap_entries(self, keyword):
+        block = self.icon_block(keyword)
+        return [
+            (match.group(1), int(match.group(2)), int(match.group(3)))
+            for match in re.finditer(
+                r'BITMAP\s+"([^"]+)"\s+BPP\s+(\d+)\s+DENSITY\s+(\d+)',
+                block)
+        ]
+
+    def test_icon_families_keep_low_density_1bpp_and_add_color_d144(self):
+        self.assertEqual(
+            self.icon_bitmap_entries("ICONFAMILYEX"),
+            [("resources/icons/icon_lg_1bpp.pbm", 1, 72),
+             ("resources/icons/icon_lg_8bpp_d144.ppm", 8, 144)],
+            "ICONFAMILYEX must keep the low-density 1bpp entry and add the "
+            "8bpp 144dpi colour entry")
+        self.assertEqual(
+            self.icon_bitmap_entries("SMALLICONFAMILYEX"),
+            [("resources/icons/icon_sm_1bpp.pbm", 1, 72),
+             ("resources/icons/icon_sm_8bpp_d144.ppm", 8, 144)],
+            "SMALLICONFAMILYEX must keep the low-density 1bpp entry and add "
+            "the 8bpp 144dpi colour entry")
 
     def test_icon_bitmaps_referenced_by_the_resource_file_exist(self):
         text = rcp_text()
@@ -346,11 +414,7 @@ class LauncherIconContractTests(unittest.TestCase):
     def test_committed_icons_match_the_generator_grids(self):
         # The bitmaps are files, the artwork is the ASCII grid in
         # tools/generate_palmsid_icons.py; the two must not drift apart.
-        spec = importlib.util.spec_from_file_location(
-            "generate_palmsid_icons",
-            ROOT / "tools" / "generate_palmsid_icons.py")
-        gen = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(gen)
+        gen = load_icon_generator()
         for grid, stem in ((gen.large_icon, "icon_lg_1bpp"),
                            (gen.small_icon, "icon_sm_1bpp")):
             expected = [[ch != "." for ch in row] for row in grid]
@@ -393,6 +457,86 @@ class LauncherIconContractTests(unittest.TestCase):
                         "interior glyph must contain black pixels")
         self.assertFalse(all(inner),
                          "interior must leave white space around the glyph")
+
+    def test_hi_res_color_icons_match_double_density_dimensions(self):
+        width, height, _ = read_ppm(ICON_DIR / "icon_lg_8bpp_d144.ppm")
+        self.assertEqual((width, height), (44, 44),
+                         "colour large icon must be double-density 44x44")
+        width, height, _ = read_ppm(ICON_DIR / "icon_sm_8bpp_d144.ppm")
+        self.assertEqual((width, height), (30, 18),
+                         "colour small icon must be double-density 30x18")
+
+    def test_committed_color_icons_match_the_generator_grids(self):
+        gen = load_icon_generator()
+        for grid, stem in (
+                (gen.large_icon_color, "icon_lg_8bpp_d144"),
+                (gen.small_icon_color, "icon_sm_8bpp_d144")):
+            expected = [[gen.COLOR_PALETTE[ch] for ch in row]
+                        for row in grid]
+            _, _, rows = read_ppm(ICON_DIR / (stem + ".ppm"))
+            self.assertEqual(rows, expected,
+                             "%s does not match its generator grid" % stem)
+
+    def test_hi_res_color_icons_use_palm_system_palette_colors(self):
+        # PilRC maps PPM pixels to the Palm OS 256-colour system palette
+        # without a colour table; the 6-level channel cube is exact there.
+        levels = {255, 204, 153, 102, 51, 0}
+        for stem in ("icon_lg_8bpp_d144", "icon_sm_8bpp_d144"):
+            _, _, rows = read_ppm(ICON_DIR / (stem + ".ppm"))
+            for row in rows:
+                for red, green, blue in row:
+                    self.assertIn(red, levels)
+                    self.assertIn(green, levels)
+                    self.assertIn(blue, levels)
+
+    def test_hi_res_color_icons_are_circular_badges(self):
+        white = (255, 255, 255)
+        blue = (0, 0, 204)
+        width, height, rows = read_ppm(ICON_DIR / "icon_lg_8bpp_d144.ppm")
+        self.assertEqual((width, height), (44, 44))
+        for y in (0, height - 1):
+            for x in (0, width - 1):
+                self.assertEqual(rows[y][x], white,
+                                 "colour badge must leave corner (%d,%d) "
+                                 "white" % (x, y))
+        for y in (21, 22):
+            self.assertTrue(any(pixel != white for pixel in rows[y][:2]),
+                            "colour ring must touch the left mid-edge")
+            self.assertTrue(any(pixel != white for pixel in rows[y][-2:]),
+                            "colour ring must touch the right mid-edge")
+        for x in (21, 22):
+            self.assertTrue(any(rows[y][x] != white for y in range(2)),
+                            "colour ring must touch the top mid-edge")
+            self.assertTrue(any(rows[y][x] != white
+                                for y in range(height - 2, height)),
+                            "colour ring must touch the bottom mid-edge")
+        for x, y in ((6, 6), (37, 6), (6, 37), (37, 37)):
+            self.assertNotEqual(rows[y][x], white,
+                                "colour ring must pass through the diagonal "
+                                "(%d,%d)" % (x, y))
+        for y, row in enumerate(rows):
+            self.assertEqual(row, list(reversed(row)),
+                             "row %d is not horizontally symmetric" % y)
+        self.assertEqual(rows, list(reversed(rows)),
+                         "colour badge is not vertically symmetric")
+        inner = [pixel for row in rows[8:36] for pixel in row[8:36]]
+        self.assertIn(blue, inner,
+                      "colour badge must have a solid blue centre")
+        self.assertIn(white, inner,
+                      "blue centre must contain the white link glyph")
+
+        width, height, small = read_ppm(
+            ICON_DIR / "icon_sm_8bpp_d144.ppm")
+        self.assertEqual((width, height), (30, 18))
+        for y, row in enumerate(small):
+            self.assertEqual(row, list(reversed(row)),
+                             "small colour row %d is not symmetric" % y)
+        self.assertEqual(small, list(reversed(small)),
+                         "small colour badge is not vertically symmetric")
+        flat = [pixel for row in small for pixel in row]
+        self.assertIn(blue, flat)
+        self.assertIn(white, flat)
+        self.assertNotEqual(flat[0], blue, "background must be visible")
 
     def test_icons_are_not_blank(self):
         for stem in ("icon_lg_1bpp", "icon_sm_1bpp"):
