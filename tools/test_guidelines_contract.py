@@ -1,0 +1,383 @@
+"""Contract tests pinning Palm OS guideline conformance rules.
+
+Each test corresponds to a rule in docs/reviews/palmos-guidelines-checklist.md
+and cites the governing PalmSource document. These are source-level guards:
+they fail when a refactor would silently drop platform-convention behavior.
+
+Rules pinned here (checklist refs):
+  F1/F2  event loop chain + appStopEvent termination (API Reference: event
+         handling; Programmers Companion ch. on events)
+  B2     alerts are system alert resources (Talt) invoked via FrmAlert*
+         (API Reference: "Alert dialog— Alert Resource (Talt)")
+  B4     About dialog is the standard 156x156 form at (2,2) with a
+         centered OK, no Cancel, reached from the Options menu
+         (UI Guidelines ch. 3 "About Dialogs", Table 3.6)
+  A5     application icon family: large 22x22 icon (tAIB ID 1000) and
+         small 15x9 icon for Launcher list mode (tAIB ID 1001)
+         (Programmer's Companion Vol 1, "Application Launcher")
+  F8     resource handles from DmGetResource are released with
+         DmReleaseResource (API Reference: "DmGetResource Function" —
+         the application should call DmReleaseResource as soon as it
+         finishes accessing the resource data)
+  C1     Edit menu with the standard command set (UI Guidelines ch. 4)
+  A2     no Exit command (UI Guidelines ch. 2 "Fitting In")
+  A3     version string resource uses ID 1000 (Developing Palm OS 3.0
+         Applications Pt 2, "Application Launcher": the Launcher displays
+         the version from each application's tver resource, ID 1000)
+  C2     editable fields enable Graffiti auto-shift (UI Guidelines ch. 6,
+         "Enable Auto-Shifting for Most Text Fields"; PilRC v3.x AUTOSHIFT
+         keyword sets the field's autoShift attribute bit)
+  E3     list scrolling clamps so the last screenful is always full
+         (UI Guidelines ch. 7, "Always Show a Screenful of Information")
+  F7     application creator is a valid 4-character code (API Reference:
+         appInfoType/appInfoCreator)
+"""
+
+import importlib.util
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ICON_DIR = ROOT / "resources" / "icons"
+LIFECYCLE = ROOT / "src" / "lifecycle.c"
+MAINFORM = ROOT / "src" / "mainform.c"
+RCP = ROOT / "src" / "app.rcp"
+MAKEFILE = ROOT / "Makefile"
+
+ALERT_STYLES = ("CONFIRMATION", "INFORMATION", "ERROR", "QUESTION", "WARNING")
+
+
+def strip_comments(text):
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+
+
+def function_body(path, name):
+    text = strip_comments(path.read_text(encoding="utf-8"))
+    pattern = (
+        r"(?:^|\n)\s*(?:static\s+)?[A-Za-z_][A-Za-z0-9_ \t*]*\b"
+        + re.escape(name)
+        + r"\s*\([^;{]*\)\s*\{"
+    )
+    match = re.search(pattern, text)
+    if match is None:
+        raise AssertionError("function %s not found in %s" % (name, path.name))
+    start = match.end() - 1
+    depth = 0
+    for index in range(start, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start : index + 1]
+    raise AssertionError("unterminated function %s in %s" % (name, path.name))
+
+
+def rcp_text():
+    return strip_comments(RCP.read_text(encoding="utf-8"))
+
+
+class EventLoopContractTests(unittest.TestCase):
+    def test_event_loop_follows_palm_os_chain_and_stops_on_app_stop(self):
+        body = function_body(LIFECYCLE, "PSEventLoop")
+        order = ("EvtGetEvent(", "SysHandleEvent(", "MenuHandleEvent(",
+                 "PSAppHandleEvent(", "FrmDispatchEvent(")
+        positions = []
+        for token in order:
+            index = body.find(token)
+            self.assertGreaterEqual(index, 0, "missing %s in PSEventLoop" % token)
+            positions.append(index)
+        self.assertEqual(positions, sorted(positions),
+                         "PSEventLoop must dispatch in the order "
+                         "EvtGetEvent -> SysHandleEvent -> MenuHandleEvent "
+                         "-> app handler -> FrmDispatchEvent")
+        self.assertIn("appStopEvent", body)
+        self.assertRegex(body, r"while\s*\([^;]*appStopEvent[^;]*\)\s*;")
+
+
+class AlertContractTests(unittest.TestCase):
+    def alert_ids(self):
+        text = rcp_text()
+        ids = {}
+        for match in re.finditer(r"ALERT\s+ID\s+(\w+)\s*\n\s*(\w+)", text):
+            ids[match.group(1)] = match.group(2)
+        return ids
+
+    def test_every_alert_is_a_system_alert_style(self):
+        ids = self.alert_ids()
+        self.assertGreater(len(ids), 0, "no ALERT resources found")
+        for alert_id, style in ids.items():
+            self.assertIn(style, ALERT_STYLES,
+                          "alert %s uses non-system style %s" % (alert_id, style))
+
+    def test_code_only_raises_alerts_defined_in_the_resource_file(self):
+        ids = set(self.alert_ids())
+        for source in sorted((ROOT / "src").glob("*.c")):
+            text = strip_comments(source.read_text(encoding="utf-8"))
+            for match in re.finditer(r"Frm(?:Custom)?Alert\(\s*(\w+)\s*[,)]", text):
+                self.assertIn(match.group(1), ids,
+                              "%s raises undefined alert %s"
+                              % (source.name, match.group(1)))
+
+
+class MenuContractTests(unittest.TestCase):
+    def pulldown_body(self, name):
+        text = rcp_text()
+        match = re.search(r'PULLDOWN\s+"%s"\s*\n\s*BEGIN(.*?)\n\s*END' % name,
+                          text, re.S)
+        self.assertIsNotNone(match, "no PULLDOWN %r" % name)
+        return match.group(1)
+
+    def test_edit_menu_has_the_standard_command_set(self):
+        body = self.pulldown_body("Edit")
+        for item in ("Undo", "Cut", "Copy", "Paste", "Select All"):
+            self.assertIn('MENUITEM "%s"' % item, body,
+                          "Edit menu is missing %r" % item)
+
+    def test_no_exit_command_anywhere(self):
+        text = rcp_text()
+        self.assertNotRegex(text, r'MENUITEM\s+"Exit\b',
+                            "UI Guidelines: no Exit command; users exit via "
+                            "the Home icon")
+
+
+class ResourceAttributeContractTests(unittest.TestCase):
+    def test_version_resource_uses_launcher_id_1000(self):
+        makefile = MAKEFILE.read_text(encoding="utf-8")
+        self.assertRegex(
+            makefile,
+            r"VERSION\s+ID\s+1000\b",
+            "the Launcher reads the version string from the tver resource "
+            "with ID 1000 (Developing Palm OS 3.0 Pt 2, Application Launcher)")
+
+    def test_editable_fields_enable_autoshift(self):
+        text = rcp_text()
+        fields = re.findall(r"^\s*FIELD\s+ID\s+(\w+)\b.*$", text, re.MULTILINE)
+        self.assertGreater(len(fields), 0)
+        for line in re.finditer(r"^\s*FIELD\s+ID\s+(\w+)\b.*$", text,
+                                re.MULTILINE):
+            field_id, declaration = line.group(1), line.group(0)
+            if "NONEDITABLE" in declaration:
+                continue
+            self.assertIn("AUTOSHIFT", declaration,
+                          "editable field %s must enable Graffiti auto-shift "
+                          "(UI Guidelines: Enable Auto-Shifting for Most "
+                          "Text Fields)" % field_id)
+
+    def test_application_creator_is_a_valid_four_character_code(self):
+        makefile = MAKEFILE.read_text(encoding="utf-8")
+        match = re.search(r"APP_CREATOR\s*:=\s*(\S+)", makefile)
+        self.assertIsNotNone(match)
+        self.assertEqual(len(match.group(1)), 4,
+                         "appInfo creator must be exactly 4 characters")
+
+
+class ScrollingContractTests(unittest.TestCase):
+    def test_main_list_scroll_clamps_to_a_full_screenful(self):
+        max_top = function_body(MAINFORM, "PSMainMaxTop")
+        self.assertRegex(max_top, r"gListCount\s*-\s*\(UInt16\)\s*visible",
+                         "max top item must be count - visible so the last "
+                         "screenful is always full (UI Guidelines ch. 7)")
+        scroll = function_body(MAINFORM, "PSScrollMainList")
+        self.assertIn("PSMainMaxTop(", scroll)
+        self.assertIn("SclSetScrollBar(", scroll)
+
+
+class AboutDialogContractTests(unittest.TestCase):
+    def pulldown_body(self, name):
+        text = rcp_text()
+        match = re.search(r'PULLDOWN\s+"%s"\s*\n\s*BEGIN(.*?)\n\s*END' % name,
+                          text, re.S)
+        self.assertIsNotNone(match, "no PULLDOWN %r" % name)
+        return match.group(1)
+
+    def test_about_dialog_follows_the_standard_geometry(self):
+        text = rcp_text()
+        match = re.search(
+            r"FORM\s+ID\s+AboutForm\s+AT\s+\(([^)]*)\)(.*?)\nEND", text, re.S)
+        self.assertIsNotNone(match, "no AboutForm found")
+        self.assertEqual([int(part) for part in match.group(1).split()],
+                         [2, 2, 156, 156],
+                         "About dialog must be 156x156 at (2,2) "
+                         "(UI Guidelines Table 3.6)")
+        body = match.group(2)
+        self.assertIn('TITLE "About PalmSid"', body)
+        self.assertRegex(body, r'BUTTON\s+"OK"\s+ID\s+\w+',
+                         "About dialog needs an OK button")
+        self.assertNotIn("Cancel", body,
+                         "About dialog must not have a Cancel button "
+                         "(UI Guidelines: About Dialogs)")
+
+    def test_about_command_lives_in_the_options_menu(self):
+        options = self.pulldown_body("Options")
+        self.assertRegex(options,
+                         r'MENUITEM\s+"About[^"]*"\s+ID\s+MenuAbout\b',
+                         "Options pulldown must carry the About command "
+                         "(UI Guidelines: About is reached from the Options "
+                         "menu on the main form)")
+        note = self.pulldown_body("Note")
+        self.assertNotIn("About", note,
+                         "About belongs in Options, not the Note pulldown")
+
+    def test_about_dialog_is_shown_modally_not_as_an_alert(self):
+        body = function_body(LIFECYCLE, "PSShowAboutDialog")
+        for token in ("FrmInitForm(AboutForm)", "FrmDoDialog(",
+                      "FrmDeleteForm("):
+            self.assertIn(token, body,
+                          "PSShowAboutDialog must use %s" % token)
+        lifecycle = strip_comments(LIFECYCLE.read_text(encoding="utf-8"))
+        self.assertNotRegex(lifecycle, r"FrmAlert\(\s*AlertAbout\s*\)",
+                            "About must be a dialog form, not a Talt alert")
+
+    def test_version_resource_id_constant_matches_the_launcher_id(self):
+        app_h = (ROOT / "src" / "app.h").read_text(encoding="utf-8")
+        self.assertRegex(app_h, r"#\s*define\s+PS_TVER_ID\s+1000\b",
+                         "PS_TVER_ID must stay 1000: the Makefile writes "
+                         "the tver resource with ID 1000 and the About "
+                         "dialog reads it back at runtime")
+
+
+def read_pbm(path):
+    """Decode an ASCII netpbm P1 bitmap. Returns (width, height, rows)
+    where rows[y][x] is True for a black (foreground) pixel."""
+    tokens = path.read_text(encoding="ascii").split()
+    assert tokens[0] == "P1", "%s is not an ASCII PBM" % path.name
+    width, height = int(tokens[1]), int(tokens[2])
+    bits = tokens[3:]
+    assert len(bits) == width * height, "%s pixel count mismatch" % path.name
+    rows = []
+    for y in range(height):
+        row = bits[y * width : (y + 1) * width]
+        rows.append([bit == "1" for bit in row])
+    return width, height, rows
+
+
+def read_1bpp_bmp(path):
+    """Decode a 1bpp Windows BMP. Returns (width, height, rows) where
+    rows[y][x] is True for a black (foreground) pixel."""
+    data = path.read_bytes()
+    assert data[:2] == b"BM", "%s is not a BMP" % path.name
+    offset = int.from_bytes(data[10:14], "little")
+    width = int.from_bytes(data[18:22], "little", signed=True)
+    height = int.from_bytes(data[22:26], "little", signed=True)
+    assert int.from_bytes(data[28:30], "little") == 1, \
+        "%s is not a 1bpp BMP" % path.name
+    row_bytes = ((width + 31) // 32) * 4
+    rows = []
+    for y in range(height):
+        # BMP rows are stored bottom-up; bit 1 is white, bit 0 is black.
+        start = offset + (height - 1 - y) * row_bytes
+        word = int.from_bytes(data[start : start + row_bytes].ljust(4, b"\0"),
+                              "big")
+        rows.append([not (word >> (31 - x) & 1) for x in range(width)])
+    return width, height, rows
+
+
+class LauncherIconContractTests(unittest.TestCase):
+    def icon_block(self, keyword):
+        text = rcp_text()
+        match = re.search(r"\b%s\b\s*\n\s*BEGIN(.*?)\n\s*END" % keyword,
+                          text, re.S)
+        self.assertIsNotNone(match, "missing %s block in app.rcp" % keyword)
+        return match.group(1)
+
+    def test_icon_family_and_small_icon_family_are_declared(self):
+        large = self.icon_block("ICONFAMILYEX")
+        self.assertIn("icon_lg_1bpp", large,
+                      "ICONFAMILYEX must embed the large icon bitmap")
+        self.assertRegex(large, r"BPP\s+1\b",
+                         "the large icon must be a 1-bit bitmap")
+        small = self.icon_block("SMALLICONFAMILYEX")
+        self.assertIn("icon_sm_1bpp", small,
+                      "SMALLICONFAMILYEX must embed the small icon bitmap")
+        self.assertRegex(small, r"BPP\s+1\b",
+                         "the small icon must be a 1-bit bitmap")
+
+    def test_icon_bitmaps_referenced_by_the_resource_file_exist(self):
+        text = rcp_text()
+        for match in re.finditer(r'BITMAP\s+"([^"]+)"', text):
+            path = ROOT / match.group(1)
+            self.assertTrue(path.is_file(),
+                            "app.rcp references missing bitmap %s" % path)
+
+    def test_icon_sizes_match_the_launcher_requirements(self):
+        # Programmer's Companion Vol 1: large icon 22x22 (ID 1000),
+        # small icon 15x9 for Launcher list mode (ID 1001).
+        width, height, _ = read_pbm(ICON_DIR / "icon_lg_1bpp.pbm")
+        self.assertEqual((width, height), (22, 22),
+                         "large icon must be 22x22")
+        width, height, _ = read_pbm(ICON_DIR / "icon_sm_1bpp.pbm")
+        self.assertEqual((width, height), (15, 9),
+                         "small icon must be 15x9")
+
+    def test_bmp_and_pbm_carry_the_same_pixels(self):
+        # The .pbm is what PilRC reads (its BMP loader is broken on 64-bit
+        # hosts); the .bmp is the artwork. Both must describe one image.
+        for stem in ("icon_lg_1bpp", "icon_sm_1bpp"):
+            self.assertEqual(read_1bpp_bmp(ICON_DIR / (stem + ".bmp")),
+                             read_pbm(ICON_DIR / (stem + ".pbm")),
+                             "%s.bmp and %s.pbm disagree" % (stem, stem))
+
+    def test_committed_icons_match_the_generator_grids(self):
+        # The bitmaps are files, the artwork is the ASCII grid in
+        # tools/generate_palmsid_icons.py; the two must not drift apart.
+        spec = importlib.util.spec_from_file_location(
+            "generate_palmsid_icons",
+            ROOT / "tools" / "generate_palmsid_icons.py")
+        gen = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gen)
+        for grid, stem in ((gen.large_gem, "icon_lg_1bpp"),
+                           (gen.small_gem, "icon_sm_1bpp")):
+            expected = [[ch != "." for ch in row] for row in grid]
+            _, _, rows = read_pbm(ICON_DIR / (stem + ".pbm"))
+            self.assertEqual(rows, expected,
+                             "%s does not match its generator grid" % stem)
+
+    def test_icons_are_not_blank(self):
+        for stem in ("icon_lg_1bpp", "icon_sm_1bpp"):
+            _, _, rows = read_pbm(ICON_DIR / (stem + ".pbm"))
+            black = sum(1 for row in rows for pixel in row if pixel)
+            self.assertGreater(black, 0, "%s icon is blank" % stem)
+            self.assertLess(black, sum(len(row) for row in rows),
+                            "%s icon has no background" % stem)
+
+
+def top_level_functions(text):
+    """Yield (header, body) for every top-level C function in text."""
+    index = 0
+    while True:
+        start = text.find("\n{\n", index)
+        if start < 0:
+            return
+        end = text.find("\n}\n", start)
+        if end < 0:
+            return
+        header_start = text.rfind("\n", 0, start)
+        yield text[header_start + 1 : start + 1], text[start : end + 3]
+        index = end + 3
+
+
+class ResourceHandleContractTests(unittest.TestCase):
+    def test_dm_get_resource_handles_are_released_not_freed(self):
+        checked = 0
+        for source in sorted((ROOT / "src").glob("*.c")):
+            text = strip_comments(source.read_text(encoding="utf-8"))
+            for header, body in top_level_functions(text):
+                if "DmGetResource(" not in body:
+                    continue
+                checked += 1
+                where = "%s: %s" % (source.name, header.strip().splitlines()[0])
+                self.assertIn("DmReleaseResource(", body,
+                              "%s acquires a resource handle but never calls "
+                              "DmReleaseResource" % where)
+                self.assertNotIn("MemHandleFree(", body,
+                                 "%s frees a DmGetResource handle with "
+                                 "MemHandleFree instead of DmReleaseResource "
+                                 "(API Reference: DmGetResource)" % where)
+        self.assertGreater(checked, 0,
+                           "expected at least one DmGetResource user")
+
+
+if __name__ == "__main__":
+    unittest.main()
