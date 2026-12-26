@@ -14,6 +14,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Category selection survives an app switch (switch to another app and back).
 - [ ] Main-list selection and scroll position survive an app switch.
 - [ ] 5-way navigation: Up/Down moves the selection, Center activates, and the list scrolls to keep the selection visible.
+- [ ] On the main list, the command toolbar (Graffiti shortcut stroke) shows a Delete Note button on the far right; tapping it shows the existing delete confirmation and Cancel leaves the selected note unchanged.
 
 ## Note editing and app state
 
@@ -25,6 +26,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Clearing a note's title survives an app switch as an empty title field until Done validates it; tapping Back or Link before fixing it shows the existing validation alert.
 - [ ] Global Find sees text just typed in the open note.
 - [ ] Done validates a note with a duplicate or empty title as before.
+- [ ] In the note form, the command toolbar shows the field cut/copy/paste/undo buttons (where applicable) and a Delete Note button on the far right; tapping Delete shows the same confirmation as Note → Delete Note and Cancel leaves the note untouched.
 
 ## Links and 5-way navigation
 

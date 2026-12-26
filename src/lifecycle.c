@@ -82,6 +82,14 @@ static Boolean PSAppHandleEvent(EventType *eventP)
     FormType *formP;
     UInt16 formID;
 
+    if (eventP->eType == menuCmdBarOpenEvent) {
+        formID = FrmGetActiveFormID();
+        if (formID == MainForm || formID == NoteForm) {
+            MenuCmdBarAddButton(menuCmdBarOnRight, BarDeleteBitmap,
+                menuCmdBarResultMenuItem, MenuDeleteNote, NULL);
+        }
+        return false;
+    }
     if (eventP->eType == menuEvent) {
         switch (eventP->data.menu.itemID) {
         case MenuNewLinkPlaceholder:

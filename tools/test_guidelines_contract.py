@@ -144,6 +144,41 @@ class MenuContractTests(unittest.TestCase):
                             "the Home icon")
 
 
+
+class CommandToolbarContractTests(unittest.TestCase):
+    def cmd_bar_section(self):
+        body = function_body(LIFECYCLE, "PSAppHandleEvent")
+        match = re.search(
+            r"menuCmdBarOpenEvent.*?(?=\n\s*if\s*\(\s*eventP->eType\s*==\s*menuEvent)",
+            body,
+            re.S,
+        )
+        self.assertIsNotNone(
+            match,
+            "PSAppHandleEvent must handle menuCmdBarOpenEvent before menuEvent",
+        )
+        return body, match.group(0)
+
+    def test_delete_button_added_to_command_toolbar_on_main_and_note_forms(self):
+        body, section = self.cmd_bar_section()
+        self.assertIn("FrmGetActiveFormID()", section)
+        self.assertIn("MainForm", section)
+        self.assertIn("NoteForm", section)
+        self.assertRegex(
+            section,
+            r"MenuCmdBarAddButton\s*\(\s*menuCmdBarOnRight\s*,\s*"
+            r"BarDeleteBitmap\s*,\s*menuCmdBarResultMenuItem\s*,\s*"
+            r"MenuDeleteNote\s*,\s*NULL\s*\)\s*;",
+            "Delete button must be added rightmost with BarDeleteBitmap and "
+            "the existing MenuDeleteNote action",
+        )
+        self.assertRegex(section, r"return\s+false\s*;")
+        self.assertNotIn("return true", section)
+        self.assertNotRegex(section, r"preventFieldButtons\s*=\s*true")
+        self.assertIn("case MenuDeleteNote:", body)
+        self.assertIn("PSDeleteCurrent()", body)
+        self.assertIn("PSDeleteListSelection()", body)
+
 class ResourceAttributeContractTests(unittest.TestCase):
     def test_version_resource_uses_launcher_id_1000(self):
         makefile = MAKEFILE.read_text(encoding="utf-8")
