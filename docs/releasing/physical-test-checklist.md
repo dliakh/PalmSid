@@ -5,9 +5,9 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 ## Install and app identity
 
 - [ ] `PalmSid.prc` installs over the previous release without errors and launches from the Launcher.
-- [ ] The Launcher's large and small PalmSid icons render correctly on the device palette and resolution.
+- [ ] The Launcher's large and small PalmSid icons render correctly on the device palette and resolution, including the colour/hi-res family on the Tungsten E.
 - [ ] Launcher Info shows the release version (`X.Y.Z`, from the `tver` resource).
-- [ ] Options → About PalmSid shows the release version and the expected license/support text.
+- [ ] Options → About PalmSid shows the release version and the expected license/support text, and closing it returns to the form it was opened from (main list or note form).
 
 ## Main form and app state
 
@@ -20,6 +20,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] A new note with text survives an app switch and returns to the note form with the same text.
 - [ ] An existing note edit survives an app switch and returns to the note form with the same note.
 - [ ] A fresh note left empty (or with only the auto-generated `Untitled` title) is discarded on app switch; returning shows the main list with no leftover `Untitled` note.
+- [ ] A fresh note with only whitespace in its body is kept across an app switch, changing only the category on an empty fresh note still discards it, and a pre-existing empty note is not deleted by the cleanup rule.
 - [ ] A valid, unique title rename survives an app switch and is visible to global Find and sync before Done is tapped.
 - [ ] Clearing a note's title survives an app switch as an empty title field until Done validates it; tapping Back or Link before fixing it shows the existing validation alert.
 - [ ] Global Find sees text just typed in the open note.

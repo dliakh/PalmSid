@@ -9,10 +9,12 @@ BASELINE_SHA = "23f21fcc18ed483238e0801d475503e9157ea1b1"
 
 class ChangelogTests(unittest.TestCase):
     def test_version_is_planned_release(self):
-        self.assertEqual(VERSION.read_text(encoding="utf-8").strip(), "0.5.0")
+        self.assertEqual(VERSION.read_text(encoding="utf-8").strip(), "0.6.0")
 
     def test_changelog_has_baseline_and_release_sections(self):
         text = CHANGELOG.read_text(encoding="utf-8")
+        self.assertIn("## [0.6.0] - 2026-12-26", text)
+        self.assertNotIn("## [Unreleased]", text)
         self.assertIn("## [0.5.0] - 2026-12-24", text)
         self.assertIn("## [0.4.0] - 2026-12-22", text)
         self.assertIn("## [0.3.0] - 2026-12-17", text)
@@ -26,6 +28,23 @@ class ChangelogTests(unittest.TestCase):
     def test_changelog_covers_release_and_architecture_work(self):
         text = CHANGELOG.read_text(encoding="utf-8").lower()
         for phrase in ("release workflow", "version-derived", "architecture", "sync", "security", "layout", "-wmultichar", "ast.num", "scrollbar", "palmsid-sync", "punctuation"):
+            self.assertIn(phrase, text)
+
+    def test_changelog_covers_v0_6_0_work(self):
+        text = CHANGELOG.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "app state persistence",
+            "app switch",
+            "fresh-session",
+            "draft-title",
+            "sysapplaunchcmdsavedata",
+            "new link",
+            "alertinvalidlink",
+            "circular",
+            "144 dpi",
+            "tungsten e",
+            "about dialog",
+        ):
             self.assertIn(phrase, text)
 
 
