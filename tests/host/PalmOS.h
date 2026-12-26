@@ -89,4 +89,9 @@ extern void *MemSet(void *target, UInt32 size, UInt8 value);
 extern Boolean TxtFindString(const Char *inSourceStr, const Char *inTargetStr,
     UInt32 *outPos, UInt16 *outLength);
 
+extern Int16 PrefGetAppPreferences(UInt32 creator, UInt16 id, void *prefs,
+    UInt16 *prefsSize, Boolean saved);
+extern Err PrefSetAppPreferences(UInt32 creator, UInt16 id, Int16 version,
+    const void *prefs, UInt16 prefsSize, Boolean saved);
+
 #endif

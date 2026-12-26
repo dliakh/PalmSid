@@ -1,0 +1,305 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "PalmOS.h"
+#include "appstate.h"
+
+static Boolean gPrefExists;
+static UInt32 gPrefCreator;
+static UInt16 gPrefID;
+static Int16 gPrefVersion;
+static UInt16 gPrefSize;
+static Boolean gPrefSaved;
+static PSPersistState gPrefData;
+static int gPrefSetCalls;
+
+void *MemSet(void *target, UInt32 size, UInt8 value)
+{
+    return memset(target, (int)value, (size_t)size);
+}
+
+Int16 PrefGetAppPreferences(UInt32 creator, UInt16 id, void *prefs,
+    UInt16 *prefsSize, Boolean saved)
+{
+    UInt16 copySize;
+
+    if (!gPrefExists || creator != gPrefCreator || id != gPrefID ||
+        saved != gPrefSaved || prefs == NULL || prefsSize == NULL) {
+        return -1;
+    }
+    copySize = *prefsSize;
+    if (copySize > gPrefSize) {
+        copySize = gPrefSize;
+    }
+    if (copySize > (UInt16)sizeof(gPrefData)) {
+        copySize = (UInt16)sizeof(gPrefData);
+    }
+    memcpy(prefs, &gPrefData, copySize);
+    *prefsSize = gPrefSize;
+    return gPrefVersion;
+}
+
+Err PrefSetAppPreferences(UInt32 creator, UInt16 id, Int16 version,
+    const void *prefs, UInt16 prefsSize, Boolean saved)
+{
+    UInt16 copySize;
+
+    gPrefSetCalls++;
+    if (prefs == NULL || prefsSize == 0) {
+        return PS_ERR_DATABASE;
+    }
+    gPrefCreator = creator;
+    gPrefID = id;
+    gPrefVersion = version;
+    gPrefSize = prefsSize;
+    gPrefSaved = saved;
+    memset(&gPrefData, 0, sizeof(gPrefData));
+    copySize = prefsSize;
+    if (copySize > (UInt16)sizeof(gPrefData)) {
+        copySize = (UInt16)sizeof(gPrefData);
+    }
+    memcpy(&gPrefData, prefs, copySize);
+    gPrefExists = true;
+    return errNone;
+}
+
+static void reset_prefs(void)
+{
+    gPrefExists = false;
+    gPrefCreator = 0;
+    gPrefID = 0;
+    gPrefVersion = 0;
+    gPrefSize = 0;
+    gPrefSaved = false;
+    memset(&gPrefData, 0, sizeof(gPrefData));
+    gPrefSetCalls = 0;
+}
+
+static void seed_raw(const PSPersistState *stateP, UInt16 size, Int16 version)
+{
+    reset_prefs();
+    gPrefExists = true;
+    gPrefCreator = PS_DB_CREATOR;
+    gPrefID = PS_PERSIST_PREF_ID;
+    gPrefVersion = version;
+    gPrefSize = size;
+    gPrefSaved = true;
+    memcpy(&gPrefData, stateP, sizeof(gPrefData));
+}
+
+static void assert_defaults(const PSPersistState *stateP)
+{
+    assert(stateP->lastNoteID == 0);
+    assert(stateP->version == PS_PERSIST_VERSION);
+    assert(stateP->lastFormID == MainForm);
+    assert(stateP->category == dmAllCategories);
+    assert(stateP->selectedIndex == PS_PERSIST_NO_SELECTION);
+    assert(stateP->topItem == 0);
+    assert(stateP->hasDraftTitle == 0);
+    assert(stateP->draftTitleLen == 0);
+    assert(stateP->draftTitle[0] == '\0');
+}
+
+static void test_defaults(void)
+{
+    PSPersistState state;
+
+    memset(&state, 0x5a, sizeof(state));
+    PSAppStateDefaults(&state);
+    assert_defaults(&state);
+}
+
+static void test_save_and_load_roundtrip(void)
+{
+    PSPersistState saved;
+    PSPersistState loaded;
+
+    reset_prefs();
+    PSAppStateDefaults(&saved);
+    saved.lastNoteID = 42UL;
+    saved.lastFormID = NoteForm;
+    saved.category = 3;
+    saved.selectedIndex = 7;
+    saved.topItem = 5;
+    saved.hasDraftTitle = 1;
+    strcpy(saved.draftTitle, "Draft title");
+    saved.draftTitleLen = (UInt16)strlen(saved.draftTitle);
+
+    PSAppStateSave(&saved);
+    assert(gPrefSetCalls == 1);
+    assert(gPrefCreator == PS_DB_CREATOR);
+    assert(gPrefID == 0x5053);
+    assert(gPrefSaved);
+    assert(gPrefVersion == PS_PERSIST_VERSION);
+    assert(gPrefSize == sizeof(PSPersistState));
+
+    memset(&loaded, 0x5a, sizeof(loaded));
+    assert(PSAppStateLoad(&loaded));
+    assert(loaded.lastNoteID == 42UL);
+    assert(loaded.version == PS_PERSIST_VERSION);
+    assert(loaded.lastFormID == NoteForm);
+    assert(loaded.category == 3);
+    assert(loaded.selectedIndex == 7);
+    assert(loaded.topItem == 5);
+    assert(loaded.hasDraftTitle == 1);
+    assert(loaded.draftTitleLen == (UInt16)strlen("Draft title"));
+    assert(strcmp(loaded.draftTitle, "Draft title") == 0);
+}
+
+static void test_empty_draft_title_roundtrip(void)
+{
+    PSPersistState saved;
+    PSPersistState loaded;
+
+    reset_prefs();
+    PSAppStateDefaults(&saved);
+    saved.lastFormID = NoteForm;
+    saved.lastNoteID = 9UL;
+    saved.hasDraftTitle = 1;
+    saved.draftTitleLen = 0;
+    saved.draftTitle[0] = '\0';
+
+    PSAppStateSave(&saved);
+    assert(PSAppStateLoad(&loaded));
+    assert(loaded.lastFormID == NoteForm);
+    assert(loaded.lastNoteID == 9UL);
+    assert(loaded.hasDraftTitle == 1);
+    assert(loaded.draftTitleLen == 0);
+    assert(loaded.draftTitle[0] == '\0');
+}
+
+static void test_missing_preference_returns_defaults(void)
+{
+    PSPersistState state;
+
+    reset_prefs();
+    memset(&state, 0x5a, sizeof(state));
+    assert(!PSAppStateLoad(&state));
+    assert_defaults(&state);
+}
+
+static void assert_rejected(const PSPersistState *raw, UInt16 size, Int16 version)
+{
+    PSPersistState loaded;
+
+    seed_raw(raw, size, version);
+    memset(&loaded, 0x5a, sizeof(loaded));
+    assert(!PSAppStateLoad(&loaded));
+    assert_defaults(&loaded);
+}
+
+static void test_load_rejects_wrong_version(void)
+{
+    PSPersistState raw;
+
+    PSAppStateDefaults(&raw);
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION + 1);
+    raw.version = PS_PERSIST_VERSION + 1;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+}
+
+static void test_load_rejects_wrong_size(void)
+{
+    PSPersistState raw;
+
+    PSAppStateDefaults(&raw);
+    assert_rejected(&raw, (UInt16)(sizeof(raw) - 1), PS_PERSIST_VERSION);
+    assert_rejected(&raw, (UInt16)(sizeof(raw) + 1), PS_PERSIST_VERSION);
+}
+
+static void test_load_rejects_invalid_form(void)
+{
+    PSPersistState raw;
+
+    PSAppStateDefaults(&raw);
+    raw.lastFormID = 9999;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+}
+
+static void test_load_rejects_invalid_category(void)
+{
+    PSPersistState raw;
+
+    PSAppStateDefaults(&raw);
+    raw.category = dmRecNumCategories;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+    raw.category = 0xfe;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+}
+
+static void test_load_rejects_invalid_draft_fields(void)
+{
+    PSPersistState raw;
+
+    PSAppStateDefaults(&raw);
+    raw.hasDraftTitle = 2;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+
+    PSAppStateDefaults(&raw);
+    raw.hasDraftTitle = 1;
+    raw.draftTitleLen = PS_TITLE_MAX + 1;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+
+    PSAppStateDefaults(&raw);
+    raw.hasDraftTitle = 1;
+    raw.draftTitleLen = 3;
+    raw.draftTitle[0] = 'a';
+    raw.draftTitle[1] = 'b';
+    raw.draftTitle[2] = 'c';
+    raw.draftTitle[3] = 'x';
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+
+    PSAppStateDefaults(&raw);
+    raw.hasDraftTitle = 0;
+    raw.draftTitleLen = 1;
+    assert_rejected(&raw, sizeof(raw), PS_PERSIST_VERSION);
+}
+
+static void test_save_skips_invalid_state(void)
+{
+    PSPersistState state;
+
+    reset_prefs();
+    PSAppStateDefaults(&state);
+    state.lastFormID = 9999;
+    PSAppStateSave(&state);
+    assert(gPrefSetCalls == 0);
+    assert(!gPrefExists);
+}
+
+static void test_valid_accepts_boundaries(void)
+{
+    PSPersistState state;
+
+    PSAppStateDefaults(&state);
+    assert(PSAppStateValid(&state));
+    assert(!PSAppStateValid(NULL));
+    state.lastFormID = NoteForm;
+    state.category = dmRecNumCategories - 1;
+    state.topItem = 0x7fff;
+    state.hasDraftTitle = 1;
+    state.draftTitleLen = PS_TITLE_MAX;
+    memset(state.draftTitle, 'x', PS_TITLE_MAX);
+    state.draftTitle[PS_TITLE_MAX] = '\0';
+    assert(PSAppStateValid(&state));
+    state.topItem = 0x8000;
+    assert(!PSAppStateValid(&state));
+}
+
+int main(void)
+{
+    test_defaults();
+    test_save_and_load_roundtrip();
+    test_empty_draft_title_roundtrip();
+    test_missing_preference_returns_defaults();
+    test_load_rejects_wrong_version();
+    test_load_rejects_wrong_size();
+    test_load_rejects_invalid_form();
+    test_load_rejects_invalid_category();
+    test_load_rejects_invalid_draft_fields();
+    test_save_skips_invalid_state();
+    test_valid_accepts_boundaries();
+    puts("app state tests passed");
+    return 0;
+}

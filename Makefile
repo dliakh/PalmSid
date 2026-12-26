@@ -31,8 +31,8 @@ RESOURCE_IDS := $(BUILD_DIR)/resource_ids.h
 # SMALLICONFAMILYEX). Regenerate with tools/generate_palmsid_icons.py.
 ICON_SOURCES := resources/icons/icon_lg_1bpp.pbm resources/icons/icon_sm_1bpp.pbm
 
-SOURCES := src/db.c src/engine.c src/lifecycle.c src/alerts.c src/navigation.c src/find.c src/navstate.c src/linkcursor.c src/uistate.c src/uihelp.c src/notesession.c src/noteform.c src/mainform.c src/navfocus.c src/navinput.c
-HEADERS := src/app.h src/ps_types.h src/schema.h src/ui.h src/errors.h src/navkeys.h src/nav_ids.h src/db.h src/engine.h src/find.h src/navstate.h src/linkcursor.h src/uistate.h src/uihelp.h src/notesession.h src/noteform.h src/mainform.h src/navfocus.h src/navinput.h
+SOURCES := src/db.c src/engine.c src/lifecycle.c src/alerts.c src/navigation.c src/find.c src/navstate.c src/linkcursor.c src/uistate.c src/uihelp.c src/notesession.c src/noteform.c src/mainform.c src/navfocus.c src/navinput.c src/appstate.c
+HEADERS := src/app.h src/ps_types.h src/schema.h src/ui.h src/errors.h src/navkeys.h src/nav_ids.h src/db.h src/engine.h src/find.h src/navstate.h src/linkcursor.h src/uistate.h src/uihelp.h src/notesession.h src/noteform.h src/mainform.h src/navfocus.h src/navinput.h src/appstate.h
 OBJECTS := $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(SOURCES))
 
 SDK_INCLUDES := -isystem $(PALMOS_SDK)/include \
@@ -67,9 +67,10 @@ check: build test sync-test
 install: build check-pilot-xfer
 	"$(PILOT_XFER)" -p "$(PILOT_PORT)" $(PILOT_INSTALL_ARGS) -i "$(abspath $(PRC))"
 
-test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db $(BUILD_DIR)/test_alerts $(BUILD_DIR)/test_navigation $(BUILD_DIR)/test_find $(BUILD_DIR)/test_navstate $(BUILD_DIR)/test_linkcursor $(BUILD_DIR)/test_navinput
+test: $(BUILD_DIR)/test_engine $(BUILD_DIR)/test_db $(BUILD_DIR)/test_alerts $(BUILD_DIR)/test_navigation $(BUILD_DIR)/test_find $(BUILD_DIR)/test_navstate $(BUILD_DIR)/test_linkcursor $(BUILD_DIR)/test_navinput $(BUILD_DIR)/test_appstate
 	./$(BUILD_DIR)/test_engine tests/contract/canonical_cases.tsv
 	./$(BUILD_DIR)/test_db
+	./$(BUILD_DIR)/test_appstate
 	./$(BUILD_DIR)/test_alerts
 	./$(BUILD_DIR)/test_navigation
 	./$(BUILD_DIR)/test_find
@@ -142,6 +143,9 @@ $(BUILD_DIR)/test_engine: tests/host/test_engine.c tests/host/PalmOS.h src/engin
 
 $(BUILD_DIR)/test_db: tests/host/test_db.c tests/host/fake_dm.c tests/host/fake_dm.h tests/host/PalmOS.h src/db.c src/engine.c src/db.h src/engine.h src/app.h src/ps_types.h src/nav_ids.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc tests/host/test_db.c tests/host/fake_dm.c src/db.c src/engine.c -o $@
+
+$(BUILD_DIR)/test_appstate: tests/host/test_appstate.c tests/host/PalmOS.h src/appstate.c src/appstate.h src/app.h src/ps_types.h src/schema.h src/nav_ids.h | $(BUILD_DIR)
+	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc tests/host/test_appstate.c src/appstate.c -o $@
 
 $(BUILD_DIR)/test_alerts: tests/host/test_alerts.c src/alerts.c src/alerts.h src/app.h src/ps_types.h src/nav_ids.h | $(BUILD_DIR)
 	$(HOST_CC) -std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc tests/host/test_alerts.c src/alerts.c -o $@

@@ -1,0 +1,27 @@
+#ifndef PS_APPSTATE_H
+#define PS_APPSTATE_H
+
+#include "app.h"
+
+#define PS_PERSIST_PREF_ID 0x5053
+#define PS_PERSIST_VERSION 1
+#define PS_PERSIST_NO_SELECTION 0xFFFF
+
+typedef struct PSPersistStateTag {
+    UInt32 lastNoteID;
+    UInt16 version;
+    UInt16 lastFormID;
+    UInt16 category;
+    UInt16 selectedIndex;
+    UInt16 topItem;
+    UInt16 hasDraftTitle;
+    UInt16 draftTitleLen;
+    Char draftTitle[PS_TITLE_MAX + 1];
+} PSPersistState;
+
+void PSAppStateDefaults(PSPersistState *stateP);
+Boolean PSAppStateValid(const PSPersistState *stateP);
+Boolean PSAppStateLoad(PSPersistState *stateP);
+void PSAppStateSave(const PSPersistState *stateP);
+
+#endif
