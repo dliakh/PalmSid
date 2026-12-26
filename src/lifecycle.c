@@ -260,7 +260,7 @@ static void PSRestoreNavigationState(void)
     }
 }
 
-static Err PSStartApplication(void)
+static Err PSStartApplication(Boolean restoreSession)
 {
     Err err;
     PSPersistState state;
@@ -294,10 +294,12 @@ static Err PSStartApplication(void)
                 if (state.hasDraftTitle) {
                     StrCopy(gTitle, state.draftTitle);
                 }
-                gRestoreTitleCursor = state.titleCursor;
-                gRestoreBodyCursor = state.bodyCursor;
-                gRestoreFocusField = state.focusField;
-                gRestoreCursor = true;
+                if (restoreSession) {
+                    gRestoreTitleCursor = state.titleCursor;
+                    gRestoreBodyCursor = state.bodyCursor;
+                    gRestoreFocusField = state.focusField;
+                    gRestoreCursor = true;
+                }
                 sStartupFormID = NoteForm;
             }
         }
@@ -309,7 +311,7 @@ static Err PSStartApplication(void)
             gMainTopItem = state.topItem <= 0x7fff ? (Int16)state.topItem : 0;
         }
     }
-    if (sStartupFormID == NoteForm) {
+    if (restoreSession && sStartupFormID == NoteForm) {
         PSRestoreNavigationState();
     }
     return errNone;
@@ -424,7 +426,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
     Err err;
 
     if (cmd == sysAppLaunchCmdNormalLaunch) {
-        err = PSStartApplication();
+        err = PSStartApplication(true);
         if (err != errNone) {
             return err;
         }
@@ -442,7 +444,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
         PSSearch((FindParamsPtr)cmdPBP);
     } else if (cmd == sysAppLaunchCmdGoTo) {
         if (launchFlags & sysAppLaunchFlagNewGlobals) {
-            err = PSStartApplication();
+            err = PSStartApplication(false);
             if (err != errNone) {
                 return err;
             }

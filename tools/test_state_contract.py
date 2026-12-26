@@ -340,6 +340,14 @@ class NavPersistenceContractTests(unittest.TestCase):
             start.find("PSAppStateLoad(&state)"),
             start.find("PSRestoreNavigationState("),
         )
+        self.assertRegex(
+            start,
+            r"if\s*\(\s*restoreSession\s*&&\s*"
+            r"sStartupFormID\s*==\s*NoteForm\s*\)\s*\{\s*"
+            r"PSRestoreNavigationState\s*\(\s*\)\s*;\s*\}",
+            "navigation history restore must be gated to normal launch "
+            "(restoreSession) and a restored NoteForm",
+        )
         restore = function_body(LIFECYCLE, "PSRestoreNavigationState")
         for token in (
             "PSNavPersistLoad(",
@@ -361,8 +369,10 @@ class NavPersistenceContractTests(unittest.TestCase):
                     body.find("cmd == sysAppLaunchCmdGoTo")]
         self.assertIn("PSNavReset()", goto)
         self.assertIn("sysAppLaunchFlagNewGlobals", goto)
+        self.assertIn("PSStartApplication(false)", goto)
+        self.assertNotIn("PSStartApplication(true)", goto)
         self.assertLess(
-            goto.find("PSStartApplication()"),
+            goto.find("PSStartApplication(false)"),
             goto.find("PSNavReset()"),
         )
         self.assertLess(
@@ -374,6 +384,26 @@ class NavPersistenceContractTests(unittest.TestCase):
         self.assertLess(
             find.find("sysAppLaunchFlagNewGlobals"),
             find.find("PSNavReset()"),
+        )
+
+    def test_goto_new_globals_does_not_arm_cursor_or_nav_restore(self):
+        body = function_body(LIFECYCLE, "PilotMain")
+        normal = body[body.find("sysAppLaunchCmdNormalLaunch"):
+                      body.find("sysAppLaunchCmdSaveData")]
+        goto = body[body.find("cmd == sysAppLaunchCmdGoTo"):]
+        self.assertIn("PSStartApplication(true)", normal)
+        self.assertIn("PSStartApplication(false)", goto)
+        start = goto.find("PSStartApplication(false)")
+        reset = goto.find("PSNavReset()", start)
+        record = goto.find("PSGoToRecord(", reset)
+        self.assertGreaterEqual(start, 0)
+        self.assertGreater(reset, start)
+        self.assertGreater(record, reset)
+        source = strip_comments(LIFECYCLE.read_text(encoding="utf-8"))
+        self.assertRegex(
+            source,
+            r"static\s+Err\s+PSStartApplication\s*\(\s*"
+            r"Boolean\s+restoreSession\s*\)\s*\{",
         )
 
     def test_go_back_skips_missing_history_entries(self):
@@ -509,6 +539,15 @@ class LifecycleContractTests(unittest.TestCase):
         self.assertGreater(reset, -1)
         self.assertGreater(load, -1)
         self.assertLess(reset, load)
+        self.assertRegex(
+            body,
+            r"if\s*\(\s*restoreSession\s*\)\s*\{[^}]*"
+            r"gRestoreTitleCursor\s*=\s*state\.titleCursor\s*;[^}]*"
+            r"gRestoreBodyCursor\s*=\s*state\.bodyCursor\s*;[^}]*"
+            r"gRestoreFocusField\s*=\s*state\.focusField\s*;[^}]*"
+            r"gRestoreCursor\s*=\s*true\s*;\s*\}",
+            "cursor/focus restore must only be armed for normal launch",
+        )
 
     def test_populate_note_form_applies_restored_cursor_and_focus(self):
         body = function_body(NOTESESSION, "PSPopulateNoteForm")
@@ -543,7 +582,8 @@ class LifecycleContractTests(unittest.TestCase):
         normal = body[start:save_data]
         self.assertIn("FrmGotoForm(sStartupFormID)", normal)
         self.assertNotIn("FrmGotoForm(MainForm)", normal)
-        self.assertLess(normal.find("PSStartApplication()"),
+        self.assertIn("PSStartApplication(true)", normal)
+        self.assertLess(normal.find("PSStartApplication(true)"),
                         normal.find("FrmGotoForm(sStartupFormID)"))
 
     def test_pilot_main_save_data_flushes_active_note_without_delete(self):

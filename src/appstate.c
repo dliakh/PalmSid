@@ -103,6 +103,10 @@ Boolean PSAppStateShouldDeleteFresh(const Char *draftTitle,
     return (Boolean)(StrCompare(draftTitle, generatedTitle) == 0);
 }
 
+/* Canonical-title invariant shared with PSNavPush/PSEngCanonicalize:
+ * lowercase ASCII, single spaces between non-empty runs, and no leading,
+ * trailing, or control whitespace. Persisted titles are revalidated on load
+ * so a corrupt preference block cannot inject non-canonical history. */
 static Boolean PSNavPersistCanonical(const Char *title)
 {
     UInt16 index;

@@ -6,6 +6,12 @@
 void PSNavReset(void);
 void PSNavPush(const Char *title);
 Boolean PSNavPop(Char *titleBuf, UInt16 titleCap);
+/* Fixed-stride (PS_TITLE_MAX + 1 bytes per entry) export/import of the
+ * navigation history, oldest entry first. PSNavStateGet writes at most
+ * min(history count, maxEntries, PS_HISTORY_DEPTH) entries into buf and
+ * returns the number written; buf must hold at least maxEntries entries.
+ * PSNavStateSet validates every entry before replacing the stack, returns
+ * false and leaves history unchanged on invalid input; count 0 resets. */
 UInt16 PSNavStateGet(Char *buf, UInt16 maxEntries);
 Boolean PSNavStateSet(const Char *buf, UInt16 count);
 

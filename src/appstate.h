@@ -27,6 +27,8 @@ typedef struct PSPersistStateTag {
 typedef struct PSNavPersistStateTag {
     UInt16 version;
     UInt16 count;
+    /* Canonical (lowercase, single internal spaces), non-empty,
+       NUL-terminated titles; validated on load and save. */
     Char titles[PS_HISTORY_DEPTH][PS_TITLE_MAX + 1];
 } PSNavPersistState;
 
