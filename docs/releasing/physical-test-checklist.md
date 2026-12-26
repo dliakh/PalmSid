@@ -5,9 +5,10 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 ## Install and app identity
 
 - [ ] `PalmSid.prc` installs over the previous release without errors and launches from the Launcher.
-- [ ] The Launcher's large and small PalmSid icons render correctly on the device palette and resolution, including the colour/hi-res family on the Tungsten E.
+- [ ] The Launcher's large and small PalmSid icons render correctly on the device palette and resolution, including the colour/hi-res family on the Tungsten E; the circular badge contains the gem glyph in both the 1-bit and colour variants.
 - [ ] Launcher Info shows the release version (`X.Y.Z`, from the `tver` resource).
-- [ ] Options → About PalmSid shows the release version and the expected license/support text, and closing it returns to the form it was opened from (main list or note form).
+- [ ] Options → About PalmSid shows the release version and the expected license/support text, and closing it returns to the form it was opened from (main list or note form) with that form fully redrawn and no About text/artifacts remaining.
+- [ ] The About dialog has no product icon in v0.6.0; the About-dialog icon polish stays in the post-v0.6 backlog and is not expected here.
 
 ## Main form and app state
 
@@ -25,17 +26,26 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] A valid, unique title rename survives an app switch and is visible to global Find and sync before Done is tapped.
 - [ ] Clearing a note's title survives an app switch as an empty title field until Done validates it; tapping Back or Link before fixing it shows the existing validation alert.
 - [ ] Global Find sees text just typed in the open note.
+- [ ] Global Find also finds PalmSid notes while PalmSid is already open and from the Launcher/another app, without duplicate-database errors.
 - [ ] Done validates a note with a duplicate or empty title as before.
+- [ ] With the insertion point partway through a note body, switching to another app and back restores the same note with the body still focused and the insertion point at the same position (text unchanged).
+- [ ] With the insertion point in the title field, switching to another app and back restores the same note with the title field focused and the title cursor at the same position (text unchanged).
+- [ ] After a cursor-restored session, opening a different note normally from the main list or a link starts with body focus and the cursor at the start of the body rather than restoring stale title focus/cursor.
 - [ ] In the note form, the command toolbar shows the field cut/copy/paste/undo buttons (where applicable) and a Delete Note button on the far right; tapping Delete shows the same confirmation as Note → Delete Note and Cancel leaves the note untouched.
 
 ## Links and 5-way navigation
 
 - [ ] Selecting text and choosing Note → New Link wraps the selection in `[[...]]` with the selected text still selected.
+- [ ] After wrapping a selection with Note → New Link, pressing Center enters link-cursor mode with the newly created link focused (not the first link in the note).
 - [ ] With no selection, Note → New Link inserts `[[]]` with the cursor between the brackets; the max-char guard and failure alert still work.
 - [ ] Tapping the Link button with a selection inside a wikilink follows that link (or prompts to create the target note when missing).
 - [ ] Selecting across a line break for New Link shows `AlertInvalidLink` and leaves the field unchanged.
+- [ ] In a note in a non-Unfiled category, following a missing wikilink and confirming creation gives the new note the parent note's category (visible in its category trigger and in main-list category filtering); with the parent in Unfiled, the new note is Unfiled.
 - [ ] 5-way navigation in the note body: Up/Down scroll the text, Center enters link-cursor mode, Up/Down select links with auto-scroll, Center follows the selected link, and text selection/cursor editing is restored on exit.
 - [ ] Stylus selection and 5-way link-cursor mode do not interfere with each other.
+- [ ] Navigate a link chain A → B → C, switch to another app and back: the note form returns to C with the same text, and tapping Back returns to B and then Back returns to A (navigation history preserved across the app switch).
+- [ ] If a history note was deleted or renamed between sessions, Back skips it safely and loads the next resolvable note, or does nothing if none remain.
+- [ ] Launching a note via global Find/GoTo (new-globals launch from another app) does not restore the previous session's navigation history: Back does not jump to a pre-launch note.
 - [ ] `LinkForm` and `InsertLinkForm` open, accept input, and cancel/confirm as expected.
 
 ## Sync
