@@ -13,6 +13,7 @@
 #include "uistate.h"
 
 static UInt16 sStartupFormID = MainForm;
+static PSNavPersistState sNavPersist;
 
 /* Builds the About dialog version line ("Version <tver string>"). Reads
  * the same tver resource (ID 1000) that the Launcher shows in Info, so
@@ -224,6 +225,33 @@ static void PSSearch(FindParamsPtr findParamsP)
     }
 }
 
+static void PSRestoreNavigationState(void)
+{
+    UInt16 count;
+    UInt16 kept;
+    UInt16 index;
+    UInt16 foundIndex;
+    Char *titleP;
+
+    if (!PSNavPersistLoad(&sNavPersist)) {
+        return;
+    }
+    count = sNavPersist.count;
+    kept = 0;
+    for (index = 0; index < count; index++) {
+        titleP = sNavPersist.titles[index];
+        if (PSDBFindByTitle(titleP, &foundIndex) == errNone) {
+            if (kept != index) {
+                StrCopy(sNavPersist.titles[kept], titleP);
+            }
+            kept++;
+        }
+    }
+    if (!PSNavStateSet(sNavPersist.titles[0], kept)) {
+        PSNavReset();
+    }
+}
+
 static Err PSStartApplication(void)
 {
     Err err;
@@ -273,6 +301,9 @@ static Err PSStartApplication(void)
             gMainTopItem = state.topItem <= 0x7fff ? (Int16)state.topItem : 0;
         }
     }
+    if (sStartupFormID == NoteForm) {
+        PSRestoreNavigationState();
+    }
     return errNone;
 }
 
@@ -285,6 +316,7 @@ static void PSStopApplication(void)
     PSFlushResult flushed;
 
     PSAppStateDefaults(&state);
+    PSNavPersistDefaults(&sNavPersist);
     draftTitle[0] = '\0';
     flushed = PS_FLUSH_NONE;
     if (FrmGetActiveFormID() == NoteForm && gCurrentValid) {
@@ -300,6 +332,8 @@ static void PSStopApplication(void)
             state.lastNoteID = noteID;
             PSCaptureNoteCursor(&state.titleCursor, &state.bodyCursor,
                 &state.focusField);
+            sNavPersist.count = PSNavStateGet(sNavPersist.titles[0],
+                PS_HISTORY_DEPTH);
             if (flushed == PS_FLUSH_DRAFT) {
                 state.hasDraftTitle = 1;
                 StrNCopy(state.draftTitle, draftTitle, PS_TITLE_MAX);
@@ -309,6 +343,7 @@ static void PSStopApplication(void)
         }
     }
     PSAppStateSave(&state);
+    PSNavPersistSave(&sNavPersist);
     FrmSaveAllForms();
     FrmCloseAllForms();
     PSFreeList();
@@ -393,6 +428,9 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
             (void)PSFlushActiveNote(false, NULL, 0);
         }
     } else if (cmd == sysAppLaunchCmdFind) {
+        if (launchFlags & sysAppLaunchFlagNewGlobals) {
+            PSNavReset();
+        }
         PSSearch((FindParamsPtr)cmdPBP);
     } else if (cmd == sysAppLaunchCmdGoTo) {
         if (launchFlags & sysAppLaunchFlagNewGlobals) {
@@ -400,6 +438,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
             if (err != errNone) {
                 return err;
             }
+            PSNavReset();
             PSGoToRecord((GoToParamsPtr)cmdPBP);
             PSEventLoop();
             PSStopApplication();

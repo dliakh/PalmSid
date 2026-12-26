@@ -37,3 +37,72 @@ Boolean PSNavPop(Char *titleBuf, UInt16 titleCap)
     titleBuf[titleCap - 1] = '\0';
     return true;
 }
+
+static Boolean PSNavStateTitleValid(const Char *title)
+{
+    Char key[PS_TITLE_MAX + 1];
+    UInt16 index;
+
+    if (title == NULL) {
+        return false;
+    }
+    for (index = 0; index <= PS_TITLE_MAX && title[index] != '\0'; index++) {
+    }
+    if (index == 0 || index > PS_TITLE_MAX) {
+        return false;
+    }
+    if (PSEngCanonicalize(title, key, sizeof(key)) != errNone) {
+        return false;
+    }
+    return (Boolean)(StrCompare(title, key) == 0);
+}
+
+UInt16 PSNavStateGet(Char *buf, UInt16 maxEntries)
+{
+    UInt16 count;
+    UInt16 index;
+
+    if (buf == NULL || maxEntries == 0 || sHistoryCount == 0) {
+        return 0;
+    }
+    if (maxEntries > PS_HISTORY_DEPTH) {
+        maxEntries = PS_HISTORY_DEPTH;
+    }
+    count = sHistoryCount;
+    if (count > maxEntries) {
+        count = maxEntries;
+    }
+    for (index = 0; index < count; index++) {
+        StrCopy(buf + (UInt32)index * (PS_TITLE_MAX + 1), sHistory[index]);
+    }
+    return count;
+}
+
+Boolean PSNavStateSet(const Char *buf, UInt16 count)
+{
+    UInt16 index;
+    const Char *titleP;
+
+    if (count > PS_HISTORY_DEPTH) {
+        return false;
+    }
+    if (count == 0) {
+        PSNavReset();
+        return true;
+    }
+    if (buf == NULL) {
+        return false;
+    }
+    for (index = 0; index < count; index++) {
+        titleP = buf + (UInt32)index * (PS_TITLE_MAX + 1);
+        if (!PSNavStateTitleValid(titleP)) {
+            return false;
+        }
+    }
+    PSNavReset();
+    for (index = 0; index < count; index++) {
+        StrCopy(sHistory[index], buf + (UInt32)index * (PS_TITLE_MAX + 1));
+    }
+    sHistoryCount = count;
+    return true;
+}

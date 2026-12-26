@@ -102,3 +102,96 @@ Boolean PSAppStateShouldDeleteFresh(const Char *draftTitle,
     }
     return (Boolean)(StrCompare(draftTitle, generatedTitle) == 0);
 }
+
+static Boolean PSNavPersistCanonical(const Char *title)
+{
+    UInt16 index;
+    UInt8 c;
+    Boolean previousSpace;
+
+    if (title == NULL) {
+        return false;
+    }
+    previousSpace = false;
+    for (index = 0; index <= PS_TITLE_MAX; index++) {
+        c = (UInt8)title[index];
+        if (c == '\0') {
+            return (Boolean)(index > 0 && !previousSpace);
+        }
+        if (c == ' ') {
+            if (index == 0 || previousSpace) {
+                return false;
+            }
+            previousSpace = true;
+            continue;
+        }
+        if (c < 0x20 || c == 0x7f) {
+            return false;
+        }
+        if (c >= 'A' && c <= 'Z') {
+            return false;
+        }
+        previousSpace = false;
+    }
+    return false;
+}
+
+void PSNavPersistDefaults(PSNavPersistState *stateP)
+{
+    if (stateP == NULL) {
+        return;
+    }
+    MemSet(stateP, sizeof(*stateP), 0);
+    stateP->version = PS_NAV_PERSIST_VERSION;
+}
+
+Boolean PSNavPersistValid(const PSNavPersistState *stateP)
+{
+    UInt16 index;
+
+    if (stateP == NULL) {
+        return false;
+    }
+    if (stateP->version != PS_NAV_PERSIST_VERSION) {
+        return false;
+    }
+    if (stateP->count > PS_HISTORY_DEPTH) {
+        return false;
+    }
+    for (index = 0; index < stateP->count; index++) {
+        if (!PSNavPersistCanonical(stateP->titles[index])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+Boolean PSNavPersistLoad(PSNavPersistState *stateP)
+{
+    Int16 storedVersion;
+    UInt16 size;
+
+    if (stateP == NULL) {
+        return false;
+    }
+    PSNavPersistDefaults(stateP);
+    size = (UInt16)sizeof(*stateP);
+    storedVersion = PrefGetAppPreferences(PS_DB_CREATOR, PS_PERSIST_NAV_PREF_ID,
+        stateP, &size, true);
+    if (storedVersion != PS_NAV_PERSIST_VERSION ||
+        size != (UInt16)sizeof(*stateP) ||
+        !PSNavPersistValid(stateP)) {
+        PSNavPersistDefaults(stateP);
+        return false;
+    }
+    return true;
+}
+
+void PSNavPersistSave(const PSNavPersistState *stateP)
+{
+    if (!PSNavPersistValid(stateP)) {
+        return;
+    }
+    PrefSetAppPreferences(PS_DB_CREATOR, PS_PERSIST_NAV_PREF_ID,
+        PS_NAV_PERSIST_VERSION, stateP, (UInt16)sizeof(*stateP), true);
+}

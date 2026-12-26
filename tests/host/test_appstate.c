@@ -11,7 +11,10 @@ static UInt16 gPrefID;
 static Int16 gPrefVersion;
 static UInt16 gPrefSize;
 static Boolean gPrefSaved;
-static PSPersistState gPrefData;
+static union {
+    PSPersistState app;
+    PSNavPersistState nav;
+} gPrefData;
 static int gPrefSetCalls;
 
 void *MemSet(void *target, UInt32 size, UInt8 value)
@@ -108,7 +111,20 @@ static void seed_raw(const PSPersistState *stateP, UInt16 size, Int16 version)
     gPrefVersion = version;
     gPrefSize = size;
     gPrefSaved = true;
-    memcpy(&gPrefData, stateP, sizeof(gPrefData));
+    memcpy(&gPrefData.app, stateP, sizeof(*stateP));
+}
+
+static void seed_nav_raw(const PSNavPersistState *stateP, UInt16 size,
+    Int16 version)
+{
+    reset_prefs();
+    gPrefExists = true;
+    gPrefCreator = PS_DB_CREATOR;
+    gPrefID = PS_PERSIST_NAV_PREF_ID;
+    gPrefVersion = version;
+    gPrefSize = size;
+    gPrefSaved = true;
+    memcpy(&gPrefData.nav, stateP, sizeof(*stateP));
 }
 
 static void assert_defaults(const PSPersistState *stateP)
@@ -351,6 +367,188 @@ static void test_should_delete_fresh_requires_empty_body(void)
     assert(!PSAppStateShouldDeleteFresh("Untitled", "Untitled", NULL));
 }
 
+
+static void assert_nav_defaults(const PSNavPersistState *stateP)
+{
+    UInt16 index;
+
+    assert(stateP->version == PS_NAV_PERSIST_VERSION);
+    assert(stateP->count == 0);
+    for (index = 0; index < PS_HISTORY_DEPTH; index++) {
+        assert(stateP->titles[index][0] == '\0');
+    }
+}
+
+static void test_nav_persistence_constants(void)
+{
+    assert(PS_PERSIST_NAV_PREF_ID == 0x5054);
+    assert(PS_NAV_PERSIST_VERSION == 1);
+}
+
+static void test_nav_defaults(void)
+{
+    PSNavPersistState state;
+
+    memset(&state, 0x5a, sizeof(state));
+    PSNavPersistDefaults(&state);
+    assert_nav_defaults(&state);
+    assert(!PSNavPersistValid(NULL));
+}
+
+static void test_nav_save_and_load_roundtrip(void)
+{
+    PSNavPersistState saved;
+    PSNavPersistState loaded;
+
+    reset_prefs();
+    PSNavPersistDefaults(&saved);
+    saved.count = 2;
+    strcpy(saved.titles[0], "alpha");
+    strcpy(saved.titles[1], "beta two");
+
+    PSNavPersistSave(&saved);
+    assert(gPrefSetCalls == 1);
+    assert(gPrefCreator == PS_DB_CREATOR);
+    assert(gPrefID == 0x5054);
+    assert(gPrefSaved);
+    assert(gPrefVersion == PS_NAV_PERSIST_VERSION);
+    assert(gPrefSize == sizeof(PSNavPersistState));
+
+    memset(&loaded, 0x5a, sizeof(loaded));
+    assert(PSNavPersistLoad(&loaded));
+    assert(loaded.version == PS_NAV_PERSIST_VERSION);
+    assert(loaded.count == 2);
+    assert(strcmp(loaded.titles[0], "alpha") == 0);
+    assert(strcmp(loaded.titles[1], "beta two") == 0);
+    assert(loaded.titles[2][0] == '\0');
+}
+
+static void test_nav_missing_preference_returns_defaults(void)
+{
+    PSNavPersistState state;
+
+    reset_prefs();
+    memset(&state, 0x5a, sizeof(state));
+    assert(!PSNavPersistLoad(&state));
+    assert_nav_defaults(&state);
+}
+
+static void assert_nav_rejected(const PSNavPersistState *raw, UInt16 size,
+    Int16 version)
+{
+    PSNavPersistState loaded;
+
+    seed_nav_raw(raw, size, version);
+    memset(&loaded, 0x5a, sizeof(loaded));
+    assert(!PSNavPersistLoad(&loaded));
+    assert_nav_defaults(&loaded);
+}
+
+static void test_nav_load_rejects_wrong_version_and_size(void)
+{
+    PSNavPersistState raw;
+
+    PSNavPersistDefaults(&raw);
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION + 1);
+    assert_nav_rejected(&raw, sizeof(raw), 0);
+    raw.version = PS_NAV_PERSIST_VERSION + 1;
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+    PSNavPersistDefaults(&raw);
+    assert_nav_rejected(&raw, (UInt16)(sizeof(raw) - 1),
+        PS_NAV_PERSIST_VERSION);
+    assert_nav_rejected(&raw, (UInt16)(sizeof(raw) + 1),
+        PS_NAV_PERSIST_VERSION);
+}
+
+static void test_nav_load_rejects_invalid_titles(void)
+{
+    PSNavPersistState raw;
+
+    PSNavPersistDefaults(&raw);
+    raw.count = PS_HISTORY_DEPTH + 1;
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+
+    PSNavPersistDefaults(&raw);
+    raw.count = 1;
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+
+    PSNavPersistDefaults(&raw);
+    raw.count = 1;
+    memset(raw.titles[0], 'a', PS_TITLE_MAX + 1);
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+
+    PSNavPersistDefaults(&raw);
+    raw.count = 1;
+    strcpy(raw.titles[0], "Alpha");
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+
+    PSNavPersistDefaults(&raw);
+    raw.count = 1;
+    strcpy(raw.titles[0], " leading");
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+
+    PSNavPersistDefaults(&raw);
+    raw.count = 1;
+    strcpy(raw.titles[0], "trailing ");
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+
+    PSNavPersistDefaults(&raw);
+    raw.count = 1;
+    strcpy(raw.titles[0], "double  space");
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+
+    PSNavPersistDefaults(&raw);
+    raw.count = 1;
+    strcpy(raw.titles[0], "tab\there");
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+
+    PSNavPersistDefaults(&raw);
+    raw.count = 2;
+    strcpy(raw.titles[0], "ok");
+    assert_nav_rejected(&raw, sizeof(raw), PS_NAV_PERSIST_VERSION);
+}
+
+static void test_nav_valid_accepts_boundaries(void)
+{
+    PSNavPersistState state;
+    UInt16 index;
+
+    PSNavPersistDefaults(&state);
+    assert(PSNavPersistValid(&state));
+    state.count = PS_HISTORY_DEPTH;
+    for (index = 0; index < PS_HISTORY_DEPTH; index++) {
+        strcpy(state.titles[index], "note");
+        state.titles[index][4] = (Char)('a' + index);
+        state.titles[index][5] = '\0';
+    }
+    assert(PSNavPersistValid(&state));
+    PSNavPersistDefaults(&state);
+    state.count = 1;
+    memset(state.titles[0], 'a', PS_TITLE_MAX);
+    state.titles[0][PS_TITLE_MAX] = '\0';
+    assert(PSNavPersistValid(&state));
+    state.count = PS_HISTORY_DEPTH + 1;
+    assert(!PSNavPersistValid(&state));
+}
+
+static void test_nav_save_skips_invalid_state(void)
+{
+    PSNavPersistState state;
+
+    reset_prefs();
+    PSNavPersistDefaults(&state);
+    state.count = PS_HISTORY_DEPTH + 1;
+    PSNavPersistSave(&state);
+    assert(gPrefSetCalls == 0);
+    assert(!gPrefExists);
+    PSNavPersistDefaults(&state);
+    state.count = 1;
+    assert(!PSNavPersistValid(&state));
+    PSNavPersistSave(&state);
+    assert(gPrefSetCalls == 0);
+    assert(!gPrefExists);
+}
+
 static void test_save_skips_invalid_state(void)
 {
     PSPersistState state;
@@ -409,6 +607,14 @@ int main(void)
     test_load_rejects_invalid_cursor_fields();
     test_save_skips_invalid_state();
     test_valid_accepts_boundaries();
+    test_nav_persistence_constants();
+    test_nav_defaults();
+    test_nav_save_and_load_roundtrip();
+    test_nav_missing_preference_returns_defaults();
+    test_nav_load_rejects_wrong_version_and_size();
+    test_nav_load_rejects_invalid_titles();
+    test_nav_valid_accepts_boundaries();
+    test_nav_save_skips_invalid_state();
     test_should_delete_fresh_after_save_data_title_rename();
     test_should_delete_fresh_requires_exact_generated_title();
     test_should_delete_fresh_requires_empty_body();

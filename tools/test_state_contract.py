@@ -7,6 +7,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 UISTATE = ROOT / "src" / "uistate.c"
 UISTATE_H = ROOT / "src" / "uistate.h"
+APPSTATE_H = ROOT / "src" / "appstate.h"
+APPSTATE = ROOT / "src" / "appstate.c"
+NAVSTATE_H = ROOT / "src" / "navstate.h"
+NAVSTATE = ROOT / "src" / "navstate.c"
 NOTESESSION = ROOT / "src" / "notesession.c"
 NOTESESSION_H = ROOT / "src" / "notesession.h"
 NOTEFORM = ROOT / "src" / "noteform.c"
@@ -235,6 +239,160 @@ class FlushActiveNoteContractTests(unittest.TestCase):
         between = body[save_body:draft]
         self.assertIn("gBody", between)
         self.assertNotIn("gTitle", between)
+
+
+
+class NavPersistenceContractTests(unittest.TestCase):
+    def test_nav_preference_constants_and_types_are_declared(self):
+        header = strip_comments(APPSTATE_H.read_text(encoding="utf-8"))
+        self.assertRegex(header, r"#\s*define\s+PS_PERSIST_NAV_PREF_ID\s+0x5054\b")
+        self.assertRegex(header, r"#\s*define\s+PS_NAV_PERSIST_VERSION\s+1\b")
+        self.assertRegex(
+            header,
+            r"typedef\s+struct\s+PSNavPersistStateTag\s*\{[^}]*"
+            r"UInt16\s+version\s*;[^}]*UInt16\s+count\s*;[^}]*"
+            r"Char\s+titles\s*\[\s*PS_HISTORY_DEPTH\s*\]\s*\[\s*"
+            r"PS_TITLE_MAX\s*\+\s*1\s*\]\s*;[^}]*\}\s*PSNavPersistState\s*;",
+            re.S,
+        )
+        for name in ("PSNavPersistDefaults", "PSNavPersistValid",
+                     "PSNavPersistLoad", "PSNavPersistSave"):
+            self.assertRegex(
+                header,
+                r"\b(?:void|Boolean)\s+" + name + r"\s*\(\s*"
+                r"(?:const\s+)?PSNavPersistState\s*\*\s*stateP\s*\)\s*;",
+            )
+
+    def test_nav_persist_validation_checks_bounds_and_canonical_titles(self):
+        body = function_body(APPSTATE, "PSNavPersistValid")
+        for token in (
+            "PS_NAV_PERSIST_VERSION",
+            "PS_HISTORY_DEPTH",
+            "count",
+            "titles",
+            "PSNavPersistCanonical",
+        ):
+            self.assertIn(token, body)
+        canonical = function_body(APPSTATE, "PSNavPersistCanonical")
+        for token in ("PS_TITLE_MAX", "'\\0'", "' '", "0x20", "0x7f"):
+            self.assertIn(token, canonical)
+
+    def test_nav_persist_load_and_save_use_separate_preference_block(self):
+        load = function_body(APPSTATE, "PSNavPersistLoad")
+        save = function_body(APPSTATE, "PSNavPersistSave")
+        self.assertIn("PrefGetAppPreferences(", load)
+        self.assertIn("PS_PERSIST_NAV_PREF_ID", load)
+        self.assertIn("PS_NAV_PERSIST_VERSION", load)
+        self.assertIn("PSNavPersistDefaults(", load)
+        self.assertIn("PSNavPersistValid(", load)
+        self.assertIn("PrefSetAppPreferences(", save)
+        self.assertIn("PS_PERSIST_NAV_PREF_ID", save)
+        self.assertIn("PSNavPersistValid(", save)
+
+    def test_navstate_exports_and_imports_fixed_stride_titles(self):
+        header = strip_comments(NAVSTATE_H.read_text(encoding="utf-8"))
+        self.assertRegex(
+            header,
+            r"\bUInt16\s+PSNavStateGet\s*\(\s*Char\s*\*\s*buf\s*,"
+            r"\s*UInt16\s+maxEntries\s*\)\s*;",
+        )
+        self.assertRegex(
+            header,
+            r"\bBoolean\s+PSNavStateSet\s*\(\s*const\s+Char\s*\*\s*buf\s*,"
+            r"\s*UInt16\s+count\s*\)\s*;",
+        )
+        get_body = function_body(NAVSTATE, "PSNavStateGet")
+        set_body = function_body(NAVSTATE, "PSNavStateSet")
+        self.assertIn("PS_HISTORY_DEPTH", get_body)
+        self.assertIn("PS_TITLE_MAX + 1", get_body)
+        self.assertIn("PS_HISTORY_DEPTH", set_body)
+        self.assertIn("PS_TITLE_MAX + 1", set_body)
+        self.assertIn("PSNavReset(", set_body)
+
+    def test_stop_application_saves_navigation_history_from_note_form(self):
+        body = function_body(LIFECYCLE, "PSStopApplication")
+        for token in (
+            "PSNavPersistDefaults(",
+            "PSNavStateGet(",
+            "PSNavPersistSave(",
+            "PS_HISTORY_DEPTH",
+            "PS_FLUSH_SAVED",
+            "PS_FLUSH_DRAFT",
+        ):
+            self.assertIn(token, body)
+        defaults = body.find("PSNavPersistDefaults(")
+        get = body.find("PSNavStateGet(")
+        save = body.find("PSNavPersistSave(")
+        close = body.find("FrmSaveAllForms()")
+        self.assertGreater(defaults, -1)
+        self.assertGreater(get, defaults)
+        self.assertGreater(save, get)
+        self.assertLess(save, close)
+        self.assertRegex(
+            body,
+            r"PSNavStateGet\s*\(\s*[^,]+,\s*PS_HISTORY_DEPTH\s*\)",
+        )
+
+    def test_start_application_restores_and_filters_nav_history(self):
+        start = function_body(LIFECYCLE, "PSStartApplication")
+        self.assertIn("PSRestoreNavigationState(", start)
+        self.assertLess(
+            start.find("PSAppStateLoad(&state)"),
+            start.find("PSRestoreNavigationState("),
+        )
+        restore = function_body(LIFECYCLE, "PSRestoreNavigationState")
+        for token in (
+            "PSNavPersistLoad(",
+            "PSDBFindByTitle(",
+            "PSNavStateSet(",
+            "titles",
+        ):
+            self.assertIn(token, restore)
+        self.assertGreaterEqual(restore.count("PSDBFindByTitle("), 1)
+        self.assertRegex(
+            restore,
+            r"PSDBFindByTitle\s*\([^)]*\).*errNone",
+        )
+
+    def test_goto_and_find_new_globals_reset_navigation_history(self):
+        body = function_body(LIFECYCLE, "PilotMain")
+        goto = body[body.find("cmd == sysAppLaunchCmdGoTo"):]
+        find = body[body.find("cmd == sysAppLaunchCmdFind"):
+                    body.find("cmd == sysAppLaunchCmdGoTo")]
+        self.assertIn("PSNavReset()", goto)
+        self.assertIn("sysAppLaunchFlagNewGlobals", goto)
+        self.assertLess(
+            goto.find("PSStartApplication()"),
+            goto.find("PSNavReset()"),
+        )
+        self.assertLess(
+            goto.find("PSNavReset()"),
+            goto.find("PSGoToRecord("),
+        )
+        self.assertIn("PSNavReset()", find)
+        self.assertIn("sysAppLaunchFlagNewGlobals", find)
+        self.assertLess(
+            find.find("sysAppLaunchFlagNewGlobals"),
+            find.find("PSNavReset()"),
+        )
+
+    def test_go_back_skips_missing_history_entries(self):
+        body = function_body(NOTESESSION, "PSGoBack")
+        pop = body.find("PSNavPop(")
+        resolve = body.find("PSEngResolveLink(")
+        load = body.find("PSLoadNote(")
+        self.assertGreater(pop, -1)
+        self.assertGreater(resolve, pop)
+        self.assertGreater(load, resolve)
+        self.assertRegex(
+            body,
+            r"while\s*\(\s*PSNavPop\s*\([^{]*\{[^}]*"
+            r"PSEngResolveLink\s*\([^)]*\)\s*;[^}]*"
+            r"if\s*\(\s*err\s*==\s*errNone\s*\)\s*\{[^}]*"
+            r"PSLoadNote\s*\(",
+            re.S,
+        )
+
 
 
 class LifecycleContractTests(unittest.TestCase):

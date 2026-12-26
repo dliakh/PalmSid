@@ -93,10 +93,93 @@ static void test_history_canonicalizes(void)
     assert(StrCompare(popped, "mixed case") == 0);
 }
 
+
+static void test_state_export_import_roundtrip(void)
+{
+    Char exported[PS_HISTORY_DEPTH][PS_TITLE_MAX + 1];
+    Char popped[PS_TITLE_MAX + 1];
+
+    PSNavReset();
+    assert(PSNavStateGet(&exported[0][0], PS_HISTORY_DEPTH) == 0);
+    assert(!PSNavStateGet(NULL, PS_HISTORY_DEPTH));
+    assert(!PSNavStateGet(&exported[0][0], 0));
+
+    PSNavPush("First");
+    PSNavPush("  Second   Note  ");
+    assert(PSNavStateGet(&exported[0][0], PS_HISTORY_DEPTH) == 2);
+    assert(StrCompare(exported[0], "first") == 0);
+    assert(StrCompare(exported[1], "second note") == 0);
+
+    PSNavReset();
+    assert(PSNavStateSet(&exported[0][0], 2));
+    assert(PSNavPop(popped, sizeof(popped)));
+    assert(StrCompare(popped, "second note") == 0);
+    assert(PSNavPop(popped, sizeof(popped)));
+    assert(StrCompare(popped, "first") == 0);
+    assert(!PSNavPop(popped, sizeof(popped)));
+}
+
+static void test_state_export_respects_capacity_and_depth(void)
+{
+    Char exported[PS_HISTORY_DEPTH][PS_TITLE_MAX + 1];
+    Char key[PS_TITLE_MAX + 1];
+    UInt16 index;
+    UInt16 count;
+
+    PSNavReset();
+    for (index = 0; index <= PS_HISTORY_DEPTH + 1; index++) {
+        StrCopy(key, "t");
+        key[1] = (Char)('0' + (index / 10));
+        key[2] = (Char)('0' + (index % 10));
+        key[3] = '\0';
+        PSNavPush(key);
+    }
+    count = PSNavStateGet(&exported[0][0], PS_HISTORY_DEPTH);
+    assert(count == PS_HISTORY_DEPTH);
+    assert(StrCompare(exported[0], "t02") == 0);
+    assert(StrCompare(exported[count - 1], "t17") == 0);
+    assert(PSNavStateGet(&exported[0][0], 3) == 3);
+    assert(StrCompare(exported[0], "t02") == 0);
+    assert(StrCompare(exported[2], "t04") == 0);
+}
+
+static void test_state_set_validates_and_preserves_history_on_failure(void)
+{
+    Char bad[PS_HISTORY_DEPTH][PS_TITLE_MAX + 1];
+    Char popped[PS_TITLE_MAX + 1];
+
+    PSNavReset();
+    PSNavPush("keep");
+    assert(!PSNavStateSet(NULL, 1));
+    assert(!PSNavStateSet(&bad[0][0], PS_HISTORY_DEPTH + 1));
+
+    memset(bad, 0, sizeof(bad));
+    assert(!PSNavStateSet(&bad[0][0], 1));
+
+    StrCopy(bad[0], "Upper");
+    assert(!PSNavStateSet(&bad[0][0], 1));
+
+    StrCopy(bad[0], "over");
+    memset(bad[0], 'a', PS_TITLE_MAX + 1);
+    assert(!PSNavStateSet(&bad[0][0], 1));
+
+    assert(PSNavPop(popped, sizeof(popped)));
+    assert(StrCompare(popped, "keep") == 0);
+    assert(!PSNavPop(popped, sizeof(popped)));
+
+    PSNavReset();
+    PSNavPush("keep");
+    assert(PSNavStateSet(NULL, 0));
+    assert(!PSNavPop(popped, sizeof(popped)));
+}
+
 int main(void)
 {
     test_history();
     test_history_canonicalizes();
+    test_state_export_import_roundtrip();
+    test_state_export_respects_capacity_and_depth();
+    test_state_set_validates_and_preserves_history_on_failure();
     puts("navstate tests passed");
     return 0;
 }
