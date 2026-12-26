@@ -47,6 +47,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
         )
         self.assertIn("python3 --version", text)
         self.assertIn("make clean && make build", text)
+        self.assertIn(
+            'grep -F "VERSION ID 1000 \\"$(cat VERSION)\\"" out/version.rcp',
+            text,
+            "release workflow must verify the tver resource at ID 1000",
+        )
+        self.assertNotIn('VERSION ID 1 \\"', text)
         self.assertIn("sha256sum out/PalmSid.prc > out/PalmSid.prc.sha256", text)
         self.assertIn("out/PalmSid.prc", text)
         self.assertIn("out/PalmSid.prc.sha256", text)

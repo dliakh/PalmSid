@@ -46,7 +46,7 @@ jobs:
               python3 --version
               make clean && make build
               test -f out/PalmSid.prc
-              grep -F "VERSION ID 1 \"$(cat VERSION)\"" out/version.rcp
+              grep -F "VERSION ID 1000 \"$(cat VERSION)\"" out/version.rcp
               sha256sum out/PalmSid.prc > out/PalmSid.prc.sha256
             '
       - name: Build and smoke-test sync Python package

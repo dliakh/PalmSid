@@ -28,6 +28,7 @@ EXPECTED_IDS = {
     "InsertLinkList": 1116,
     "InsertLinkSelectButton": 1117,
     "InsertLinkCancelButton": 1118,
+    "AboutForm": 1119,
     "kFrmNavHeaderFlagsObjectFocusStartState": 0x00000001,
     "kFrmNavHeaderFlagsAppFocusStartState": 0x00000002,
 }
