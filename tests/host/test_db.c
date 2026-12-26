@@ -700,6 +700,34 @@ static void test_helpers_reject_missing_database(void)
 
 
 
+static void test_save_body_keeps_title_and_allows_unvalidated_content(void)
+{
+    UInt16 index;
+    Char title[PS_TITLE_MAX + 2];
+    Char body[PS_BODY_MAX + 1];
+    Char longBody[PS_BODY_MAX + 2];
+
+    open_database();
+    assert(PSDBCreateNote("Keep title", "old", &index) == errNone);
+    assert(PSDBSaveBody(index, "new body") == errNone);
+    assert(PSDBLoadNote(index, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "Keep title") == 0);
+    assert(strcmp(body, "new body") == 0);
+
+    assert(PSDBSaveBody(index, "") == errNone);
+    assert(PSDBLoadNote(index, title, sizeof(title), body, sizeof(body)) == errNone);
+    assert(strcmp(title, "Keep title") == 0);
+    assert(body[0] == '\0');
+
+    memset(longBody, 'x', PS_BODY_MAX + 1);
+    longBody[PS_BODY_MAX + 1] = '\0';
+    assert(PSDBSaveBody(index, longBody) == PS_ERR_BODY_TOO_LONG);
+    assert(PSDBSaveBody(index, NULL) == PS_ERR_BAD_TITLE);
+    assert(PSDBSaveBody(99, "body") == PS_ERR_NOT_FOUND);
+    PSDBClose();
+    assert(PSDBSaveBody(0, "body") == PS_ERR_DATABASE);
+}
+
 int main(void)
 {
     test_title_length_stops_at_terminator();
@@ -740,6 +768,7 @@ int main(void)
     test_record_info_and_lookup_helpers();
     test_database_identity_helper();
     test_helpers_reject_missing_database();
+    test_save_body_keeps_title_and_allows_unvalidated_content();
     puts("database tests passed");
     return 0;
 }

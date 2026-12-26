@@ -31,6 +31,7 @@ Err PSDBFindByTitle(const Char *title, UInt16 *indexP);
 Err PSDBNextUntitledTitle(Char *titleBuf, UInt16 titleCap);
 Err PSDBCreateNote(const Char *title, const Char *body, UInt16 *indexP);
 Err PSDBSaveNote(UInt16 index, const Char *title, const Char *body, UInt16 *indexP);
+Err PSDBSaveBody(UInt16 index, const Char *body);
 Err PSDBDeleteNote(UInt16 index);
 Err PSDBRenameNote(UInt16 index, const Char *newTitle, UInt16 *indexP);
 

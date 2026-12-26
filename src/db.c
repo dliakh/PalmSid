@@ -954,3 +954,39 @@ Err PSDBSaveNote(UInt16 index, const Char *title, const Char *body, UInt16 *inde
     *indexP = index;
     return PSDBSort();
 }
+
+Err PSDBSaveBody(UInt16 index, const Char *body)
+{
+    Char title[PS_TITLE_MAX + 2];
+    MemHandle recordH;
+    Err err;
+
+    if (gNoteDB == NULL) {
+        return PS_ERR_DATABASE;
+    }
+    if (body == NULL) {
+        return PS_ERR_BAD_TITLE;
+    }
+    if (StrLen(body) > PS_BODY_MAX) {
+        return PS_ERR_BODY_TOO_LONG;
+    }
+    if (index >= DmNumRecords(gNoteDB)) {
+        return PS_ERR_NOT_FOUND;
+    }
+    err = PSDBGetTitle(index, title, sizeof(title));
+    if (err != errNone) {
+        return err;
+    }
+    recordH = DmGetRecord(gNoteDB, index);
+    if (recordH == NULL) {
+        return dmErrMemError;
+    }
+    recordH = DmResizeRecord(gNoteDB, index, PSDBRecordSize(title, body));
+    if (recordH == NULL) {
+        DmReleaseRecord(gNoteDB, index, false);
+        return PS_ERR_DATABASE;
+    }
+    err = PSDBWriteRecord(recordH, title, body);
+    DmReleaseRecord(gNoteDB, index, err == errNone);
+    return err;
+}
