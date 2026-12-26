@@ -230,6 +230,30 @@ class AboutDialogContractTests(unittest.TestCase):
         self.assertNotRegex(lifecycle, r"FrmAlert\(\s*AlertAbout\s*\)",
                             "About must be a dialog form, not a Talt alert")
 
+    def test_about_dialog_restores_previous_active_form(self):
+        body = function_body(LIFECYCLE, "PSShowAboutDialog")
+        save = re.search(r"\b(\w+)\s*=\s*FrmGetActiveForm\s*\(\s*\)\s*;", body)
+        self.assertIsNotNone(
+            save,
+            "PSShowAboutDialog must save the active form before showing "
+            "the About dialog")
+        previous = save.group(1)
+        self.assertLess(
+            save.start(), body.find("FrmInitForm(AboutForm)"),
+            "PSShowAboutDialog must capture the active form before "
+            "opening AboutForm")
+        self.assertRegex(
+            body,
+            r"if\s*\(\s*%s\s*!=\s*NULL\s*\)\s*\{\s*"
+            r"FrmSetActiveForm\s*\(\s*%s\s*\)\s*;\s*\}"
+            % (re.escape(previous), re.escape(previous)),
+            "PSShowAboutDialog must restore the previously active form "
+            "when it exists")
+        self.assertNotIn(
+            "MainForm", body,
+            "PSShowAboutDialog must not hardcode returning to MainForm; "
+            "Options -> About is reachable from NoteForm too")
+
     def test_version_resource_id_constant_matches_the_launcher_id(self):
         app_h = (ROOT / "src" / "app.h").read_text(encoding="utf-8")
         self.assertRegex(app_h, r"#\s*define\s+PS_TVER_ID\s+1000\b",

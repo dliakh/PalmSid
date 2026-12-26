@@ -48,10 +48,12 @@ static void PSBuildAboutVersion(Char *buffer, UInt16 bufferSize)
  * Table 3.6). Modal, via the same FrmDoDialog pattern as the pickers. */
 static void PSShowAboutDialog(void)
 {
+    FormType *previousFormP;
     FormType *dialogP;
     FieldType *fieldP;
     Char versionText[32];
 
+    previousFormP = FrmGetActiveForm();
     PSBuildAboutVersion(versionText, sizeof(versionText));
     dialogP = FrmInitForm(AboutForm);
     fieldP = (FieldType *)PSObject(dialogP, AboutVersionField);
@@ -65,7 +67,9 @@ static void PSShowAboutDialog(void)
     FldDrawField(fieldP);
     FrmDoDialog(dialogP);
     FrmDeleteForm(dialogP);
-    FrmSetActiveForm(FrmGetFormPtr(MainForm));
+    if (previousFormP != NULL) {
+        FrmSetActiveForm(previousFormP);
+    }
 }
 
 static Boolean PSAppHandleEvent(EventType *eventP)

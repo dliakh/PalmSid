@@ -23,7 +23,7 @@
 5. Ran a controlled PilRC experiment to establish ground truth for field
    attribute bits (see C2 below).
 6. Pinned mechanically checkable rules as contract tests in
-   `tools/test_guidelines_contract.py` (20 tests).
+   `tools/test_guidelines_contract.py` (21 tests).
 7. Emulator pass on 2026-12-25: POSE64 0.9.1 with a Palm III Palm OS 3.5
    ROM (160×160 monochrome), driven over the ReControl TCP protocol
    (`screenshot`, `ui`, `tap`, `install`, `launch`). Walked D4, F10, F11,
@@ -87,7 +87,7 @@ attribute byte pair in the compiled `tFRM`. Pre-fix PalmSid fields decoded
 as `b2 00` (title) / `a2 04` (body) — bit absent; control with `AUTOSHIFT`
 decoded `a2 0c`. (Cross-checks: bit 0x10 = singleLine, 0x04 = hasScrollBar.)
 
-*Fix:* `AUTOSHIFT` added to both editable `FIELD` lines (`app.rcp:46-47`).
+*Fix:* `AUTOSHIFT` added to both editable `FIELD` lines (`app.rcp:50-51`).
 Rebuild verified `b2 08` / `a2 0c`. `MainCountField` is NONEDITABLE →
 exempt per the rule. Pinned by
 `test_editable_fields_enable_autoshift`.
@@ -128,8 +128,8 @@ centered OK, no Cancel, reachable from the **Options** menu.
 licence (CC0 1.0) and support fields, and a single centered OK button at
 (51,136,54,13) — no Cancel. `AlertAbout` removed (17 `Talt` resources now);
 `PSShowAboutDialog` uses the `FrmInitForm`/`FrmDoDialog`/`FrmDeleteForm`
-pattern and reactivates `MainForm`; the command moved to a new **Options**
-pulldown. The version line is read at runtime from the same `tver` ID 1000
+pattern and reactivates the previously active form; the command moved to a
+new **Options** pulldown. The version line is read at runtime from the same `tver` ID 1000
 resource the Launcher shows (`PS_TVER_ID`), so the two cannot diverge.
 `tools/check_layout.py` gained an explicit dialog geometry table
 (`DIALOG_FORM_RECTS`) rather than relaxing the full-screen rule.
@@ -185,8 +185,8 @@ confirmed the A5 Launcher icon and the B4 About dialog.
   `appEnterAppPauseEvent`, which does not exist in the Palm OS 3.5-era API
   (API Reference checked; only `SndStreamPause` exists). The substantive
   rule — standard event chain, no blocking, OS-dispatched modal dialogs,
-  documented `launchChr` enqueue pattern — is met (F1/F2, `noteform.c:210`/
-  `:308`, Pt 2 Listing 1.13).
+  documented `launchChr` enqueue pattern — is met (F1/F2, `noteform.c:429`/
+  `:546`, Pt 2 Listing 1.13).
 - **F12 encoding:** ASCII-only case folding in `find.c`; full CP1252/
   worldwide support is a tracked future milestone
   (`docs/plans/2026-12-22-palm-codepage-encoding-future-milestone.md`).
