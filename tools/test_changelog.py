@@ -44,6 +44,12 @@ class ChangelogTests(unittest.TestCase):
             "144 dpi",
             "tungsten e",
             "about dialog",
+            "gem glyph",
+            "global find",
+            "navigation history",
+            "command-toolbar",
+            "cursor",
+            "inherit",
         ):
             self.assertIn(phrase, text)
 

@@ -23,7 +23,7 @@
 5. Ran a controlled PilRC experiment to establish ground truth for field
    attribute bits (see C2 below).
 6. Pinned mechanically checkable rules as contract tests in
-   `tools/test_guidelines_contract.py` (21 tests).
+   `tools/test_guidelines_contract.py` (31 tests as of v0.6.0).
 7. Emulator pass on 2026-12-25: POSE64 0.9.1 with a Palm III Palm OS 3.5
    ROM (160×160 monochrome), driven over the ReControl TCP protocol
    (`screenshot`, `ui`, `tap`, `install`, `launch`). Walked D4, F10, F11,
@@ -36,14 +36,14 @@
 
 | Section | Rules | PASS | FIXED | FAIL (open) | CHECK | N/A |
 |---|---|---|---|---|---|---|
-| A. Fitting In | 7 | 4 | 2 (A3, A5) | 1 (A7) | 0 | 0 |
+| A. Fitting In | 7 | 4 | 3 (A3, A5, A7) | 0 | 0 | 0 |
 | B. Forms/dialogs | 7 | 6 | 1 (B4) | 0 | 0 | 0 |
 | C. Menus/commands | 5 | 4 | 1 (C2) | 0 | 0 | 0 |
 | D. Lists/fields | 4 | 4 | 0 | 0 | 0 | 0 |
 | E. Scrolling | 6 | 6 | 0 | 0 | 0 | 0 |
 | F. Internals | 12 | 11 | 0 | 0 | 0 | 1 (F6) |
 | G. Design principles | 5 | 4 | 0 | 0 | 0 | 1 (G4) |
-| **Total** | **46** | **39** | **4** | **1** | **0** | **2** |
+| **Total** | **46** | **39** | **5** | **0** | **0** | **2** |
 
 *(F9 reworded during the audit — see below.)*
 
@@ -156,10 +156,7 @@ call `MemHandleFree`).
 
 ## Open items
 
-One rule is open: **A7** — app state is not persisted across app switches
-(no `FrmSaveAllForms`/flush/`PrefSetAppPreferences` in `PSStopApplication`,
-startup always returns to the main form and resets the category filter,
-and `sysAppLaunchCmdSaveData` is not handled).
+**A7** — app state persistence — was open at audit time and was implemented/fixed in v0.6.0 (preferences, flush/restore, `FrmSaveAllForms`, `sysAppLaunchCmdSaveData`, fresh-note cleanup, cursor/history persistence; host/contract tests plus physical testing).
 
 Guideline basis: UI Guidelines ch. 2 pp. 39–40 ("return to the place the
 user exited last"; "If the user has been editing data, save the data before
@@ -170,7 +167,7 @@ pp. 28–29 (stop routine saves state); API Reference `sysAppLaunchCmdSaveData`.
 Research, design sketch and acceptance tests:
 [`docs/plans/2026-12-25-app-state-persistence.md`](../plans/2026-12-25-app-state-persistence.md).
 
-Everything else is closed: 39 `PASS`, 4 `FIXED` (A3, C2, A5, B4), 2 `N/A`.
+Everything is closed: 39 `PASS`, 5 `FIXED` (A3, C2, A5, B4, A7), 2 `N/A`.
 The 2026-12-25 emulator pass closed D4, F10, F11 and G2 and visually
 confirmed the A5 Launcher icon and the B4 About dialog.
 
@@ -216,7 +213,8 @@ confirmed the A5 Launcher icon and the B4 About dialog.
 ## Recommended next steps
 
 1. Merge/rebase this branch onto `master` (v0.5.0) and open the PR.
-2. Implement A7 (app state persistence) next — plan:
-   `docs/plans/2026-12-25-app-state-persistence.md`.
+2. A7 (app state persistence) was implemented in v0.6.0 — see
+   `docs/plans/2026-12-25-app-state-persistence.md` and
+   `docs/superpowers/plans/2026-12-25-app-state-persistence.md`.
 3. Optional: add beaming for individual notes (F10 is currently a
 documented limitation), and CP1252/worldwide encoding (F12).
