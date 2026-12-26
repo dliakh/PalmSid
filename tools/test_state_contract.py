@@ -10,6 +10,7 @@ UISTATE_H = ROOT / "src" / "uistate.h"
 NOTESESSION = ROOT / "src" / "notesession.c"
 NOTESESSION_H = ROOT / "src" / "notesession.h"
 NOTEFORM = ROOT / "src" / "noteform.c"
+LIFECYCLE = ROOT / "src" / "lifecycle.c"
 
 
 def strip_comments(text):
@@ -208,6 +209,130 @@ class FlushActiveNoteContractTests(unittest.TestCase):
         between = body[save_body:draft]
         self.assertIn("gBody", between)
         self.assertNotIn("gTitle", between)
+
+
+class LifecycleContractTests(unittest.TestCase):
+    def test_stop_application_flushes_saves_and_closes_in_order(self):
+        body = function_body(LIFECYCLE, "PSStopApplication")
+        order = (
+            "PSFlushActiveNote(true",
+            "PSAppStateSave(&state)",
+            "FrmSaveAllForms()",
+            "FrmCloseAllForms()",
+            "PSFreeList()",
+            "PSDBClose()",
+        )
+        positions = []
+        for token in order:
+            index = body.find(token)
+            self.assertGreater(index, -1, "missing %s in PSStopApplication" % token)
+            positions.append(index)
+        self.assertEqual(positions, sorted(positions))
+        for forbidden in ("PSShowError", "FrmAlert", "FrmCustomAlert"):
+            self.assertNotIn(forbidden, body)
+
+    def test_stop_application_persists_note_and_draft_state(self):
+        body = function_body(LIFECYCLE, "PSStopApplication")
+        for token in (
+            "PSDBGetRecordInfo",
+            "PS_FLUSH_DRAFT",
+            "hasDraftTitle",
+            "draftTitle",
+            "gCurrentValid",
+            "NoteForm",
+        ):
+            self.assertIn(token, body)
+        self.assertRegex(body, r"PSDBGetRecordInfo\s*\(\s*gCurrentIndex\s*,")
+        flush = body.find("PSFlushActiveNote(true")
+        record_info = body.find("PSDBGetRecordInfo(")
+        self.assertLess(flush, record_info)
+        self.assertEqual(len(re.findall(r"\bhasDraftTitle\s*=\s*1\b", body)), 1)
+        self.assertRegex(
+            body,
+            r"if\s*\(\s*flushed\s*==\s*PS_FLUSH_DRAFT\s*\)\s*\{[^}]*"
+            r"hasDraftTitle\s*=\s*1\s*;",
+        )
+        conditions = if_conditions(body)
+        self.assertTrue(
+            any(
+                "FrmGetActiveFormID() == NoteForm" in condition
+                and "gCurrentValid" in condition
+                for condition in conditions
+            ),
+            "stop must only flush when NoteForm is active with a loaded note",
+        )
+
+    def test_start_application_restores_persisted_state(self):
+        body = function_body(LIFECYCLE, "PSStartApplication")
+        for token in (
+            "PSAppStateLoad(&state)",
+            "dmAllCategories",
+            "PSDBCategoryIsValid",
+            "PSDBFindRecordByID",
+            "PSLoadNote(",
+            "hasDraftTitle",
+            "draftTitle",
+            "sStartupFormID = MainForm",
+            "sStartupFormID = NoteForm",
+            "state.lastNoteID",
+            "gNoteFresh = false",
+        ):
+            self.assertIn(token, body)
+        self.assertLess(body.find("sStartupFormID = MainForm"),
+                        body.find("sStartupFormID = NoteForm"))
+
+    def test_pilot_main_normal_launch_uses_startup_form(self):
+        body = function_body(LIFECYCLE, "PilotMain")
+        start = body.find("sysAppLaunchCmdNormalLaunch")
+        save_data = body.find("sysAppLaunchCmdSaveData")
+        self.assertGreater(start, -1)
+        self.assertGreater(save_data, start)
+        normal = body[start:save_data]
+        self.assertIn("FrmGotoForm(sStartupFormID)", normal)
+        self.assertNotIn("FrmGotoForm(MainForm)", normal)
+        self.assertLess(normal.find("PSStartApplication()"),
+                        normal.find("FrmGotoForm(sStartupFormID)"))
+
+    def test_pilot_main_save_data_flushes_active_note_without_delete(self):
+        body = function_body(LIFECYCLE, "PilotMain")
+        start = body.find("sysAppLaunchCmdSaveData")
+        self.assertGreater(start, -1)
+        find = body.find("sysAppLaunchCmdFind", start)
+        branch = body[start:] if find < 0 else body[start:find]
+        conditions = if_conditions(branch)
+        self.assertTrue(
+            any(
+                "FrmGetActiveFormID() == NoteForm" in condition
+                and "gCurrentValid" in condition
+                for condition in conditions
+            ),
+            "SaveData must be guarded by active NoteForm and loaded note",
+        )
+        self.assertRegex(branch, r"PSFlushActiveNote\s*\(\s*false\s*,")
+        for forbidden in ("PSShowError", "FrmAlert", "FrmCustomAlert"):
+            self.assertNotIn(forbidden, branch)
+
+    def test_pilot_main_keeps_find_and_goto_branches(self):
+        body = function_body(LIFECYCLE, "PilotMain")
+        find = body.find("sysAppLaunchCmdFind")
+        goto = body.find("sysAppLaunchCmdGoTo")
+        self.assertGreater(find, -1)
+        self.assertGreater(goto, -1)
+        self.assertLess(find, goto)
+        self.assertIn("PSSearch(", body[find:goto])
+        self.assertIn("PSGoToRecord(", body[goto:])
+
+    def test_goto_override_still_queues_note_form_load_and_goto(self):
+        body = function_body(LIFECYCLE, "PSGoToRecord")
+        close = body.find("FrmCloseAllForms()")
+        load = body.find("frmLoadEvent")
+        goto = body.find("frmGotoEvent")
+        self.assertGreater(close, -1)
+        self.assertGreater(load, close)
+        self.assertGreater(goto, load)
+        self.assertIn("NoteForm", body[load:goto])
+        self.assertIn("NoteForm", body[goto:])
+        self.assertGreaterEqual(len(re.findall(r"\bEvtAddEventToQueue\s*\(", body)), 2)
 
 
 if __name__ == "__main__":

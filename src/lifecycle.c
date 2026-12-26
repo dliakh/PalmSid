@@ -1,6 +1,7 @@
 #include <PalmOS.h>
 #include "app.h"
 
+#include "appstate.h"
 #include "db.h"
 #include "find.h"
 #include "mainform.h"
@@ -15,6 +16,8 @@
  * the same tver resource (ID 1000) that the Launcher shows in Info, so
  * the in-app and launcher versions never diverge. bufferSize must be at
  * least 16; VERSION is enforced as MAJOR.MINOR.PATCH by check-version. */
+static UInt16 sStartupFormID = MainForm;
+
 static void PSBuildAboutVersion(Char *buffer, UInt16 bufferSize)
 {
     MemHandle versionH;
@@ -223,6 +226,8 @@ static void PSSearch(FindParamsPtr findParamsP)
 static Err PSStartApplication(void)
 {
     Err err;
+    PSPersistState state;
+    UInt16 index;
 
     err = PSDBOpen();
     if (err != errNone) {
@@ -230,15 +235,69 @@ static Err PSStartApplication(void)
         return err;
     }
     gCurrentValid = false;
+    gNoteFresh = false;
     gMainCategory = dmAllCategories;
     gNoteCategory = dmUnfiledCategory;
     PSResetMainState();
     PSNavReset();
+    sStartupFormID = MainForm;
+    if (PSAppStateLoad(&state)) {
+        if (state.category == dmAllCategories ||
+            PSDBCategoryIsValid(state.category)) {
+            gMainCategory = state.category;
+        }
+        if (state.lastFormID == NoteForm && state.lastNoteID != 0) {
+            if (PSDBFindRecordByID(state.lastNoteID, &index) == errNone &&
+                index < PSDBCount() && PSLoadNote(index, false)) {
+                if (state.hasDraftTitle) {
+                    StrCopy(gTitle, state.draftTitle);
+                }
+                sStartupFormID = NoteForm;
+            }
+        }
+        if (sStartupFormID == MainForm) {
+            if (state.selectedIndex != PS_PERSIST_NO_SELECTION) {
+                gMainHasSelection = true;
+                gMainSelectedIndex = state.selectedIndex;
+            }
+            gMainTopItem = state.topItem <= 0x7fff ? (Int16)state.topItem : 0;
+        }
+    }
     return errNone;
 }
 
 static void PSStopApplication(void)
 {
+    PSPersistState state;
+    UInt16 attributes;
+    UInt32 noteID;
+    Char draftTitle[PS_TITLE_MAX + 1];
+    PSFlushResult flushed;
+
+    PSAppStateDefaults(&state);
+    draftTitle[0] = '\0';
+    flushed = PS_FLUSH_NONE;
+    if (FrmGetActiveFormID() == NoteForm && gCurrentValid) {
+        flushed = PSFlushActiveNote(true, draftTitle, sizeof(draftTitle));
+    }
+    state.category = gMainCategory;
+    state.selectedIndex = gMainHasSelection
+        ? gMainSelectedIndex : PS_PERSIST_NO_SELECTION;
+    state.topItem = gMainTopItem > 0 ? (UInt16)gMainTopItem : 0;
+    if (flushed == PS_FLUSH_SAVED || flushed == PS_FLUSH_DRAFT) {
+        if (PSDBGetRecordInfo(gCurrentIndex, &attributes, &noteID) == errNone) {
+            state.lastFormID = NoteForm;
+            state.lastNoteID = noteID;
+            if (flushed == PS_FLUSH_DRAFT) {
+                state.hasDraftTitle = 1;
+                StrNCopy(state.draftTitle, draftTitle, PS_TITLE_MAX);
+                state.draftTitle[PS_TITLE_MAX] = '\0';
+                state.draftTitleLen = StrLen(state.draftTitle);
+            }
+        }
+    }
+    PSAppStateSave(&state);
+    FrmSaveAllForms();
     FrmCloseAllForms();
     PSFreeList();
     PSDBClose();
@@ -314,9 +373,13 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
         if (err != errNone) {
             return err;
         }
-        FrmGotoForm(MainForm);
+        FrmGotoForm(sStartupFormID);
         PSEventLoop();
         PSStopApplication();
+    } else if (cmd == sysAppLaunchCmdSaveData) {
+        if (FrmGetActiveFormID() == NoteForm && gCurrentValid) {
+            (void)PSFlushActiveNote(false, NULL, 0);
+        }
     } else if (cmd == sysAppLaunchCmdFind) {
         PSSearch((FindParamsPtr)cmdPBP);
     } else if (cmd == sysAppLaunchCmdGoTo) {
