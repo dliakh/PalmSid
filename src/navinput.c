@@ -92,6 +92,11 @@ static Boolean PSNavIsRocker(UInt16 chr)
         chr <= PS_NAV_CHR_ROCKER_CENTER);
 }
 
+Boolean PSNavIsRepeat(UInt16 modifiers)
+{
+    return (Boolean)((modifiers & PS_NAV_MOD_AUTOREPEAT) != 0);
+}
+
 Boolean PSNavIsNavEvent(UInt16 chr, UInt16 keyCode, UInt16 modifiers)
 {
     if (chr == PS_NAV_CHR_CHANGE) {
