@@ -33,12 +33,12 @@ fix the modal link-picker focus gap:
 
 - `MainForm`: Left on focused `MainNoteList` exits object focus to application
   focus, preserving the selected note, list selection, and scroll position.
-  Other focused objects keep normal horizontal focus movement. Keep all
-  existing MainForm controls reachable by 5-way navigation.
+  Left on other controls remains unchanged (no new horizontal/cyclic focus
+  behavior is added in this milestone).
 - `NoteForm`: Left on focused `NoteBodyField` exits object focus to application
   focus, deactivating link-cursor mode and restoring the insertion point/caret
-  without changing note text or the focus field. Left on other controls keeps
-  normal horizontal focus movement.
+  without changing note text or the focus field. Left on other controls remains
+  unchanged.
 - `LinkForm` / `InsertLinkForm`:
   - Open in browse mode (`kFrmNavHeaderFlagsAppFocusStartState`): Up/Down page
     scroll the list without moving the selection; Center enters selection mode;
@@ -67,7 +67,8 @@ fix the modal link-picker focus gap:
 - No hand-rolled focus rings; use system focus rings where available and the
   existing tracked-focus fallback on legacy Navigator/OS 3.5 devices.
 - No changes to database schema, preferences, desktop sync, MainForm/NoteForm
-  5-way order beyond what is required for reachability, or modal list contents.
+  `fnav` order, or modal list contents. No new cyclic/wrapping horizontal focus
+  behavior on MainForm.
 - No change to `FrmDoDialog` caller contracts: callers still accept the accept
   button ID or list ID and ignore cancel IDs.
 
@@ -102,6 +103,11 @@ fix the modal link-picker focus gap:
 - Contract tests pin the old modal handler (Center posts `lstSelectEvent`,
   Left/Right focus buttons, object-focus initial state); they must be updated
   deliberately to pin the new behavior.
+- Current observed behavior: Left is not app-handled on `MainForm`/`NoteForm`
+  (only the shared modal handler handles Left, to focus dialog buttons). The
+  declared `fnav` order/OS may move focus on some devices, but this design does
+  not rely on that; the new content-object Left exit is additive and replaces
+  no working MainForm/NoteForm Left function.
 
 ## Approaches considered
 
@@ -138,15 +144,11 @@ fix the modal link-picker focus gap:
     `sObjectFocus`/`sFocusedObject`, keep `gMainHasSelection`,
     `gMainSelectedIndex`, note selection, and scroll position; do not open or
     delete anything.
-  - Right keeps existing horizontal focus movement to `MainNewButton`.
-- Reachability: because Left on `MainNoteList` no longer moves focus to
-  `MainCategoryTrigger`, MainForm horizontal focus order is made cyclic for
-  the non-exit direction (Right from `MainNewButton` reaches
-  `MainCategoryTrigger`; Left from `MainCategoryTrigger` reaches
-  `MainNewButton`; Left on `MainNoteList` always exits object focus). This
-  preserves 5-way access to all existing MainForm controls.
-- Object focus on other controls: Left/Right keep normal horizontal focus
-  movement; Center keeps activating the focused control.
+  - Right behavior is unchanged (delegated to the platform `fnav`/OS as today).
+- Object focus on other controls: Left/Right remain unchanged (delegated to
+  platform `fnav`/OS as today); Center keeps activating the focused control.
+  This milestone does not add cyclic/wrapping focus movement or otherwise
+  change selectable-control focus navigation on MainForm.
 
 ### NoteForm
 
@@ -249,9 +251,7 @@ fix the modal link-picker focus gap:
   `FrmNavRemoveFocusRing` (follow existing `navfocus.c` trap macro style) and
   the legacy fallback path for the Tungsten E Navigator v1 implementation.
 - Exact page-scroll implementation/clamping helper (may be extracted and
-  host-tested), and how MainForm cyclic horizontal focus is implemented
-  (explicit handler transitions vs `fnav` order adjustments) while keeping
-  existing `fnav` contract invariants honest.
+  host-tested).
 - Exact wording/status update for the superseded future-milestone doc and
   updates to canonical system spec/checklist/backlog/release docs when the
   implementation is prepared.
@@ -264,9 +264,10 @@ fix the modal link-picker focus gap:
   `make build` (native or pinned Docker per `RELEASING.md`).
 - Contract/host tests covering:
   - MainForm Left exit from object focus preserves selection/scroll and
-    clears state; MainForm cyclic reachability of all controls.
-  - NoteForm Left exit deactivates link cursor, preserves insertion point/text,
-    releases object focus; Right remains no-op in link cursor mode.
+    clears state; Left on other objects/controls is not hijacked.
+  - NoteForm Left exit deactivates link cursor, restores pre-link-cursor
+    selection/caret snapshot, preserves note text, releases object focus;
+    Right remains no-op in link cursor mode.
   - Modal dialogs start in browse mode; Up/Down page scroll without moving
     selection; Center enters selection mode; Up/Down move selection; Center
     and Right accept via accept-button `ctlSelectEvent`; Left exits selection
@@ -278,7 +279,7 @@ fix the modal link-picker focus gap:
 - Tungsten E physical verification: Left exit on MainForm list and NoteForm
   body/link cursor, insertion point/selection preserved; modal browse page
   scroll, selection, Center/Right accept, Left exit/cancel on both Link and
-  Insert Link; existing Done/Link/Back/category/New reachability; hardware
-  buttons unaffected.
+  Insert Link; existing Done/Link/Back/category/New behavior unchanged;
+  hardware buttons unaffected.
 - Verify in the same single release as About dialog polish; update known-issues
   list/backlog/release notes when shipping.
