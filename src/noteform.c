@@ -66,6 +66,7 @@ static void PSCaptureBodySnapshot(FormType *formP, FieldType *bodyP)
 
 static Boolean PSRestoreBodySnapshot(FormType *formP, FieldType *bodyP)
 {
+    ScrollBarPtr barP;
     UInt16 start;
     UInt16 end;
     UInt16 insPt;
@@ -87,8 +88,14 @@ static Boolean PSRestoreBodySnapshot(FormType *formP, FieldType *bodyP)
         insPt = pos;
     }
     FldSetSelection(bodyP, start, end);
+    FldSetScrollPosition(bodyP, start);
     FldSetInsPtPosition(bodyP, insPt);
     InsPtEnable(true);
+    barP = (ScrollBarPtr)PSObject(formP, NoteBodyScrollBar);
+    if (barP != NULL) {
+        PSUpdateBodyScrollBar(bodyP, barP);
+        SclDrawScrollBar(barP);
+    }
     FldDrawField(bodyP);
     return true;
 }

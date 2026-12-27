@@ -241,6 +241,26 @@ class NoteFormFocusAlignmentContractTests(unittest.TestCase):
         ):
             self.assertIn(token, restore_body)
 
+    def test_noteform_restore_snapshot_restores_body_scroll_and_scrollbar(self):
+        restore = function_body(NOTEFORM, "PSRestoreBodySnapshot")
+        self.assertIn("NoteBodyScrollBar", restore)
+        self.assertIn("FldSetScrollPosition(", restore)
+        self.assertIn("PSUpdateBodyScrollBar(", restore)
+        self.assertIn("SclDrawScrollBar(", restore)
+        select = restore.find("FldSetSelection(")
+        scroll = restore.find("FldSetScrollPosition(")
+        ins_pt = restore.find("FldSetInsPtPosition(")
+        update = restore.find("PSUpdateBodyScrollBar(")
+        draw_bar = restore.find("SclDrawScrollBar(")
+        draw = restore.find("FldDrawField(")
+        for value in (select, scroll, ins_pt, update, draw_bar, draw):
+            self.assertGreaterEqual(value, 0)
+        self.assertLess(select, scroll)
+        self.assertLess(scroll, ins_pt)
+        self.assertLess(ins_pt, update)
+        self.assertLess(update, draw_bar)
+        self.assertLess(draw_bar, draw)
+
     def test_noteform_left_exit_preserves_text_and_focus(self):
         _section, _condition, block, _index = self.keydown_body_left_exit()
         body = function_body(NOTEFORM, "PSExitNoteBodyObjectFocus")
