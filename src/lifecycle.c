@@ -85,7 +85,8 @@ static Boolean PSAppHandleEvent(EventType *eventP)
     if (eventP->eType == menuCmdBarOpenEvent) {
         formID = FrmGetActiveFormID();
         if (formID == MainForm || formID == NoteForm) {
-            MenuCmdBarAddButton(menuCmdBarOnRight, BarDeleteBitmap,
+            /* Position 1 is the rightmost slot in the right-to-left API. */
+            MenuCmdBarAddButton(1, BarDeleteBitmap,
                 menuCmdBarResultMenuItem, MenuDeleteNote, NULL);
         }
         return false;
