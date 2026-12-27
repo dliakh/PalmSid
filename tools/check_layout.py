@@ -17,7 +17,13 @@ ALLOWED_OVERLAPS = {
 # guideline geometry exactly (About dialog: UI Guidelines Table 3.6).
 DIALOG_FORM_RECTS = {"AboutForm": (2, 2, 156, 156)}
 
-FORM_RE = re.compile(r"^FORM\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)")
+FORM_ATTRS = {"MODAL", "SAVEBEHIND"}
+DIALOG_BORDER = 2
+
+FORM_RE = re.compile(r"^FORM\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)(.*)$")
+BITMAP_ID_RE = re.compile(r'^BITMAP\s+ID\s+(\w+)\s+"([^"]+)"\s*$')
+FORMBITMAP_RE = re.compile(
+    r"^FORMBITMAP\s+AT\s+\(([^)]*)\)\s+BITMAP\s+(\w+)\s*$")
 OBJECT_RES = (
     ("BUTTON", re.compile(r'^BUTTON\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)')),
     ("POPUPTRIGGER", re.compile(r'^POPUPTRIGGER\s+"(?:[^"\\]|\\.)*"\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)')),
@@ -142,9 +148,50 @@ def parse_constants(header_text):
     return values
 
 
-def parse_forms(rcp_text):
+def parse_bitmaps(rcp_text):
+    bitmaps = {}
+    for raw_line in rcp_text.splitlines():
+        line = raw_line.strip()
+        match = BITMAP_ID_RE.match(line)
+        if not match:
+            continue
+        name, relative = match.groups()
+        if name in bitmaps:
+            raise SystemExit("duplicate BITMAP ID " + name)
+        bitmaps[name] = relative
+    return bitmaps
+
+
+def read_bitmap_size(path):
+    try:
+        text = Path(path).read_text(encoding="ascii")
+    except (OSError, UnicodeDecodeError) as error:
+        raise SystemExit("cannot read bitmap " + str(path) + ": " + str(error))
+    tokens = []
+    for raw_line in text.splitlines():
+        tokens.extend(raw_line.split("#", 1)[0].split())
+    if len(tokens) < 3 or tokens[0] != "P1":
+        raise SystemExit("unsupported bitmap format in " + str(path))
+    try:
+        width, height = int(tokens[1]), int(tokens[2])
+    except ValueError:
+        raise SystemExit("bad bitmap dimensions in " + str(path))
+    bits = tokens[3:]
+    if width <= 0 or height <= 0:
+        raise SystemExit("bad bitmap dimensions in " + str(path))
+    if len(bits) != width * height:
+        raise SystemExit("bitmap pixel count mismatch in " + str(path))
+    if any(bit not in ("0", "1") for bit in bits):
+        raise SystemExit("bad bitmap data in " + str(path))
+    return width, height
+
+
+def parse_forms(rcp_text, bitmap_sizes=None):
+    if bitmap_sizes is None:
+        bitmap_sizes = {}
     forms = {}
     current = None
+    in_body = False
     for raw_line in rcp_text.splitlines():
         line = raw_line.strip()
         form_match = FORM_RE.match(line)
@@ -153,22 +200,52 @@ def parse_forms(rcp_text):
             values = [int(part) for part in form_match.group(2).split()]
             if len(values) != 4:
                 raise SystemExit("bad FORM geometry for " + name)
+            attrs = set(form_match.group(3).split())
+            unknown = attrs - FORM_ATTRS
+            if unknown:
+                raise SystemExit(
+                    "unknown form attribute in " + name + ": " + ", ".join(sorted(unknown)))
             current = name
+            in_body = False
             forms[name] = {"rect": tuple(values), "objects": [], "maxchars": {},
                            "visible": {}, "nonusable": set(), "poplists": [],
-                           "rightanchored": set()}
+                           "rightanchored": set(), "attributes": attrs}
             continue
         if line == "END":
             current = None
+            in_body = False
             continue
         if current is None:
             continue
+        if line in FORM_ATTRS:
+            if in_body:
+                raise SystemExit(
+                    "form attribute after BEGIN in " + current + ": " + line)
+            forms[current]["attributes"].add(line)
+            continue
         if line == "" or line == "BEGIN" or FORM_MENUID_RE.match(line) \
                 or FORM_TITLE_RE.match(line):
+            if line == "BEGIN":
+                in_body = True
             continue
         poplist_match = POPUPLIST_RE.match(line)
         if poplist_match:
             forms[current]["poplists"].append(poplist_match.groups())
+            continue
+        bitmap_match = FORMBITMAP_RE.match(line)
+        if bitmap_match:
+            parts = [int(part) for part in bitmap_match.group(1).split()]
+            if len(parts) != 2:
+                raise SystemExit(
+                    "bad FORMBITMAP geometry in " + current + ": " + line)
+            bitmap_id = bitmap_match.group(2)
+            if bitmap_id not in bitmap_sizes:
+                raise SystemExit(
+                    "unknown FORMBITMAP id " + bitmap_id + " in " + current)
+            width, height = bitmap_sizes[bitmap_id]
+            forms[current]["objects"].append({
+                "name": bitmap_id, "kind": "FORMBITMAP",
+                "rect": (parts[0], parts[1], width, height)})
             continue
         recognized = False
         for kind, regex in OBJECT_RES:
@@ -256,10 +333,22 @@ def check_form(name, form):
     expected = DIALOG_FORM_RECTS.get(name, (0, 0, SCREEN_W, SCREEN_H))
     require((x, y, width, height) == expected,
             name + " must be exactly " + ",".join(str(part) for part in expected))
+    dialog = name in DIALOG_FORM_RECTS
+    modal = "MODAL" in form.get("attributes", set())
     for obj in form["objects"]:
         ox, oy, ow, oh = obj["rect"]
         require(ox >= 0 and oy >= 0 and ox + ow <= SCREEN_W and oy + oh <= SCREEN_H,
                 name + " object " + obj["name"] + " is outside the screen")
+        if dialog:
+            require(ox >= DIALOG_BORDER and oy >= DIALOG_BORDER
+                    and ox + ow <= width - DIALOG_BORDER
+                    and oy + oh <= height - DIALOG_BORDER,
+                    name + " object " + obj["name"]
+                    + " must stay inside the 2px dialog border")
+        if modal:
+            require(oy >= TITLE_BAND_H,
+                    name + " object " + obj["name"]
+                    + " must stay below the modal title bar")
         require(oh > 0 and (ow > 0 or obj["name"] in ("MainCategoryTrigger", "NoteCategoryTrigger")),
                 name + " object " + obj["name"] + " has an empty rectangle")
         if oy >= BOTTOM_BAR_Y:
@@ -360,7 +449,11 @@ def main():
     header_text = "\n".join(
         path.read_text() for path in sorted((root / "src").glob("*.h")))
     constants = parse_constants(header_text)
-    forms = parse_forms(rcp_text)
+    bitmap_sizes = {
+        name: read_bitmap_size(root / relative)
+        for name, relative in parse_bitmaps(rcp_text).items()
+    }
+    forms = parse_forms(rcp_text, bitmap_sizes)
     menus = parse_menus(rcp_text)
     check_menus(menus)
     for name, form in forms.items():
