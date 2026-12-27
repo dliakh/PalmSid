@@ -81,12 +81,26 @@ static Boolean PSAppHandleEvent(EventType *eventP)
 {
     FormType *formP;
     UInt16 formID;
+    UInt16 focus;
 
     if (eventP->eType == menuCmdBarOpenEvent) {
         formID = FrmGetActiveFormID();
         if (formID == MainForm || formID == NoteForm) {
-            /* Position 1 is the rightmost slot in the right-to-left API. */
-            MenuCmdBarAddButton(1, BarDeleteBitmap,
+            formP = FrmGetActiveForm();
+            if (formP != NULL &&
+                    !eventP->data.menuCmdBarOpen.preventFieldButtons) {
+                focus = FrmGetFocus(formP);
+                if (focus != noFocus &&
+                        FrmGetObjectType(formP, focus) == frmFieldObj) {
+                    /* Let the field manager add its native edit buttons
+                     * before Delete is added to their right, then suppress
+                     * its later duplicate additions during form dispatch. */
+                    FldHandleEvent(
+                        (FieldType *)FrmGetObjectPtr(formP, focus), eventP);
+                    eventP->data.menuCmdBarOpen.preventFieldButtons = true;
+                }
+            }
+            MenuCmdBarAddButton(menuCmdBarOnRight, BarDeleteBitmap,
                 menuCmdBarResultMenuItem, MenuDeleteNote, NULL);
         }
         return false;

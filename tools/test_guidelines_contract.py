@@ -166,22 +166,35 @@ class CommandToolbarContractTests(unittest.TestCase):
         self.assertIn("NoteForm", section)
         self.assertRegex(
             section,
-            r"MenuCmdBarAddButton\s*\(\s*1\s*,\s*"
+            r"MenuCmdBarAddButton\s*\(\s*menuCmdBarOnRight\s*,\s*"
             r"BarDeleteBitmap\s*,\s*menuCmdBarResultMenuItem\s*,\s*"
             r"MenuDeleteNote\s*,\s*NULL\s*\)\s*;",
-            "Delete button must be added at explicit rightmost position 1 "
-            "(MenuCmdBarAddButton right-to-left API) with BarDeleteBitmap "
-            "and the existing MenuDeleteNote action",
+            "Delete button must be added to the right of the other buttons "
+            "with BarDeleteBitmap and the existing MenuDeleteNote action",
         )
-        self.assertNotIn(
-            "menuCmdBarOnRight",
+        self.assertNotRegex(
             section,
-            "menuCmdBarOnRight appeared leftmost on the Tungsten E; use "
-            "explicit rightmost position 1",
+            r"MenuCmdBarAddButton\s*\(\s*1\s*,",
+            "adding Delete at position 1 before the field manager buttons "
+            "left it leftmost on the Tungsten E",
+        )
+        self.assertIn("FldHandleEvent(", section)
+        self.assertIn("FrmGetFocus(", section)
+        self.assertIn("FrmGetObjectType(", section)
+        self.assertIn("frmFieldObj", section)
+        self.assertIn("FrmGetObjectPtr(", section)
+        self.assertRegex(
+            section,
+            r"FldHandleEvent\s*\([^;]*\)\s*;[\s\S]*?"
+            r"eventP->data\.menuCmdBarOpen\.preventFieldButtons\s*=\s*true"
+            r"\s*;[\s\S]*?"
+            r"MenuCmdBarAddButton\s*\(\s*menuCmdBarOnRight\s*,",
+            "the focused field must add its native edit buttons before "
+            "Delete is added to their right; suppress duplicate field "
+            "button additions during form dispatch",
         )
         self.assertRegex(section, r"return\s+false\s*;")
         self.assertNotIn("return true", section)
-        self.assertNotRegex(section, r"preventFieldButtons\s*=\s*true")
         self.assertIn("case MenuDeleteNote:", body)
         self.assertIn("PSDeleteCurrent()", body)
         self.assertIn("PSDeleteListSelection()", body)
