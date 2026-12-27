@@ -64,7 +64,7 @@ Catches:  state and PDB diverging after a sync; both-sides-changed sync
           no-change sync rewriting the PDB or losing state/body consistency.
 Produces: sync/test_sync.py
 Branch:   feat/5-way-focus-alignment
-Landed:
+Landed:   2026-12-27 05def1b (drop a state transition; negate a condition x3; flip a comparison)
 
 The five module-level `test_*` functions at the bottom of `sync/test_sync.py`
 are never collected by `unittest` (they also reference an undefined `self` and
