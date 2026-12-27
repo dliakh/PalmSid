@@ -249,22 +249,72 @@ class AboutDialogContractTests(unittest.TestCase):
         self.assertIsNotNone(match, "no PULLDOWN %r" % name)
         return match.group(1)
 
-    def test_about_dialog_follows_the_standard_geometry(self):
+    def about_form(self):
         text = rcp_text()
         match = re.search(
             r"FORM\s+ID\s+AboutForm\s+AT\s+\(([^)]*)\)(.*?)\nEND", text, re.S)
         self.assertIsNotNone(match, "no AboutForm found")
-        self.assertEqual([int(part) for part in match.group(1).split()],
-                         [2, 2, 156, 156],
+        return [int(part) for part in match.group(1).split()], match.group(2)
+
+    def test_about_dialog_follows_the_standard_geometry(self):
+        geometry, body = self.about_form()
+        self.assertEqual(geometry, [2, 2, 156, 156],
                          "About dialog must be 156x156 at (2,2) "
                          "(UI Guidelines Table 3.6)")
-        body = match.group(2)
+        self.assertRegex(body, r"(?m)^\s*MODAL\s*$",
+                         "AboutForm must be MODAL so Palm OS draws the "
+                         "native modal title bar and frame")
         self.assertIn('TITLE "About PalmSid"', body)
-        self.assertRegex(body, r'BUTTON\s+"OK"\s+ID\s+\w+',
-                         "About dialog needs an OK button")
+        self.assertRegex(
+            body,
+            r'BUTTON\s+"OK"\s+ID\s+AboutOkButton\s+AT\s+\(51 136 54 13\)',
+            "About dialog must keep a single centered OK button at "
+            "(51 136 54 13)")
         self.assertNotIn("Cancel", body,
                          "About dialog must not have a Cancel button "
                          "(UI Guidelines: About Dialogs)")
+
+    def test_about_dialog_embeds_centered_monochrome_badge(self):
+        _, body = self.about_form()
+        badge = re.search(
+            r"FORMBITMAP\s+AT\s+\((\d+)\s+(\d+)\)\s+BITMAP\s+(\w+)",
+            body)
+        self.assertIsNotNone(
+            badge, "AboutForm must embed the product badge form bitmap")
+        x, y, bitmap_id = (int(badge.group(1)), int(badge.group(2)),
+                           badge.group(3))
+        self.assertEqual(bitmap_id, "AboutBadgeBitmap")
+        self.assertRegex(
+            rcp_text(),
+            r'BITMAP\s+ID\s+AboutBadgeBitmap\s+'
+            r'"resources/icons/icon_lg_1bpp\.pbm"',
+            "AboutBadgeBitmap must reuse the 1-bit gem-in-circle badge")
+        width, height, _ = read_pbm(ICON_DIR / "icon_lg_1bpp.pbm")
+        self.assertEqual((width, height), (22, 22))
+        self.assertEqual((x, y), (67, 18),
+                         "badge must be centered below the modal title bar")
+        self.assertEqual(x + width // 2, 156 // 2)
+        self.assertGreaterEqual(x, 2)
+        self.assertGreaterEqual(y, 16)
+        self.assertLessEqual(x + width, 154)
+        self.assertLessEqual(y + height, 154)
+        expected_fields = {
+            "AboutVersionField": (8, 44, 140, 12),
+            "AboutCopyrightField": (8, 60, 140, 24),
+            "AboutSupportField": (8, 92, 140, 24),
+        }
+        for name, expected in expected_fields.items():
+            match = re.search(
+                r"FIELD\s+ID\s+%s\s+AT\s+\(([^)]*)\)" % name, body)
+            self.assertIsNotNone(match, "missing field %s" % name)
+            rect = tuple(int(part) for part in match.group(1).split())
+            self.assertEqual(rect, expected)
+            fx, fy, fw, fh = rect
+            self.assertGreaterEqual(fx, 2)
+            self.assertGreaterEqual(fy, 16,
+                                    "%s must stay below the modal title bar" % name)
+            self.assertLessEqual(fx + fw, 154)
+            self.assertLessEqual(fy + fh, 154)
 
     def test_about_command_lives_in_the_options_menu(self):
         options = self.pulldown_body("Options")
