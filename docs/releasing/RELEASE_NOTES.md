@@ -1,10 +1,12 @@
-# PalmSid v0.6.0 Release Notes
+# PalmSid v0.6.1 Release Notes
 
-PalmSid v0.6.0 is a device app and sync-package release for Palm OS 3.5+
+PalmSid v0.6.1 is the published v0.6-series release for Palm OS 3.5+
 devices. It includes the completed Palm OS guidelines audit work, app-state
 persistence across app switches, New Link selection wrapping, Launcher icon
 refresh, Global Find fixes, link-cursor improvements, and command-toolbar
-navigation.
+navigation, plus an SDK 3.5 toolchain build fix required by the release
+pipeline. (The v0.6.0 tag workflow failed before publication because the
+SDK 3.5 `PrefSetAppPreferences` prototype takes a non-const pointer.)
 
 ## Highlights
 
@@ -26,10 +28,10 @@ navigation.
   as wheel/sdist release assets. No PDB schema or sync behavior changed in
   this release.
 
-## Known issues deliberately deferred from v0.6.0
+## Known issues deliberately deferred from the v0.6 series
 
 These issues are known at release time and are intentionally not fixed in
-`v0.6.0`. They are tracked in
+`v0.6.1`. They are tracked in
 [`docs/plans/2026-12-26-post-v0.6-backlog.md`](../plans/2026-12-26-post-v0.6-backlog.md):
 
 1. **About dialog icon:** the standard About dialog has no product icon.
@@ -39,9 +41,9 @@ These issues are known at release time and are intentionally not fixed in
    mode on the note screen and note list; native look-and-feel alignment is
    planned for a future milestone.
 4. **Sync observation — empty-note edit conflict/wipe:** observed during
-   testing and needs reproduction; sync behavior is unchanged in v0.6.0.
+   testing and needs reproduction; sync behavior is unchanged in v0.6.1.
 5. **Sync observation — colon-title slug/`_2` behavior:** observed during
-   testing and needs reproduction; sync behavior is unchanged in v0.6.0.
+   testing and needs reproduction; sync behavior is unchanged in v0.6.1.
 6. **Insert Link / Link dialog Center activation:** Up/Down selection and
    tapping Insert/Open work, but pressing Center on the focused list does not
    yet activate Insert/Open (the modal focus model will be aligned with the

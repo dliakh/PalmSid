@@ -2,6 +2,12 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.6.1] - 2026-12-27
+
+### Fixed
+- SDK 3.5 toolchain compatibility: cast the const app-preference structs when calling `PrefSetAppPreferences`, whose SDK 3.5 prototype takes a non-const pointer. This fixes the tag-triggered Docker build failure before publication; the feature set is the same as the v0.6.0 candidate.
+- Known issues deliberately deferred from the v0.6 series remain listed in `docs/releasing/RELEASE_NOTES.md`.
+
 ## [0.6.0] - 2026-12-26
 
 ### Added
