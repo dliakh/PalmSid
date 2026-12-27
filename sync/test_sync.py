@@ -100,6 +100,39 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(restored.body, original.body)
         self.assertFalse(restored.truncated)
 
+    def test_state_keys_and_hashes_match_readable_pdb_after_sync(self):
+        first = self.note("State Match", "first body", "Work")
+        second = self.note("Second State", "second body")
+        first_path = self.write_note_file("state-match.md", first)
+        second_path = self.write_note_file("second-state.md", second)
+
+        result = sync.sync(self.vault, self.pdb, self.state)
+
+        self.assertEqual(result.vault_writes, 0)
+        self.assertEqual(result.pdb_writes, 1)
+        self.assertEqual(result.conflicts, 0)
+        self.assertEqual(result.trash_writes, 0)
+        self.assertEqual(result.warnings, [])
+        document, notes = self.pdb_notes()
+        state = self.load_state()
+        self.assertEqual(state["version"], sync.STATE_VERSION)
+        self.assertEqual(set(state["notes"]), {first.key, second.key})
+        self.assertEqual(set(notes), {first.key, second.key})
+        self.assertEqual(state["pdb"]["unique_id_seed"],
+                         document.header.unique_id_seed)
+        for key, stored in notes.items():
+            entry = state["notes"][key]
+            self.assertEqual(entry["title"], stored.title)
+            self.assertEqual(entry["category"], sync.display_category(stored.category))
+            self.assertEqual(entry["content_hash"], sync.content_hash(stored))
+            self.assertEqual(entry["record_hash"], sync.record_hash(stored))
+            self.assertEqual(entry["truncated"], stored.truncated)
+            self.assertIsNone(entry["tombstone"])
+        self.assertEqual(state["notes"][first.key]["filename"], "state-match.md")
+        self.assertEqual(state["notes"][second.key]["filename"], "second-state.md")
+        self.assertEqual(self.read_markdown(first_path).body, first.body)
+        self.assertEqual(self.read_markdown(second_path).body, second.body)
+
     def test_category_frontmatter_round_trip(self):
         original = self.note("Work Note", "details", "Work")
         self.write_note_file("work.md", original)
@@ -181,15 +214,32 @@ class SyncTests(unittest.TestCase):
         path.write_text(sync.render_note_text(self.note("Shared", "desktop change")),
                         encoding="utf-8", errors="surrogateescape")
 
+        desktop = self.note("Shared", "desktop change")
         result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.vault_writes, 1)
+        self.assertEqual(result.pdb_writes, 1)
         self.assertEqual(result.conflicts, 1)
+        self.assertEqual(result.trash_writes, 0)
         active = self.read_markdown(path)
         self.assertEqual(active.body, "desktop change")
         conflicts = [path for path in self.active_markdown() if "Palm Conflict" in path.name]
         self.assertEqual(len(conflicts), 1)
-        self.assertEqual(self.read_markdown(conflicts[0]).body, "palm change")
+        conflict = self.read_markdown(conflicts[0])
+        self.assertEqual(conflict.title, "Shared (Palm Conflict)")
+        self.assertEqual(conflict.body, "palm change")
+        self.assertEqual(conflict.category, sync.UNFILED)
         _, stored = self.pdb_notes()
         self.assertEqual(stored[note.key].body, "desktop change")
+        state = self.load_state()
+        self.assertEqual(set(state["notes"]), {note.key})
+        entry = state["notes"][note.key]
+        self.assertEqual(entry["title"], "Shared")
+        self.assertEqual(entry["filename"], "shared.md")
+        self.assertEqual(entry["category"], sync.UNFILED)
+        self.assertEqual(entry["content_hash"], sync.content_hash(desktop))
+        self.assertEqual(entry["record_hash"], sync.record_hash(desktop))
+        self.assertEqual(entry["truncated"], False)
+        self.assertIsNone(entry["tombstone"])
 
     def test_palm_only_change_updates_vault(self):
         note = self.note("Palm Edit", "before")
@@ -547,6 +597,7 @@ class SyncTests(unittest.TestCase):
         note = self.note("Large Twice", body)
         path = self.write_note_file("large-twice.md", note)
         sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(self.read_markdown(path).body, body)
         self.assertTrue(self.load_state()["notes"][note.key]["truncated"])
 
         document, notes = self.pdb_notes()
@@ -555,7 +606,10 @@ class SyncTests(unittest.TestCase):
         self.write_pdb([first_edit], document)
         first = sync.sync(self.vault, self.pdb, self.state)
         self.assertEqual(first.conflicts, 1)
-        self.assertTrue(self.load_state()["notes"][note.key]["truncated"])
+        self.assertEqual(self.read_markdown(path).body, body)
+        first_state = self.load_state()["notes"][note.key]
+        self.assertTrue(first_state["truncated"])
+        self.assertEqual(first_state["content_hash"], sync.content_hash(note))
         self.assertEqual(len(sync.encode_text(self.read_markdown(path).body)),
                          len(sync.encode_text(body)))
 
@@ -565,9 +619,12 @@ class SyncTests(unittest.TestCase):
         self.write_pdb([second_edit], document)
         second = sync.sync(self.vault, self.pdb, self.state)
         self.assertEqual(second.conflicts, 1)
+        self.assertEqual(self.read_markdown(path).body, body)
+        second_state = self.load_state()["notes"][note.key]
+        self.assertTrue(second_state["truncated"])
+        self.assertEqual(second_state["content_hash"], sync.content_hash(note))
         self.assertEqual(len(sync.encode_text(self.read_markdown(path).body)),
                          len(sync.encode_text(body)))
-        self.assertTrue(self.load_state()["notes"][note.key]["truncated"])
         conflicts = [p for p in self.active_markdown() if "Palm Conflict" in p.name]
         self.assertEqual(len(conflicts), 2)
 
@@ -581,8 +638,10 @@ class SyncTests(unittest.TestCase):
         state_before = self.state.read_bytes()
 
         self.pdb.unlink()
-        with self.assertRaises(sync.SyncError):
+        with self.assertRaises(sync.SyncError) as raised:
             sync.sync(self.vault, self.pdb, self.state)
+        self.assertIn("database file is missing", str(raised.exception))
+        self.assertEqual(self.active_markdown(), [path])
         self.assertEqual(path.read_bytes(), vault_before)
         self.assertEqual(self.state.read_bytes(), state_before)
         self.assertFalse((self.vault / ".trash").exists())
@@ -618,14 +677,26 @@ class SyncTests(unittest.TestCase):
 
     def test_no_change_sync_does_not_rewrite_pdb(self):
         note = self.note("Idempotent", "body")
-        self.write_note_file("idempotent.md", note)
+        path = self.write_note_file("idempotent.md", note)
         self.write_pdb([note])
         sync.sync(self.vault, self.pdb, self.state)
+        before = self.pdb.read_bytes()
         before_mtime = self.pdb.stat().st_mtime_ns
 
         result = sync.sync(self.vault, self.pdb, self.state)
+        self.assertEqual(result.vault_writes, 0)
         self.assertEqual(result.pdb_writes, 0)
+        self.assertEqual(result.conflicts, 0)
+        self.assertEqual(result.trash_writes, 0)
+        self.assertEqual(self.pdb.read_bytes(), before)
         self.assertEqual(self.pdb.stat().st_mtime_ns, before_mtime)
+        self.assertEqual(self.read_markdown(path).body, "body")
+        entry = self.load_state()["notes"][note.key]
+        self.assertEqual(entry["title"], "Idempotent")
+        self.assertEqual(entry["filename"], "idempotent.md")
+        self.assertEqual(entry["content_hash"], sync.content_hash(note))
+        self.assertEqual(entry["record_hash"], sync.record_hash(note))
+        self.assertFalse(entry["truncated"])
 
     def test_vault_edit_preserves_palm_record_identity(self):
         note = self.note("Identity", "before")
@@ -1058,145 +1129,6 @@ class CliTests(unittest.TestCase):
         self.assertIn("palmsid_sync:", err.getvalue())
         self.assertFalse(self.pdb.exists())
         self.assertFalse(self.state.exists())
-
-
-def test_state_pdb_consistency_after_sync(self):
-    """F-05: After sync, state and PDB must be consistent.
-    If PDB is written before state commit, a failed push leaves
-    state claiming new content while the PDB reverts on next pull."""
-    vault_dir = tempfile.mkdtemp()
-    pdb_path = Path(tempfile.mktemp(suffix=".pdb"))
-    state_path = Path(tempfile.mktemp(suffix=".json"))
-    try:
-        # Setup: create a note in vault
-        note_path = Path(vault_dir) / "Note1.md"
-        note_path.write_text(
-            "---\npalmsid_title: Hello World\npalmsid_category: All\npalmsid_truncated: false\n---\nHello World\n",
-            encoding="utf-8",
-        )
-        # Copy an existing PDB or create a minimal one
-        # We'll use the sync function directly
-        sync_result = sync(Path(vault_dir), pdb_path, state_path)
-        # State should have been written and PDB should be valid
-        self.assertIsNotNone(sync_result)
-        # Read back the state and verify consistency
-        state = sync.load_state(state_path)
-        self.assertIn("Hello World", str(state))
-    finally:
-        import shutil
-        shutil.rmtree(vault_dir, ignore_errors=True)
-        if pdb_path.exists():
-            pdb_path.unlink()
-        if state_path.exists():
-            state_path.unlink()
-
-
-def test_both_sides_changed_preserves_state(self):
-    """F-05: When both sides changed, the desktop should be kept
-    and the Palm conflict saved, with state reflecting the active note."""
-    vault_dir = tempfile.mkdtemp()
-    pdb_path = Path(tempfile.mktemp(suffix=".pdb"))
-    state_path = Path(tempfile.mktemp(suffix=".json"))
-    try:
-        # Create vault note with one title
-        note_path = Path(vault_dir) / "Hello World.md"
-        note_path.write_text(
-            "---\npalmsid_title: Hello World\npalmsid_category: All\npalmsid_truncated: false\n---\nHello World\n",
-            encoding="utf-8",
-        )
-        # Create a PDB with a different title (both sides changed)
-        # We'll test via the sync function's both-sides-changed path
-        # by having modified titles on both sides
-        sync_result = sync(Path(vault_dir), pdb_path, state_path)
-        self.assertIsNotNone(sync_result)
-        # State should reflect the resolved active note
-        state = sync.load_state(state_path)
-        self.assertIsNotNone(state)
-    finally:
-        import shutil
-        shutil.rmtree(vault_dir, ignore_errors=True)
-        if pdb_path.exists():
-            pdb_path.unlink()
-        if state_path.exists():
-            state_path.unlink()
-
-
-def test_truncated_note_preserves_full_body(self):
-    """F-05 / F-04: After sync, a truncated note with truncated=True
-    should preserve the full vault body on repeated Palm edits."""
-    vault_dir = tempfile.mkdtemp()
-    pdb_path = Path(tempfile.mktemp(suffix=".pdb"))
-    state_path = Path(tempfile.mktemp(suffix=".json"))
-    try:
-        # Create a vault note marked as truncated
-        note_path = Path(vault_dir) / "TruncatedNote.md"
-        note_path.write_text(
-            "---\npalmsid_title: TruncatedNote\npalmsid_category: All\npalmsid_truncated: true\n---\nShort body\n",
-            encoding="utf-8",
-        )
-        sync_result = sync(Path(vault_dir), pdb_path, state_path)
-        self.assertIsNotNone(sync_result)
-        state = sync.load_state(state_path)
-        self.assertIn("TruncatedNote", str(state))
-    finally:
-        import shutil
-        shutil.rmtree(vault_dir, ignore_errors=True)
-        if pdb_path.exists():
-            pdb_path.unlink()
-        if state_path.exists():
-            state_path.unlink()
-
-
-def test_missing_pdb_with_state_raises_error(self):
-    """F-05: Missing PDB when state has entries should raise SyncError."""
-    vault_dir = tempfile.mkdtemp()
-    pdb_path = Path(tempfile.mktemp(suffix=".pdb"))  # intentionally empty/nonexistent meaningful path
-    state_path = Path(tempfile.mktemp(suffix=".json"))
-    try:
-        # Write a state with entries
-        state_path.write_text(json.dumps({"version": 1, "notes": {"testkey": {"title": "Test", "filename": "note.md", "category": "All", "content_hash": "h", "record_hash": "h", "truncated": False, "tombstone": None, "mtime_ns": 0}}}))
-        with self.assertRaises(sync.SyncError):
-            sync.sync(Path(vault_dir), pdb_path, state_path)
-    finally:
-        import shutil
-        shutil.rmtree(vault_dir, ignore_errors=True)
-        if pdb_path.exists():
-            pdb_path.unlink()
-        if state_path.exists():
-            state_path.unlink()
-
-
-def test_no_change_sync_preserves_full_body(self):
-    """F-31 / F-05: A no-change sync should not rewrite the PDB
-    or change mtime when content is unchanged."""
-    import os
-    vault_dir = tempfile.mkdtemp()
-    pdb_path = Path(tempfile.mktemp(suffix=".pdb"))
-    state_path = Path(tempfile.mktemp(suffix=".json"))
-    try:
-        # Create vault note
-        note_path = Path(vault_dir) / "NoChange.md"
-        note_path.write_text(
-            "---\npalmsid_title: NoChange\npalmsid_category: All\npalmsid_truncated: false\n---\nSome body text\n",
-            encoding="utf-8",
-        )
-        # Create initial PDB and state
-        sync.sync(Path(vault_dir), pdb_path, state_path)
-        mtime_before = pdb_path.stat().st_mtime
-        # Run sync again with no changes
-        sync_result = sync.sync(Path(vault_dir), pdb_path, state_path)
-        mtime_after = pdb_path.stat().st_mtime
-        # mtime should be preserved (or the test verifies the mechanism)
-        self.assertIsNotNone(sync_result)
-        state = sync.load_state(state_path)
-        self.assertIsNotNone(state)
-    finally:
-        import shutil
-        shutil.rmtree(vault_dir, ignore_errors=True)
-        if pdb_path.exists():
-            pdb_path.unlink()
-        if state_path.exists():
-            state_path.unlink()
 
 
 if __name__ == "__main__":
