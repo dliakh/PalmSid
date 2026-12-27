@@ -11,6 +11,7 @@
 #include "engine.h"
 #include "linkcursor.h"
 #include "navstate.h"
+#include "modallist.h"
 #include "resource_ids.h"
 
 static PSLinkCursor sLinkCursor;
@@ -467,6 +468,7 @@ void PSInsertLinkMenu(void)
     LstSetListChoices(listP, choices, (Int16)count);
     LstSetSelection(listP, 0);
     LstSetTopItem(listP, 0);
+    PSModalListDialogSetup(dialogP);
     button = FrmDoDialog(dialogP);
     selection = LstGetSelection(listP);
     FrmDeleteForm(dialogP);
@@ -595,6 +597,7 @@ static void PSHandleLinkButton(void)
     LstSetListChoices(listP, gLinkChoices, (Int16)gLinkCount);
     LstSetSelection(listP, 0);
     LstSetTopItem(listP, 0);
+    PSModalListDialogSetup(formP);
     button = FrmDoDialog(formP);
     selection = LstGetSelection(listP);
     FrmDeleteForm(formP);
