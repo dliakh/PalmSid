@@ -232,7 +232,7 @@ NAVIGATION ID NoteForm
   END
 
 NAVIGATION ID LinkForm
-  INITIALSTATE kFrmNavHeaderFlagsObjectFocusStartState
+  INITIALSTATE kFrmNavHeaderFlagsAppFocusStartState
   INITIALOBJECTID LinkList
   NAVIGATIONMAP
     ROW LinkList
@@ -240,7 +240,7 @@ NAVIGATION ID LinkForm
   END
 
 NAVIGATION ID InsertLinkForm
-  INITIALSTATE kFrmNavHeaderFlagsObjectFocusStartState
+  INITIALSTATE kFrmNavHeaderFlagsAppFocusStartState
   INITIALOBJECTID InsertLinkList
   NAVIGATIONMAP
     ROW InsertLinkList
