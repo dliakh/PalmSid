@@ -38,6 +38,29 @@ def function_body(path, name):
     raise AssertionError("unterminated function %s in %s" % (name, path.name))
 
 
+def all_function_bodies(path):
+    text = strip_comments(path.read_text(encoding="utf-8"))
+    pattern = (
+        r"(?:^|\n)\s*(?:static\s+)?[A-Za-z_][A-Za-z0-9_ \t*]*\b"
+        r"([A-Za-z_][A-Za-z0-9_]*)\s*\([^;{]*\)\s*\{"
+    )
+    bodies = {}
+    for match in re.finditer(pattern, text):
+        start = match.end() - 1
+        depth = 0
+        for index in range(start, len(text)):
+            if text[index] == "{":
+                depth += 1
+            elif text[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    bodies.setdefault(match.group(1), []).append(
+                        text[start : index + 1]
+                    )
+                    break
+    return bodies
+
+
 class NavFocusContractTests(unittest.TestCase):
     def test_navfocus_header_declares_supported_and_take_focus(self):
         text = NAVFOCUS_H.read_text(encoding="utf-8")
@@ -85,6 +108,111 @@ class NavFocusContractTests(unittest.TestCase):
             self.assertIn(token, helper)
         self.assertLess(helper.find("FrmSetFocus"),
                         helper.find("FrmDispatchEvent"))
+
+    def test_release_focus_header_declares_helper(self):
+        text = NAVFOCUS_H.read_text(encoding="utf-8")
+        self.assertRegex(
+            text,
+            r"\bBoolean\s+PSNavReleaseFocus\s*\(\s*FormType\s*\*\s*formP\s*,"
+            r"\s*UInt16\s+objectID\s*\)\s*;",
+        )
+
+    def test_release_focus_uses_selector_traps_and_is_best_effort(self):
+        text = strip_comments(NAVFOCUS.read_text(encoding="utf-8"))
+        for selector, value in (
+            ("PS_NAV_SEL_FRM_GET_NAV_STATE", "0x5"),
+            ("PS_NAV_SEL_FRM_SET_NAV_STATE", "0x6"),
+            ("PS_NAV_SEL_FRM_REMOVE_FOCUS_RING", "0x8"),
+        ):
+            self.assertRegex(
+                text,
+                r"#\s*define\s+" + selector + r"\s+" + value + r"\b",
+            )
+        for raw_name, selector in (
+            ("PSNavFrmGetNavStateRaw", "PS_NAV_SEL_FRM_GET_NAV_STATE"),
+            ("PSNavFrmSetNavStateRaw", "PS_NAV_SEL_FRM_SET_NAV_STATE"),
+            ("PSNavFrmRemoveFocusRingRaw", "PS_NAV_SEL_FRM_REMOVE_FOCUS_RING"),
+        ):
+            self.assertRegex(
+                text,
+                raw_name + r"[\s\S]{0,200}?PS_NAV_TRAP\(\s*"
+                + selector + r"\s*,\s*PS_NAV_TRAP_FRM_VECTOR\s*\)",
+            )
+        for token in (
+            "PS_NAV_STATE_OBJECT_FOCUS",
+            "0x00000002UL",
+            "frmObjectFocusLostEvent",
+            "errNone",
+            "PS_NAV_API_FRM",
+        ):
+            self.assertIn(token, text)
+
+        body = function_body(NAVFOCUS, "PSNavReleaseFocus")
+        self.assertIn("formP == NULL", body)
+        self.assertIn("objectID == 0", body)
+        self.assertIn("PS_NAV_API_NONE", body)
+        frm = body.find("if (api == PS_NAV_API_FRM)")
+        get = body.find("PSNavFrmGetNavStateRaw(")
+        err = body.find("== errNone")
+        set_call = body.find("PSNavFrmSetNavStateRaw(")
+        remove = body.find("PSNavFrmRemoveFocusRingRaw(")
+        send = body.find("PSNavSendFocusLostEvent(")
+        ret_true = body.rfind("return true")
+        self.assertGreaterEqual(frm, 0)
+        self.assertGreater(get, frm)
+        self.assertGreater(err, get)
+        self.assertLess(err, set_call)
+        self.assertGreater(set_call, get)
+        self.assertGreater(remove, set_call)
+        self.assertGreater(send, remove)
+        self.assertGreater(ret_true, send)
+
+    def test_release_focus_never_uses_frm_traps_outside_frm_backend(self):
+        body = function_body(NAVFOCUS, "PSNavReleaseFocus")
+        frm = body.find("if (api == PS_NAV_API_FRM)")
+        send = body.find("PSNavSendFocusLostEvent(")
+        self.assertGreaterEqual(frm, 0)
+        self.assertGreater(send, frm)
+        for raw_call in (
+            "PSNavFrmGetNavStateRaw(",
+            "PSNavFrmSetNavStateRaw(",
+            "PSNavFrmRemoveFocusRingRaw(",
+        ):
+            positions = [
+                match.start()
+                for match in re.finditer(re.escape(raw_call), body)
+            ]
+            self.assertTrue(positions, raw_call)
+            for position in positions:
+                self.assertGreater(position, frm, raw_call)
+                self.assertLess(position, send, raw_call)
+        for name, bodies in all_function_bodies(NAVFOCUS).items():
+            if name == "PSNavReleaseFocus":
+                continue
+            for other_body in bodies:
+                for raw_call in (
+                    "PSNavFrmGetNavStateRaw(",
+                    "PSNavFrmSetNavStateRaw(",
+                    "PSNavFrmRemoveFocusRingRaw(",
+                ):
+                    self.assertNotIn(raw_call, other_body, name)
+
+    def test_synthetic_focus_lost_event_mirrors_take_event(self):
+        helper = function_body(NAVFOCUS, "PSNavSendFocusLostEvent")
+        for token in (
+            "frmObjectFocusLostEvent",
+            "FrmGetFormId",
+            "FrmDispatchEvent",
+            "objectID",
+            "FrmGetFocus",
+            "FrmSetFocus",
+            "noFocus",
+        ):
+            self.assertIn(token, helper)
+        self.assertLess(
+            helper.find("FrmSetFocus"),
+            helper.find("FrmDispatchEvent"),
+        )
 
     def test_forms_hand_off_object_focus_on_center_in_app_focus(self):
         for path, object_id in (

@@ -22,5 +22,6 @@ typedef struct PSNavFocusEventTag {
 
 Boolean PSNavFocusSupported(void);
 Boolean PSNavFocusObject(FormType *formP, UInt16 objectID);
+Boolean PSNavReleaseFocus(FormType *formP, UInt16 objectID);
 
 #endif

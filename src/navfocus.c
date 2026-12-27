@@ -3,9 +3,13 @@
 
 /* Selector traps for the palmOne / ACCESS 5-way navigation APIs. */
 #define PS_NAV_TRAP_FRM_VECTOR 0xA46F
+#define PS_NAV_SEL_FRM_GET_NAV_STATE 0x5
+#define PS_NAV_SEL_FRM_SET_NAV_STATE 0x6
+#define PS_NAV_SEL_FRM_REMOVE_FOCUS_RING 0x8
 #define PS_NAV_SEL_FRM_OBJECT_TAKE_FOCUS 0xA
 #define PS_NAV_TRAP_HS_VECTOR 0xA349
 #define PS_NAV_SEL_HS_OBJECT_TAKE_FOCUS 0xB7
+#define PS_NAV_STATE_OBJECT_FOCUS 0x00000002UL
 
 #define PS_NAV_FTR_HS_CREATOR 'hsEx'
 #define PS_NAV_FTR_HS_NAVIGATION 14
@@ -35,6 +39,16 @@ extern void PSNavHsObjectTakeFocusRaw(const FormType *formP, UInt16 objectID)
 
 extern void PSNavFrmObjectTakeFocusRaw(const FormType *formP, UInt16 objectID)
     PS_NAV_TRAP(PS_NAV_SEL_FRM_OBJECT_TAKE_FOCUS, PS_NAV_TRAP_FRM_VECTOR);
+
+/* Best-effort FrmNav state/ring traps; only called through PS_NAV_API_FRM. */
+extern Err PSNavFrmGetNavStateRaw(const FormType *formP, UInt32 *stateFlagsP)
+    PS_NAV_TRAP(PS_NAV_SEL_FRM_GET_NAV_STATE, PS_NAV_TRAP_FRM_VECTOR);
+
+extern Err PSNavFrmSetNavStateRaw(FormType *formP, UInt32 stateFlags)
+    PS_NAV_TRAP(PS_NAV_SEL_FRM_SET_NAV_STATE, PS_NAV_TRAP_FRM_VECTOR);
+
+extern Err PSNavFrmRemoveFocusRingRaw(FormType *formP)
+    PS_NAV_TRAP(PS_NAV_SEL_FRM_REMOVE_FOCUS_RING, PS_NAV_TRAP_FRM_VECTOR);
 
 static UInt16 PSNavDetectApi(void)
 {
@@ -74,6 +88,23 @@ static void PSNavSendFocusTakeEvent(FormType *formP, UInt16 objectID)
     FrmDispatchEvent(&event);
 }
 
+static void PSNavSendFocusLostEvent(FormType *formP, UInt16 objectID)
+{
+    EventType event;
+    UInt16 index;
+
+    index = FrmGetObjectIndex(formP, objectID);
+    if (index != noFocus && FrmGetFocus(formP) == index) {
+        FrmSetFocus(formP, noFocus);
+    }
+    MemSet(&event, sizeof(EventType), 0);
+    event.eType = frmObjectFocusLostEvent;
+    PSNavFocusEvent(&event)->formID = FrmGetFormId(formP);
+    PSNavFocusEvent(&event)->objectID = objectID;
+    PSNavFocusEvent(&event)->dispatchHint = 0;
+    FrmDispatchEvent(&event);
+}
+
 Boolean PSNavFocusSupported(void)
 {
     return (Boolean)(PSNavDetectApi() != PS_NAV_API_NONE);
@@ -100,4 +131,27 @@ Boolean PSNavFocusObject(FormType *formP, UInt16 objectID)
         return true;
     }
     return false;
+}
+
+Boolean PSNavReleaseFocus(FormType *formP, UInt16 objectID)
+{
+    UInt16 api;
+    UInt32 stateFlags;
+
+    if (formP == NULL || objectID == 0) {
+        return false;
+    }
+    api = PSNavDetectApi();
+    if (api == PS_NAV_API_NONE) {
+        return false;
+    }
+    if (api == PS_NAV_API_FRM) {
+        if (PSNavFrmGetNavStateRaw(formP, &stateFlags) == errNone) {
+            stateFlags &= ~PS_NAV_STATE_OBJECT_FOCUS;
+            (void)PSNavFrmSetNavStateRaw(formP, stateFlags);
+        }
+        (void)PSNavFrmRemoveFocusRingRaw(formP);
+    }
+    PSNavSendFocusLostEvent(formP, objectID);
+    return true;
 }
