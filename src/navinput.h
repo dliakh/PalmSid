@@ -14,5 +14,6 @@ typedef enum {
 
 PSNavKey PSNavDecodeKey(UInt16 chr, UInt16 keyCode, UInt16 modifiers);
 Boolean PSNavIsNavEvent(UInt16 chr, UInt16 keyCode, UInt16 modifiers);
+Boolean PSNavIsRepeat(UInt16 modifiers);
 
 #endif

@@ -2,9 +2,10 @@
 #include "modallist.h"
 #include "navfocus.h"
 #include "navinput.h"
+#include "listnav.h"
 #include "uihelp.h"
 
-static UInt16 sFocusedObject = 0;
+static Boolean sSelectionMode = false;
 
 static Boolean PSModalListIDs(UInt16 formID, UInt16 *listIDP,
     UInt16 *acceptIDP, UInt16 *cancelIDP)
@@ -35,6 +36,24 @@ static void PSModalListDraw(FormType *formP, UInt16 listID)
     }
 }
 
+static void PSModalListPage(FormType *formP, UInt16 listID, Boolean downward)
+{
+    ListType *listP;
+    Int16 count;
+    Int16 visible;
+    Int16 top;
+
+    listP = (ListType *)PSObject(formP, listID);
+    if (listP == NULL) {
+        return;
+    }
+    count = LstGetNumberOfItems(listP);
+    visible = LstGetVisibleItems(listP);
+    top = LstGetTopItem(listP);
+    LstSetTopItem(listP, PSListNavPageTop(top, count, visible, downward));
+    LstDrawList(listP);
+}
+
 static void PSModalListStep(FormType *formP, UInt16 listID, Int16 delta)
 {
     ListType *listP;
@@ -46,19 +65,10 @@ static void PSModalListStep(FormType *formP, UInt16 listID, Int16 delta)
         return;
     }
     count = LstGetNumberOfItems(listP);
-    if (count <= 0) {
-        return;
-    }
     selection = LstGetSelection(listP);
+    selection = PSListNavStepSelection(selection, delta, count);
     if (selection < 0) {
-        selection = 0;
-    }
-    selection = (Int16)(selection + delta);
-    if (selection < 0) {
-        selection = 0;
-    }
-    if (selection >= count) {
-        selection = (Int16)(count - 1);
+        return;
     }
     LstSetSelection(listP, selection);
     LstMakeItemVisible(listP, selection);
@@ -67,32 +77,60 @@ static void PSModalListStep(FormType *formP, UInt16 listID, Int16 delta)
 
 static void PSModalListFocus(FormType *formP, UInt16 objectID)
 {
-    sFocusedObject = objectID;
     if (PSNavFocusSupported()) {
         PSNavFocusObject(formP, objectID);
     }
 }
 
-static void PSModalListPostListSelect(FormType *formP, UInt16 listID)
+static void PSModalListEnterSelection(FormType *formP, UInt16 listID)
 {
-    EventType event;
+    ListType *listP;
+    Int16 count;
+    Int16 visible;
+    Int16 top;
+    Int16 selection;
+
+    listP = (ListType *)PSObject(formP, listID);
+    if (listP != NULL) {
+        count = LstGetNumberOfItems(listP);
+        visible = LstGetVisibleItems(listP);
+        top = LstGetTopItem(listP);
+        selection = PSListNavEntrySelection(top, visible, count,
+            LstGetSelection(listP));
+        if (selection >= 0) {
+            LstSetSelection(listP, selection);
+            LstDrawList(listP);
+        }
+    }
+    sSelectionMode = true;
+    PSModalListFocus(formP, listID);
+}
+
+static void PSModalListExitSelection(FormType *formP, UInt16 listID)
+{
+    ListType *listP;
+
+    sSelectionMode = false;
+    PSNavReleaseFocus(formP, listID);
+    listP = (ListType *)PSObject(formP, listID);
+    if (listP != NULL) {
+        LstSetSelection(listP, -1);
+        LstDrawList(listP);
+    }
+}
+
+static Boolean PSModalListHasValidSelection(FormType *formP, UInt16 listID)
+{
     ListType *listP;
     Int16 selection;
 
     listP = (ListType *)PSObject(formP, listID);
     if (listP == NULL) {
-        return;
+        return false;
     }
     selection = LstGetSelection(listP);
-    if (selection < 0 || selection >= LstGetNumberOfItems(listP)) {
-        return;
-    }
-    MemSet(&event, sizeof(EventType), 0);
-    event.eType = lstSelectEvent;
-    event.data.lstSelect.listID = listID;
-    event.data.lstSelect.pList = listP;
-    event.data.lstSelect.selection = selection;
-    EvtAddEventToQueue(&event);
+    return (Boolean)(selection >= 0 &&
+        selection < LstGetNumberOfItems(listP));
 }
 
 static void PSModalListPostControlSelect(FormType *formP, UInt16 controlID)
@@ -121,7 +159,7 @@ void PSModalListDialogSetup(FormType *formP)
     if (!PSModalListIDs(formID, &listID, &acceptID, &cancelID)) {
         return;
     }
-    sFocusedObject = listID;
+    sSelectionMode = false;
     FrmSetEventHandler(formP, PSModalListDialogHandleEvent);
 }
 
@@ -132,7 +170,6 @@ Boolean PSModalListDialogHandleEvent(EventType *eventP)
     UInt16 listID;
     UInt16 acceptID;
     UInt16 cancelID;
-    UInt16 focused;
     PSNavKey navKey;
     Boolean navEvent;
 
@@ -149,21 +186,14 @@ Boolean PSModalListDialogHandleEvent(EventType *eventP)
     }
     switch (eventP->eType) {
     case frmOpenEvent:
-        sFocusedObject = listID;
+        sSelectionMode = false;
         PSModalListDraw(formP, listID);
         return true;
     case frmUpdateEvent:
         PSModalListDraw(formP, listID);
         return true;
-    case frmObjectFocusTakeEvent:
-        if (PSNavFocusEvent(eventP)->formID == formID) {
-            sFocusedObject = PSNavFocusEvent(eventP)->objectID;
-        }
-        return false;
-    case frmObjectFocusLostEvent:
-        return false;
     case frmCloseEvent:
-        sFocusedObject = 0;
+        sSelectionMode = false;
         return false;
     case keyDownEvent:
         navKey = PSNavDecodeKey((UInt16)eventP->data.keyDown.chr,
@@ -176,54 +206,51 @@ Boolean PSModalListDialogHandleEvent(EventType *eventP)
         if (navKey == PS_NAV_KEY_NONE) {
             return true;
         }
-        if (sFocusedObject == 0) {
-            sFocusedObject = listID;
+        if (!sSelectionMode) {
+            switch (navKey) {
+            case PS_NAV_KEY_UP:
+                PSModalListPage(formP, listID, false);
+                return true;
+            case PS_NAV_KEY_DOWN:
+                PSModalListPage(formP, listID, true);
+                return true;
+            case PS_NAV_KEY_LEFT:
+                if (PSNavIsRepeat(eventP->data.keyDown.modifiers)) {
+                    return true;
+                }
+                PSModalListPostControlSelect(formP, cancelID);
+                return true;
+            case PS_NAV_KEY_RIGHT:
+                return true;
+            case PS_NAV_KEY_CENTER:
+                PSModalListEnterSelection(formP, listID);
+                return true;
+            default:
+                break;
+            }
+            return true;
         }
-        focused = sFocusedObject;
-        if (focused == listID) {
-            switch (navKey) {
-            case PS_NAV_KEY_UP:
-                PSModalListStep(formP, listID, -1);
+        switch (navKey) {
+        case PS_NAV_KEY_UP:
+            PSModalListStep(formP, listID, -1);
+            return true;
+        case PS_NAV_KEY_DOWN:
+            PSModalListStep(formP, listID, 1);
+            return true;
+        case PS_NAV_KEY_LEFT:
+            if (PSNavIsRepeat(eventP->data.keyDown.modifiers)) {
                 return true;
-            case PS_NAV_KEY_DOWN:
-                PSModalListStep(formP, listID, 1);
-                return true;
-            case PS_NAV_KEY_LEFT:
-                PSModalListFocus(formP, acceptID);
-                return true;
-            case PS_NAV_KEY_RIGHT:
-                PSModalListFocus(formP, cancelID);
-                return true;
-            case PS_NAV_KEY_CENTER:
-                PSModalListPostListSelect(formP, listID);
-                return true;
-            default:
-                break;
             }
-        } else {
-            switch (navKey) {
-            case PS_NAV_KEY_LEFT:
-                if (focused != acceptID) {
-                    PSModalListFocus(formP, acceptID);
-                }
-                return true;
-            case PS_NAV_KEY_RIGHT:
-                if (focused != cancelID) {
-                    PSModalListFocus(formP, cancelID);
-                }
-                return true;
-            case PS_NAV_KEY_UP:
-            case PS_NAV_KEY_DOWN:
-                PSModalListFocus(formP, listID);
-                return true;
-            case PS_NAV_KEY_CENTER:
-                if (focused == acceptID || focused == cancelID) {
-                    PSModalListPostControlSelect(formP, focused);
-                }
-                return true;
-            default:
-                break;
+            PSModalListExitSelection(formP, listID);
+            return true;
+        case PS_NAV_KEY_CENTER:
+        case PS_NAV_KEY_RIGHT:
+            if (PSModalListHasValidSelection(formP, listID)) {
+                PSModalListPostControlSelect(formP, acceptID);
             }
+            return true;
+        default:
+            break;
         }
         return true;
     default:

@@ -11,6 +11,10 @@ SYSTEM_SPEC = (
     ROOT / "docs" / "superpowers" / "specs"
     / "2026-12-27-v0.6.0-system-specification.md"
 )
+FUTURE_LEFT_BACK = (
+    ROOT / "docs" / "plans"
+    / "2026-12-24-link-cursor-left-back-future-milestone.md"
+)
 
 
 class BacklogDocsContractTests(unittest.TestCase):
@@ -36,6 +40,13 @@ class BacklogDocsContractTests(unittest.TestCase):
         ):
             self.assertIn(phrase, self.text)
         self.assertIn("no left-button navigation changes in v0.6.0", self.text)
+
+    def test_future_left_back_proposal_is_marked_superseded(self):
+        text = FUTURE_LEFT_BACK.read_text(encoding="utf-8").lower()
+        self.assertIn(
+            "superseded by 2026-12-27-5-way-focus-alignment-design.md",
+            text,
+        )
 
     def test_backlog_keeps_sync_observations(self):
         self.assertIn("sync observation: empty-note", self.text)
@@ -133,8 +144,10 @@ class ChecklistDocsContractTests(unittest.TestCase):
         self.assertTrue(matching)
         self.assertTrue(
             any(
-                "first note selected" in line
-                and "object-focus" in line
+                "browse mode" in line
+                and "selection mode" in line
+                and "left" in line
+                and "center" in line
                 and "linkform" in line
                 for line in matching
             )

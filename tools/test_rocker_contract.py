@@ -218,10 +218,22 @@ class NoteFormRockerContractTests(unittest.TestCase):
         for condition in center_conditions:
             self.assertIn("sObjectFocus", condition,
                           "Center key must be gated on sObjectFocus state")
+        body_left_exit_conditions = [
+            c for c in conditions
+            if "PS_NAV_KEY_LEFT" in c
+            and "sFocusedObject" in c
+            and "NoteBodyField" in c
+            and "sLinkCursor.active" not in c
+        ]
+        self.assertTrue(
+            body_left_exit_conditions,
+            "keyDownEvent must handle body Left exit outside link-cursor mode",
+        )
         left_right_conditions = [
             c for c in conditions
             if ("PS_NAV_KEY_LEFT" in c or "PS_NAV_KEY_RIGHT" in c)
             and "navEvent" not in c
+            and c not in body_left_exit_conditions
         ]
         self.assertTrue(left_right_conditions,
                         "keyDownEvent must handle decoded Left/Right keys")

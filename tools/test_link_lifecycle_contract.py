@@ -216,24 +216,27 @@ class LinkLifecycleContractTests(unittest.TestCase):
             "InsertLinkList must be accepted with InsertLinkSelectButton",
         )
 
-    def test_insert_link_dialog_initializes_selection_for_5way_focus(self):
-        body = function_body(NOTEFORM, "PSInsertLinkMenu")
-        self.assertRegex(
-            body,
-            r"LstSetSelection\s*\(\s*listP\s*,\s*0\s*\)\s*;",
-            "InsertLinkList must initialize selection to 0 so 5-way "
-            "object-focus/focus-selection mode works like LinkForm",
-        )
-        self.assertNotRegex(
-            body,
-            r"LstSetSelection\s*\(\s*listP\s*,\s*-1\s*\)",
-            "InsertLinkList must not clear its initial selection to -1",
-        )
-        self.assertRegex(
-            body,
-            r"LstSetTopItem\s*\(\s*listP\s*,\s*0\s*\)\s*;",
-            "InsertLinkList must keep its top item reset to 0",
-        )
+    def test_modal_link_dialogs_start_browse_without_row_selection(self):
+        for name, form in (
+            ("PSInsertLinkMenu", "InsertLinkForm"),
+            ("PSHandleLinkButton", "LinkForm"),
+        ):
+            body = function_body(NOTEFORM, name)
+            self.assertRegex(
+                body,
+                r"LstSetSelection\s*\(\s*listP\s*,\s*-1\s*\)\s*;",
+                "%s must start browse mode with no highlighted row" % form,
+            )
+            self.assertNotRegex(
+                body,
+                r"LstSetSelection\s*\(\s*listP\s*,\s*0\s*\)",
+                "%s must not highlight row 0 in browse mode" % form,
+            )
+            self.assertRegex(
+                body,
+                r"LstSetTopItem\s*\(\s*listP\s*,\s*0\s*\)\s*;",
+                "%s must keep its top item reset to 0" % form,
+            )
 
     def test_follow_link_cursor_clears_and_redraws_even_when_cancelled(self):
         body = function_body(NOTEFORM, "PSFollowLinkCursor")
