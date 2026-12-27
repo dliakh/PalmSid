@@ -263,6 +263,35 @@ class LinkLifecycleContractTests(unittest.TestCase):
         activate = body.find("PSLinkCursorActivate(")
         self.assertGreater(scroll, activate)
 
+    def test_entering_link_cursor_anchors_on_selection_before_insertion_point(self):
+        body = function_body(NOTEFORM, "PSActivateLinkCursor")
+        selection = body.find("FldGetSelection(")
+        insertion = body.find("FldGetInsPtPosition(")
+        activate = body.find("PSLinkCursorActivate(")
+        self.assertGreater(selection, -1,
+                           "link-cursor activation must inspect the current "
+                           "selection")
+        self.assertGreater(insertion, selection,
+                           "the insertion-point fallback must come after "
+                           "checking the selection")
+        self.assertLess(insertion, activate,
+                        "the link-cursor anchor must be computed before "
+                        "activation")
+        self.assertRegex(
+            body,
+            r"FldGetSelection\s*\(\s*bodyP\s*,\s*&selStart\s*,\s*&selEnd\s*\)"
+            r"\s*;[\s\S]*?"
+            r"if\s*\(\s*selStart\s*<\s*selEnd\s*\)\s*\{\s*"
+            r"anchor\s*=\s*selStart\s*;\s*\}\s*else\s*\{\s*"
+            r"anchor\s*=\s*FldGetInsPtPosition\s*\(\s*bodyP\s*\)\s*;\s*\}"
+            r"[\s\S]*?"
+            r"PSLinkCursorActivate\s*\(\s*&sLinkCursor\s*,\s*sLinkSpans\s*,"
+            r"\s*sLinkSpanCount\s*,\s*anchor\s*\)",
+            "an active selection (such as a global Find match) must choose "
+            "the link containing it instead of falling back to insertion "
+            "point zero",
+        )
+
     def test_first_center_on_note_activates_body_immediately(self):
         handler = function_body(NOTEFORM, "PSNoteFormHandleEvent")
         section = case_section(handler, "keyDownEvent")

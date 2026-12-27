@@ -179,6 +179,9 @@ static void PSScrollToLinkCursor(FormType *formP, FieldType *bodyP,
 static Boolean PSActivateLinkCursor(FormType *formP, FieldType *bodyP)
 {
     ScrollBarPtr barP;
+    UInt16 anchor;
+    UInt16 selStart;
+    UInt16 selEnd;
 
     PSReadField(bodyP, gNewBody, sizeof(gNewBody));
     sLinkSpanCount = PSEngCollectLinkSpans(gNewBody, sLinkSpans,
@@ -188,8 +191,15 @@ static Boolean PSActivateLinkCursor(FormType *formP, FieldType *bodyP)
         PSEnterFieldEdit(formP, NoteBodyField);
         return false;
     }
-    PSLinkCursorActivate(&sLinkCursor, sLinkSpans, sLinkSpanCount,
-        FldGetInsPtPosition(bodyP));
+    /* A highlighted match (such as a global Find result) chooses its link
+     * without requiring a stylus tap to move the insertion point first. */
+    FldGetSelection(bodyP, &selStart, &selEnd);
+    if (selStart < selEnd) {
+        anchor = selStart;
+    } else {
+        anchor = FldGetInsPtPosition(bodyP);
+    }
+    PSLinkCursorActivate(&sLinkCursor, sLinkSpans, sLinkSpanCount, anchor);
     PSSetNoteFocus(formP, NoteBodyField);
     FldGrabFocus(bodyP);
     InsPtEnable(false);
