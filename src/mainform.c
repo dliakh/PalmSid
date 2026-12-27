@@ -444,6 +444,17 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
             PSMoveMainSelection(formP, listP, barP, navKey == PS_NAV_KEY_UP);
             return true;
         }
+        if (sObjectFocus && sFocusedObject == MainNoteList &&
+            navKey == PS_NAV_KEY_LEFT) {
+            if (PSNavIsRepeat(eventP->data.keyDown.modifiers)) {
+                return true;
+            }
+            sObjectFocus = false;
+            sFocusedObject = 0;
+            formP = FrmGetActiveForm();
+            PSNavReleaseFocus(formP, MainNoteList);
+            return true;
+        }
         if (sObjectFocus && navEvent) {
             break;
         }
