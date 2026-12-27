@@ -73,9 +73,15 @@ version, license/support information, centered OK button, and no Cancel.
 - Resource build/layout checks: `python3 tools/check_layout.py` checks dialog
   form rects (`AboutForm` is in `DIALOG_FORM_RECTS`); contract tests in
   `tools/test_guidelines_contract.py` pin About geometry/title/OK/no-Cancel and
-  lifecycle modal behavior. If the form bitmap introduces a new resource ID or
-  file, update `src/nav_ids.h`/resource IDs and Makefile resource dependencies
-  as needed; keep PilRC warning-free.
+  lifecycle modal behavior. `tools/check_layout.py` currently rejects form
+  attribute lines such as `MODAL` and has no `FORMBITMAP` object parser, so
+  updating it and `tools/test_check_layout.py` is required, not optional:
+  accept `MODAL`/`SAVEBEHIND` form attributes and parse
+  `FORMBITMAP AT (x y) BITMAP <bitmap-id>` lines, resolving `<bitmap-id>`
+  through the top-level `BITMAP` resource to its source file for dimensions so
+  the badge participates in bounds/overlap checks. If the form bitmap
+  introduces a new resource ID or file, update `src/nav_ids.h`/resource IDs and
+  Makefile resource dependencies as needed; keep PilRC warning-free.
 - Existing 1-bit badge source: `resources/icons/icon_lg_1bpp.pbm` (22×22) and
   `resources/icons/icon_sm_1bpp.pbm` (15×9); the launcher icon generator is
   `tools/generate_palmsid_icons.py` and the Makefile tracks `ICON_SOURCES`.
@@ -131,8 +137,13 @@ version, license/support information, centered OK button, and no Cancel.
   modal restore/redraw sequence unchanged unless required by the new layout.
 - On the Tungsten E's colour/density display, the 1-bit badge must render
   cleanly (verify bitmap size/position; no colour variant assumed).
-- Update `tools/check_layout.py` if needed so form bitmap bounds participate in
-  overlap/bounds checks (or pin non-overlap explicitly in contract tests).
+- Update `tools/check_layout.py` and its tests in `tools/test_check_layout.py`
+  to accept `MODAL`/`SAVEBEHIND` form attributes and parse
+  `FORMBITMAP AT (x y) BITMAP <bitmap-id>` lines. PilRC declares each form
+  bitmap as a top-level `BITMAP ID <bitmap-id> "<path>"` resource because
+  `FORMBITMAP` itself carries no width/height; resolve the bitmap ID to its
+  source file, read the dimensions, and include the badge rectangle in the
+  standard bounds/overlap checks.
 - Update `tools/test_guidelines_contract.py` to pin the modal form attribute
   and presence of the badge bitmap while retaining the standard About
   geometry/title/OK/no-Cancel/pulldown/lifecycle assertions.
@@ -158,7 +169,11 @@ version, license/support information, centered OK button, and no Cancel.
   `make build` (native or pinned Docker per `RELEASING.md`).
 - Contract tests for `AboutForm` modal attribute, badge bitmap presence/bounds,
   standard geometry/title/OK/no-Cancel, Options-menu About command, and
-  lifecycle modal/restore/redraw behavior.
+  lifecycle modal/restore/redraw behavior. The standard About assertions must
+  pin `AboutOkButton` at `(51 136 54 13)` (horizontally centered in the 156 px
+  form) and assert the badge and text fields stay below the modal title bar and
+  inside the 2-pixel border, so the reworked layout cannot move the OK button
+  or overlap the title bar without failing a test.
 - POSE64 screenshot comparison: About title renders in native modal style
   (no tab-like modeless title), badge and text are legible and non-overlapping,
   previous form redraws cleanly after OK.
