@@ -38,7 +38,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Selecting text and choosing Note → New Link wraps the selection in `[[...]]` with the selected text still selected.
 - [ ] After wrapping a selection with Note → New Link, pressing Center enters link-cursor mode with the newly created link focused (not the first link in the note).
 - [ ] With no selection, Note → New Link inserts `[[]]` with the cursor between the brackets; the max-char guard and failure alert still work.
-- [ ] Note → Insert Link opens the Insert Link form with the first note selected; 5-way object-focus mode works with Up/Down moving the selection, scrolling as needed, and Center or tapping Select confirming the target like `LinkForm`.
+- [ ] Note → Insert Link opens the Insert Link form with the first note selected; 5-way object-focus mode works with Up/Down moving the selection and scrolling as needed, and tapping Insert confirms the target. Center activation of Insert is deferred to the post-v0.6 backlog (item 6); `LinkForm` shares this known limitation.
 - [ ] Tapping the Link button with a selection inside a wikilink follows that link (or prompts to create the target note when missing).
 - [ ] Selecting across a line break for New Link shows `AlertInvalidLink` and leaves the field unchanged.
 - [ ] In a note in a non-Unfiled category, following a missing wikilink and confirming creation gives the new note the parent note's category (visible in its category trigger and in main-list category filtering); with the parent in Unfiled, the new note is Unfiled.
