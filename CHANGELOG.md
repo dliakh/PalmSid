@@ -27,9 +27,10 @@ Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21f
 - Graffiti auto-shift (`AUTOSHIFT`) now enabled on both editable note fields.
 - Version resource uses the Launcher's `tver` ID 1000 instead of ID 1.
 - About dialog no longer corrupts the heap: the `tver` resource handle is released with `DmReleaseResource` instead of `MemHandleFree`, which crashed with `SysFatalAlert "Invalid handle"` on the next app switch.
-- Global Find now finds PalmSid notes while PalmSid is already open (reuses the open database instead of failing the second open), and still works from other applications; Global Find sees just-typed text via `sysAppLaunchCmdSaveData`.
+- Global Find now works both in the active launch context (PalmSid already open, reusing the open database instead of failing a second open) and in the inactive launch context (from the Launcher or another application without globals, opening the database read-only and closing it on all exits), including early-stop and missing-database paths; Global Find sees just-typed text via `sysAppLaunchCmdSaveData`.
 - Close/redraw fix prevents About dialog text from remaining overlaid on the previous screen.
 - New Link's newly wrapped selection is focused when pressing 5-way Center (insertion point kept at the wrapped target).
+- Insert Link form starts with the first note selected so 5-way object-focus navigation works like `LinkForm`.
 
 Changes in this section are between `v0.5.0` and `v0.6.0`.
 

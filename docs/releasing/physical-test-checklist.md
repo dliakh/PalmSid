@@ -15,7 +15,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Category selection survives an app switch (switch to another app and back).
 - [ ] Main-list selection and scroll position survive an app switch.
 - [ ] 5-way navigation: Up/Down moves the selection, Center activates, and the list scrolls to keep the selection visible.
-- [ ] On the main list, the command toolbar (Graffiti shortcut stroke) shows a Delete Note button on the far right; tapping it shows the existing delete confirmation and Cancel leaves the selected note unchanged.
+- [ ] On the main list, the command toolbar (Graffiti shortcut stroke) shows a Delete Note button in the rightmost position (far right, not leftmost); tapping it shows the existing delete confirmation and Cancel leaves the selected note unchanged.
 
 ## Note editing and app state
 
@@ -26,18 +26,19 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] A valid, unique title rename survives an app switch and is visible to global Find and sync before Done is tapped.
 - [ ] Clearing a note's title survives an app switch as an empty title field until Done validates it; tapping Back or Link before fixing it shows the existing validation alert.
 - [ ] Global Find sees text just typed in the open note.
-- [ ] Global Find also finds PalmSid notes while PalmSid is already open and from the Launcher/another app, without duplicate-database errors.
+- [ ] Global Find works in the active launch context (PalmSid already open; Find subcall has globals and reuses the open database) and in the inactive launch context (from the Launcher/another app; globals are unavailable, so PalmSid opens the database read-only and closes it), including early stop and missing-database paths, without duplicate-database or invalid-handle errors.
 - [ ] Done validates a note with a duplicate or empty title as before.
 - [ ] With the insertion point partway through a note body, switching to another app and back restores the same note with the body still focused and the insertion point at the same position (text unchanged).
 - [ ] With the insertion point in the title field, switching to another app and back restores the same note with the title field focused and the title cursor at the same position (text unchanged).
 - [ ] After a cursor-restored session, opening a different note normally from the main list or a link starts with body focus and the cursor at the start of the body rather than restoring stale title focus/cursor.
-- [ ] In the note form, the command toolbar shows the field cut/copy/paste/undo buttons (where applicable) and a Delete Note button on the far right; tapping Delete shows the same confirmation as Note → Delete Note and Cancel leaves the note untouched.
+- [ ] In the note form, the command toolbar shows the field cut/copy/paste/undo buttons (where applicable) and a Delete Note button in the rightmost position (far right, not leftmost); tapping Delete shows the same confirmation as Note → Delete Note and Cancel leaves the note untouched.
 
 ## Links and 5-way navigation
 
 - [ ] Selecting text and choosing Note → New Link wraps the selection in `[[...]]` with the selected text still selected.
 - [ ] After wrapping a selection with Note → New Link, pressing Center enters link-cursor mode with the newly created link focused (not the first link in the note).
 - [ ] With no selection, Note → New Link inserts `[[]]` with the cursor between the brackets; the max-char guard and failure alert still work.
+- [ ] Note → Insert Link opens the Insert Link form with the first note selected; 5-way object-focus mode works with Up/Down moving the selection, scrolling as needed, and Center or tapping Select confirming the target like `LinkForm`.
 - [ ] Tapping the Link button with a selection inside a wikilink follows that link (or prompts to create the target note when missing).
 - [ ] Selecting across a line break for New Link shows `AlertInvalidLink` and leaves the field unchanged.
 - [ ] In a note in a non-Unfiled category, following a missing wikilink and confirming creation gives the new note the parent note's category (visible in its category trigger and in main-list category filtering); with the parent in Unfiled, the new note is Unfiled.

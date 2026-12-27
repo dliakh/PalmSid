@@ -1,0 +1,104 @@
+"""Contract tests for post-v0.6 backlog and physical-test checklist docs."""
+
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BACKLOG = ROOT / "docs" / "plans" / "2026-12-26-post-v0.6-backlog.md"
+CHECKLIST = ROOT / "docs" / "releasing" / "physical-test-checklist.md"
+
+
+class BacklogDocsContractTests(unittest.TestCase):
+    def setUp(self):
+        self.text = BACKLOG.read_text(encoding="utf-8").lower()
+
+    def test_backlog_keeps_about_icon_and_records_title_styling_polish(self):
+        self.assertIn("about dialog icon", self.text)
+        self.assertIn("about dialog title styling", self.text)
+        self.assertIn("window title", self.text)
+        self.assertIn("tab", self.text)
+        self.assertIn("resource layout", self.text)
+
+    def test_backlog_records_left_button_exit_and_native_look_goal(self):
+        for phrase in (
+            "left-button",
+            "selection/object-focus",
+            "note screen",
+            "note list",
+            "native look-and-feel",
+            "release goal",
+        ):
+            self.assertIn(phrase, self.text)
+        self.assertIn("no left-button navigation changes in v0.6.0", self.text)
+
+    def test_backlog_keeps_sync_observations(self):
+        self.assertIn("sync observation: empty-note", self.text)
+        self.assertIn("sync observation: colon-title", self.text)
+
+
+class ChecklistDocsContractTests(unittest.TestCase):
+    def setUp(self):
+        self.lines = CHECKLIST.read_text(encoding="utf-8").splitlines()
+        self.unchecked = [
+            line.lower() for line in self.lines if line.strip().startswith("- [ ]")
+        ]
+
+    def test_checklist_covers_active_and_inactive_global_find(self):
+        find_lines = "\n".join(
+            line for line in self.unchecked if "global find" in line
+        )
+        for phrase in (
+            "active launch context",
+            "inactive launch context",
+            "reuses the open database",
+            "opens the database read-only",
+            "early stop",
+            "missing-database",
+        ):
+            self.assertIn(phrase, find_lines)
+
+    def test_checklist_requires_rightmost_delete_button_on_both_forms(self):
+        delete_lines = [
+            line for line in self.unchecked if "delete note button" in line
+        ]
+        self.assertGreaterEqual(len(delete_lines), 2)
+        for line in delete_lines:
+            self.assertIn("rightmost position", line)
+            self.assertIn("not leftmost", line)
+        self.assertTrue(any("main list" in line for line in delete_lines))
+        self.assertTrue(any("note form" in line for line in delete_lines))
+
+    def test_checklist_covers_insert_link_5way_focus(self):
+        matching = [
+            line
+            for line in self.unchecked
+            if "insert link" in line and "5-way" in line
+        ]
+        self.assertTrue(matching)
+        self.assertTrue(
+            any(
+                "first note selected" in line
+                and "object-focus" in line
+                and "linkform" in line
+                for line in matching
+            )
+        )
+
+    def test_checklist_keeps_body_cursor_retest_item_unchecked(self):
+        matching = [
+            line
+            for line in self.unchecked
+            if "insertion point partway through a note body" in line
+        ]
+        self.assertTrue(matching)
+        self.assertTrue(
+            any(
+                "body still focused" in line
+                and "insertion point at the same position" in line
+                for line in matching
+            )
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
