@@ -37,7 +37,8 @@ fix the modal link-picker focus gap:
   behavior is added in this milestone).
 - `NoteForm`: Left on focused `NoteBodyField` exits object focus to application
   focus, deactivating link-cursor mode and restoring the insertion point/caret
-  without changing note text or the focus field. Left on other controls remains
+  without changing note text or switching the focused field; body-field focus
+  and caret remain usable for continued editing. Left on other controls remains
   unchanged.
 - `LinkForm` / `InsertLinkForm`:
   - Open in browse mode (`kFrmNavHeaderFlagsAppFocusStartState`): Up/Down page
@@ -91,8 +92,9 @@ fix the modal link-picker focus gap:
     for dynamic changes.
   - Prefer the Palm OS Glue (`FrmGlueNav*`) equivalents for compatibility;
     PalmSid's runtime-gated wrappers play that role because SDK 3.5 lacks the
-    symbols. `FrmGetNavState`/`FrmSetNavState` trap selectors (`0x5`/`0x6` on
-    the `FrmNav` vector) can be added alongside the existing selector `0xA`.
+    symbols. `FrmGetNavState`/`FrmSetNavState`/`FrmNavRemoveFocusRing` trap
+    selectors (`0x5`/`0x6`/`0x8` on the `FrmNav` vector) can be added
+    alongside the existing selector `0xA`.
 - The API docs define Left/Right as navigation-order movement and do not
   prescribe Left-exit or modal cancel semantics; the behavior above is this
   project's product decision, anchored in observed native look-and-feel.
@@ -156,26 +158,43 @@ fix the modal link-picker focus gap:
   Center enters object focus on `NoteBodyField` and activates link-cursor mode
   (if links exist) or text editing as today.
 - Object focus on `NoteBodyField`:
-  - **Left exits object focus to application focus**: deactivate link-cursor
-    mode (clear highlight), restore the field selection/caret state that was
-    present immediately before entering link-cursor/object-focus mode — the
-    original text selection if there was one (for example a Global Find match
-    or New Link wrapped selection), otherwise the original insertion-point
-    position — and show the caret again. Keep note text intact, clear
-    `sObjectFocus`/`sFocusedObject`, release native focus ring/state where
-    supported, and leave the note form open in normal editing/page-scroll
-    mode. It does not follow a link, go Back, or leave the note.
-  - This requires saving the pre-link-cursor selection and insertion-point
-    snapshot when entering object focus/link-cursor mode; the existing
-    deactivation path that resets the selection to `0,0` is not sufficient for
-    the Left exit.
+  - **Left exits object focus to application focus**: when link-cursor mode is
+    active, deactivate link-cursor mode (clear highlight) and restore the
+    field selection/caret state saved for the current note — the original
+    text selection if there was one (for example a Global Find match or New
+    Link wrapped selection), otherwise the original insertion-point position —
+    and show the caret again. When link-cursor mode is inactive, Left still
+    exits object focus and leaves the current selection/caret intact. Keep
+    note text intact, clear `sObjectFocus`/`sFocusedObject`, release native
+    focus ring/state per the helper contract, and leave the note form open in
+    normal editing/page-scroll mode. It does not follow a link, go Back, or
+    leave the note. After releasing object focus, re-establish body-field focus
+    (`PSSetNoteFocus`/`FldGrabFocus` as needed) so `FrmGetFocus` is not left at
+    `noFocus`, the caret remains visible, and normal editing resumes; Left exit
+    must not call text-mutation APIs. This applies whether link-cursor mode was
+    active or inactive.
+  - Snapshot lifecycle: capture the selection/insertion-point snapshot when
+    entering object focus on `NoteBodyField`, before link-cursor activation,
+    and refresh it when link-cursor mode is activated without a fresh
+    object-focus entry (for example after a link follow or an edit).
+    Invalidate the snapshot on form open, `frmGotoEvent`, note populate or
+    other in-place note reload, link follow, Done, Back, and Delete. Left
+    restores only a snapshot valid for the current note and clamps/validates
+    saved offsets against the current field text before restoring.
+  - The Left-exit restore is a Left-only path: `PSDeactivateLinkCursor` keeps
+    resetting the selection to `0,0` for its existing callers (pen tap, Link
+    button, edit commands, Done/Back, focus changes, field changed), and Left
+    exit uses a separate restore step/parameter so snapshot restoration does
+    not change those workflows.
   - Right remains consumed/no-op in link-cursor mode (no forward navigation).
   - Center behavior is unchanged (follows link in link-cursor mode; activates
     link cursor/edit otherwise).
-- Object focus on other controls/link-cursor inactive: Left/Right keep normal
-  horizontal focus movement; Up/Down keep moving focus vertically; Center
-  keeps activating focused controls. No change to title/category/bottom-row
-  access except that Left on the body no longer moves focus to the title.
+- Object focus on other controls (title, category trigger, bottom buttons):
+  Left/Right keep normal horizontal focus movement; Up/Down keep moving focus
+  vertically; Center keeps activating focused controls. Left on a focused
+  `NoteBodyField` always exits object focus, whether link-cursor mode is active
+  or not. No change to title/category/bottom-row access except that Left on
+  the body no longer moves focus to the title.
 
 ### LinkForm and InsertLinkForm (shared `modallist.c` handler)
 
@@ -233,15 +252,31 @@ fix the modal link-picker focus gap:
 - State resets on setup/form open and form close; `FrmInitForm`/`FrmDoDialog`
   ordering and form drawing stay as today.
 - Empty/no-valid-selection cases are safe no-ops (accept does nothing; page
-  scroll clamps).
+  scroll clamps; selection-mode Up/Down in an empty list returns without calling
+  list selection/visibility APIs with an invalid index).
 
 ### Native focus helpers
 
 - Extend the runtime-gated navigation layer (e.g. in `src/navfocus.c`) with a
-  helper to exit object focus for a form/object: query/clear object-focus state
-  via `FrmGetNavState`/`FrmSetNavState` and/or remove the focus ring where the
-  detected API supports it; synthesize the legacy `frmObjectFocusLostEvent`
-  and clear tracked state where only the event-based Navigator v1 path exists.
+  helper to exit object focus for a form/object, bounded by the detected
+  backend:
+  - `PS_NAV_API_FRM`: query/clear object-focus state via
+    `FrmGetNavState`/`FrmSetNavState` and/or remove the focus ring via
+    `FrmNavRemoveFocusRing` (selectors `0x5`/`0x6`/`0x8` on the `FrmNav`
+    vector). This path is best-effort: isolate it behind the
+    `PS_NAV_API_FRM` gate, ignore trap/API errors, and always fall back to
+    clearing tracked app state plus synthetic `frmObjectFocusLostEvent`
+    redraw so behavior stays correct if the trap calls fail.
+  - `PS_NAV_API_HS` and `PS_NAV_API_EVENT`: use the non-`FrmNav` fallback —
+    clear tracked app state and emit the synthetic `frmObjectFocusLostEvent`
+    redraw path (moving field/object focus off only if needed) — and never
+    call the `FrmNav` state/ring traps.
+- `FrmNav` state/ring traps are reachable only from `PS_NAV_API_FRM`.
+- The synthetic focus-lost event may clear `FrmSetFocus` to `noFocus` when the
+  object currently owns focus, mirroring the existing take-event path. Callers
+  that return to field editing—specifically NoteForm body Left exit—must
+  re-focus the body field after calling the release helper so the caret and
+  normal editing resume.
 - Still call `PSNavFocusObject` when entering object focus/selection mode as
   today. No new unconditional calls on OS 3.5 or non-5-way devices.
 
@@ -265,16 +300,28 @@ fix the modal link-picker focus gap:
 - Contract/host tests covering:
   - MainForm Left exit from object focus preserves selection/scroll and
     clears state; Left on other objects/controls is not hijacked.
-  - NoteForm Left exit deactivates link cursor, restores pre-link-cursor
-    selection/caret snapshot, preserves note text, releases object focus;
-    Right remains no-op in link cursor mode.
+  - NoteForm Left exit deactivates link cursor and restores the pre-link-cursor
+    selection/caret snapshot when link-cursor mode was active, leaves the
+    current selection/caret intact when link-cursor mode was inactive,
+    preserves note text (contract tests pin no text-mutation API calls in the
+    exit path), preserves body-field focus/caret for continued editing,
+    releases object focus, and exits object focus on `NoteBodyField` regardless
+    of link-cursor state; Right remains no-op in link cursor mode. The snapshot
+    is invalidated on note reload/link follow and existing
+    `PSDeactivateLinkCursor` callers keep the `0,0` reset.
   - Modal dialogs start in browse mode; Up/Down page scroll without moving
     selection; Center enters selection mode; Up/Down move selection; Center
     and Right accept via accept-button `ctlSelectEvent`; Left exits selection
     mode; second Left cancels via cancel-button event; no button focus;
     stylus/non-nav events return false.
   - `fnav` initial-state contract updated for modal dialogs; navfocus helpers
-    runtime-gated on OS 3.5/no-5-way.
+    runtime-gated on OS 3.5/no-5-way, with `FrmNav` state/ring traps reachable
+    only from `PS_NAV_API_FRM`, error-tolerant with tracked-state fallback, and
+    `PS_NAV_API_HS`/`PS_NAV_API_EVENT` using the non-`FrmNav` fallback.
+- The OS 5 `FrmNav` cleanup path is unverified in this release unless an OS 5
+  `FrmNav` device or emulator is available for verification; contract tests
+  pin selectors, gating, and ordering, and runtime cleanup is error-tolerant
+  with tracked-state fallback.
 - POSE64 OS 3.5 smoke test (no missing-syscall errors, normal forms work).
 - Tungsten E physical verification: Left exit on MainForm list and NoteForm
   body/link cursor, insertion point/selection preserved; modal browse page
