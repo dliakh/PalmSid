@@ -18,7 +18,9 @@ behavior compatible.
     application focus, clearing link-cursor highlight and restoring the
     original selection or insertion-point snapshot with body focus/caret
     usable for editing; Right remains a no-op in link-cursor mode. The note
-    body scroll position is restored on exit.
+    body scroll position is restored on exit. Up/Down continues to scroll the
+    body when the note has no links or link-cursor mode is inactive instead of
+    being swallowed after Center.
   - **Link and Insert Link dialogs:** both open in browse mode (no row
     highlighted); Up/Down page-scroll; Center enters selection mode; Up/Down
     move the highlighted row with clamping and scrolling; Center or Right

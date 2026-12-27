@@ -20,6 +20,7 @@ Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21f
 - Insert Link and Link dialogs no longer lose browse-mode Up/Down page scrolling and Center on the focused list now activates Insert/Open instead of leaving the dialog open.
 - Held/auto-repeated Left no longer cascades through multiple focus-exit or modal cancel transitions.
 - The note body scroll position and selection/caret snapshot are restored when Left exits link-cursor mode.
+- Note body Up/Down scrolling continues to work after pressing Center on a note with zero links, or whenever body object focus has no active link cursor, instead of being swallowed until Left is pressed.
 
 ### Known issues
 

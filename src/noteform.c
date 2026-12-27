@@ -911,6 +911,13 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
             return true;
         }
         if (sObjectFocus && sFocusedObject == NoteBodyField &&
+            !sLinkCursor.active &&
+            (navKey == PS_NAV_KEY_UP || navKey == PS_NAV_KEY_DOWN)) {
+            PSScrollBodyByLines(bodyP, barP,
+                (Int16)(navKey == PS_NAV_KEY_UP ? -1 : 1));
+            return true;
+        }
+        if (sObjectFocus && sFocusedObject == NoteBodyField &&
             navKey == PS_NAV_KEY_LEFT) {
             if (PSNavIsRepeat(eventP->data.keyDown.modifiers)) {
                 return true;
