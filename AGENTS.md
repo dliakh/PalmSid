@@ -5,6 +5,33 @@ Obsidian sync tool. `README.md` covers build and sync usage; `RELEASING.md`
 covers versioning and the release gate; `handoff.md` (local, untracked) records
 machine-specific details when present.
 
+## Branch policy
+
+- Never do feature work directly on `master` or push directly to `master`;
+  keep local `master` stable and synced with `origin/master`. Work reaches
+  `master` through merged GitHub pull requests (PRs).
+- Create a short-lived feature/fix/docs branch off up-to-date local `master`
+  (for example `feat/<topic>`, `fix/<topic>`, or `docs/<topic>`). Publish it
+  to GitHub immediately (`git push -u origin <branch>`) and push updates
+  regularly while the work is in progress.
+- Commit designs, plans, code, and tests on that branch. Run verification and
+  review on the branch; if `master` moved, merge/rebase `master` into the
+  branch and re-run checks.
+- When the work is complete and ready for release/integration, open a GitHub
+  pull request (PR/MR) into `master` and merge it on GitHub. After the merge,
+  delete the merged branch on GitHub (GitHub's **Delete branch** button or
+  `git push origin --delete <branch>`); keeping the local branch is optional.
+  Then update local `master` (`git switch master && git pull --ff-only`)
+  before starting the next branch.
+- Release preparation uses a `release/vX.Y.Z` branch off up-to-date local
+  `master`, also published on GitHub and kept updated like a feature branch.
+  Do not develop unrelated features on a release branch. Merge its PR on
+  GitHub only after physical testing and explicit developer approval, delete
+  the remote branch after merge, and tag the tested commit per the release
+  gate.
+- Push tags only as part of the release gate. Leave machine-local untracked
+  files alone.
+
 ## Workflow for non-trivial changes
 
 1. **Design** with the `brainstorming` skill; write the design to
@@ -16,11 +43,13 @@ machine-specific details when present.
 4. **Align** with `/alignment <design> <plans...>` after the plan is written
    and after any later design change. Alignment rewrites tasks into
    RED/GREEN/REFACTOR form; resolve its findings in the plan.
-5. **Commit the design and plans before implementation.**
+5. **Commit the design and plans before implementation** on the workstream's
+   feature/fix branch.
 6. **Implement** with `subagent-driven-development` or `executing-plans`.
    Fresh subagents do not inherit this conversation; give them the spec/plan
    paths, branch, constraints, and acceptance checks. Use TDD, run
-   `verification-before-completion`, and get review before merging.
+   `verification-before-completion`, and get review before merging via GitHub
+   pull request into `master`.
 
 Do not start implementation while the design and plans disagree or are
 uncommitted.
@@ -64,15 +93,27 @@ them deliberately when behavior changes — do not weaken them just to pass.
 
 ## Release gate
 
-- Never push `master` or any tag before manual physical testing on the
-  Tungsten E and explicit developer approval. A local-only tag is harmless
+- Never merge a release PR or push any tag before manual physical testing on
+  the Tungsten E and explicit developer approval. A local-only tag is harmless
   only if it is never pushed.
-- Release prep builds the untagged `out/PalmSid.prc` candidate and updates
-  `VERSION`, `CHANGELOG.md`, and `tools/test_changelog.py`. After approval,
-  merge the final tested commit to `master`, push `master`, then push annotated
-  tag `vX.Y.Z`. The tag push triggers `.github/workflows/release.yml`.
-- If any fix lands after physical testing, rebuild, re-run the relevant
-  physical checks, and tag only the final tested commit.
+- Feature and release branches are published on GitHub and updated regularly
+  while work continues. `master` changes only through merged GitHub PRs.
+- Release prep happens on a published `release/vX.Y.Z` branch off up-to-date
+  local `master` and builds the untagged `out/PalmSid.prc` candidate. It
+  updates `VERSION`, `CHANGELOG.md`, `docs/releasing/RELEASE_NOTES.md`, and
+  `tools/test_changelog.py`. After approval, merge the final tested release
+  PR on GitHub, delete the remote release branch, update local `master`,
+  verify its tree matches the tested commit tree, then push annotated tag
+  `vX.Y.Z` on the tested commit. The tag push triggers
+  `.github/workflows/release.yml`.
+- If any fix lands after physical testing, push it to the release branch,
+  rebuild, re-run the relevant physical checks, and tag only the final tested
+  commit.
+- If a tag workflow fails before publication, leave the pushed tag untouched;
+  fix forward on a fix branch published and merged via GitHub PR into
+  `master`, bump `VERSION` to the next patch version, and follow
+  `RELEASING.md`.
 - Release prep and CI must run `make test`, `make sync-test`,
   `python3 tools/check_layout.py`, and the device build (`make build`; natively
-  or via the pinned Docker image).
+  or via the pinned Docker image). If the native toolchain is SDK 5r3 but CI
+  uses SDK 3.5, verify the pinned Docker build before tagging.
