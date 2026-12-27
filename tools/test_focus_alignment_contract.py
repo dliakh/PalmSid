@@ -77,6 +77,19 @@ def if_conditions(body):
     return [condition for condition, _block, _index in if_statements(body)]
 
 
+def case_section(body, label):
+    match = re.search(r"\bcase\s+" + re.escape(label) + r"\s*:", body)
+    if match is None:
+        raise AssertionError("case %s not found" % label)
+    next_case = re.search(
+        r"\b(?:case\s+\w+|default)\s*:", body[match.end():]
+    )
+    end = len(body)
+    if next_case is not None:
+        end = match.end() + next_case.start()
+    return body[match.end():end]
+
+
 def event_section(body, case_label, next_labels):
     match = re.search(r"\bcase\s+" + re.escape(case_label) + r"\s*:", body)
     if match is None:
@@ -143,6 +156,190 @@ class MainFormFocusAlignmentContractTests(unittest.TestCase):
         self.assertGreaterEqual(repeat, 0)
         self.assertGreater(clear, repeat)
         self.assertGreater(release, repeat)
+
+
+class NoteFormFocusAlignmentContractTests(unittest.TestCase):
+    def keydown_body_left_exit(self):
+        body = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        section = event_section(
+            body, "keyDownEvent", ["fldChangedEvent", "sclRepeatEvent"]
+        )
+        for condition, block, index in if_statements(section):
+            if (
+                "sObjectFocus" in condition
+                and "sFocusedObject == NoteBodyField" in condition
+                and "PS_NAV_KEY_LEFT" in condition
+            ):
+                return section, condition, block, index
+        self.fail("NoteForm body Left exit condition not found")
+
+    def test_noteform_left_on_body_exits_object_focus(self):
+        section, _condition, block, index = self.keydown_body_left_exit()
+        repeat = block.find("PSNavIsRepeat(")
+        exit_call = block.find("PSExitNoteBodyObjectFocus(formP, bodyP)")
+        self.assertGreaterEqual(repeat, 0)
+        self.assertGreaterEqual(exit_call, 0)
+        self.assertLess(repeat, exit_call)
+        self.assertIn("return true", block[exit_call:])
+        link_left_right = section.find(
+            "if (sLinkCursor.active &&\n            "
+            "(navKey == PS_NAV_KEY_LEFT || navKey == PS_NAV_KEY_RIGHT))"
+        )
+        if link_left_right < 0:
+            link_left_right = re.search(
+                r"if\s*\(\s*sLinkCursor\.active\s*&&[^)]*"
+                r"PS_NAV_KEY_LEFT[^)]*PS_NAV_KEY_RIGHT[^)]*\)",
+                section,
+            ).start()
+        fallthrough = section.find("if (sObjectFocus && navEvent)")
+        self.assertLess(index, link_left_right)
+        self.assertLess(index, fallthrough)
+
+    def test_noteform_exit_helper_restores_only_active_link_cursor_and_releases_focus(self):
+        body = function_body(NOTEFORM, "PSExitNoteBodyObjectFocus")
+        active = body.find("if (sLinkCursor.active)")
+        link_reset = body.find("PSLinkCursorReset(&sLinkCursor)")
+        span_count = body.find("sLinkSpanCount = 0")
+        restore = body.find("PSRestoreBodySnapshot(")
+        snap_reset = body.find("PSNoteCursorSnapshotReset(&sBodySnapshot)")
+        focus_clear = body.find("sObjectFocus = false")
+        object_clear = body.find("sFocusedObject = 0")
+        release = body.find("PSNavReleaseFocus(formP, NoteBodyField)")
+        refocus = body.find("PSSetNoteFocus(formP, NoteBodyField)")
+        draw = body.find("FldDrawField(bodyP)")
+        for value in (
+            active,
+            link_reset,
+            span_count,
+            restore,
+            snap_reset,
+            focus_clear,
+            object_clear,
+            release,
+            refocus,
+            draw,
+        ):
+            self.assertGreaterEqual(value, 0)
+        self.assertLess(active, link_reset)
+        self.assertLess(link_reset, span_count)
+        self.assertLess(span_count, restore)
+        self.assertLess(restore, focus_clear)
+        self.assertLess(focus_clear, object_clear)
+        self.assertLess(object_clear, release)
+        self.assertLess(release, refocus)
+        self.assertLess(refocus, draw)
+        self.assertNotIn("PSDeactivateLinkCursor(", body)
+        self.assertNotIn("FldSetSelection(bodyP, 0, 0)", body)
+
+        restore_body = function_body(NOTEFORM, "PSRestoreBodySnapshot")
+        for token in (
+            "PSNoteCursorSnapshotRestore(",
+            "FldSetSelection(",
+            "FldSetInsPtPosition(",
+            "InsPtEnable(true)",
+            "FldDrawField(",
+        ):
+            self.assertIn(token, restore_body)
+
+    def test_noteform_left_exit_preserves_text_and_focus(self):
+        _section, _condition, block, _index = self.keydown_body_left_exit()
+        body = function_body(NOTEFORM, "PSExitNoteBodyObjectFocus")
+        restore = function_body(NOTEFORM, "PSRestoreBodySnapshot")
+        for part in (block, body, restore):
+            for forbidden in (
+                "FldInsert(",
+                "FldReplaceText(",
+                "FldCut(",
+                "FldPaste(",
+                "FldUndo(",
+            ):
+                self.assertNotIn(forbidden, part)
+        release = body.find("PSNavReleaseFocus(formP, NoteBodyField)")
+        refocus = body.find("PSSetNoteFocus(formP, NoteBodyField)")
+        draw = body.find("FldDrawField(bodyP)")
+        self.assertGreaterEqual(release, 0)
+        self.assertGreater(refocus, release)
+        self.assertGreater(draw, release)
+
+    def test_noteform_captures_snapshot_on_object_focus_and_link_cursor_activation(self):
+        activate_cursor = function_body(NOTEFORM, "PSActivateLinkCursor")
+        capture = activate_cursor.find("PSCaptureBodySnapshot(")
+        link_activate = activate_cursor.find("PSLinkCursorActivate(")
+        self.assertGreaterEqual(capture, 0)
+        self.assertGreater(link_activate, capture)
+
+        handler = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        section = event_section(
+            handler, "keyDownEvent", ["fldChangedEvent", "sclRepeatEvent"]
+        )
+        app_center = None
+        for condition, block, _index in if_statements(section):
+            if "!sObjectFocus" in condition and "PS_NAV_KEY_CENTER" in condition:
+                app_center = block
+                break
+        self.assertIsNotNone(app_center)
+        capture = app_center.find("PSCaptureBodySnapshot(")
+        activate = app_center.find("PSActivateNoteFocused(")
+        self.assertGreaterEqual(capture, 0)
+        self.assertGreater(activate, capture)
+
+        take = event_section(
+            handler, "frmObjectFocusTakeEvent", ["frmObjectFocusLostEvent"]
+        )
+        self.assertIn("NoteBodyField", take)
+        self.assertIn("PSNoteFormIfActive", take)
+        self.assertIn("PSCaptureBodySnapshot(", take)
+
+    def test_noteform_invalidates_snapshot_on_reload_follow_and_leave(self):
+        reset = function_body(NOTEFORM, "PSNoteResetLinkCursor")
+        self.assertIn(
+            "PSNoteCursorSnapshotReset(&sBodySnapshot)", reset
+        )
+
+        follow = function_body(NOTEFORM, "PSFollowLinkCursor")
+        snap_reset = follow.find("PSNoteCursorSnapshotReset(&sBodySnapshot)")
+        action = follow.find("PSFollowLink(")
+        self.assertGreaterEqual(snap_reset, 0)
+        self.assertGreater(action, snap_reset)
+
+        handler = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        done = case_section(handler, "NoteDoneCommand")
+        snap_reset = done.find("PSNoteCursorSnapshotReset(&sBodySnapshot)")
+        action = done.find("PSSaveCurrent(")
+        self.assertGreaterEqual(snap_reset, 0)
+        self.assertGreater(action, snap_reset)
+
+        back = case_section(handler, "NoteBackButton")
+        snap_reset = back.find("PSNoteCursorSnapshotReset(&sBodySnapshot)")
+        action = back.find("PSGoBack(")
+        self.assertGreaterEqual(snap_reset, 0)
+        self.assertGreater(action, snap_reset)
+
+        delete = function_body(NOTEFORM, "PSDeleteCurrent")
+        snap_reset = delete.find("PSNoteCursorSnapshotReset(&sBodySnapshot)")
+        action = delete.find("PSDBDeleteNote(")
+        self.assertGreaterEqual(snap_reset, 0)
+        self.assertGreater(action, snap_reset)
+
+    def test_deactivate_link_cursor_keeps_zero_reset_and_callers_unchanged(self):
+        deactivate = function_body(NOTEFORM, "PSDeactivateLinkCursor")
+        self.assertIn("FldSetSelection(bodyP, 0, 0)", deactivate)
+        handler = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        for label in ("penDownEvent", "fldChangedEvent"):
+            section = case_section(handler, label)
+            self.assertIn("PSDeactivateLinkCursor(", section, label)
+        for name in (
+            "PSApplyEditCommand",
+            "PSInsertLinkPlaceholder",
+            "PSInsertLinkMenu",
+            "PSHandleLinkButton",
+        ):
+            body = function_body(NOTEFORM, name)
+            self.assertIn("PSDeactivateLinkCursor(", body, name)
+
+    def test_other_body_left_when_link_cursor_inactive_is_inactive_exit(self):
+        _section, condition, _block, _index = self.keydown_body_left_exit()
+        self.assertNotIn("sLinkCursor.active", condition)
 
 
 if __name__ == "__main__":
