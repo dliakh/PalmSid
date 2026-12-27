@@ -386,6 +386,23 @@ class NavPersistenceContractTests(unittest.TestCase):
             find.find("PSNavReset()"),
         )
 
+    def test_find_uses_subcall_flag_to_gate_global_db_reuse(self):
+        body = function_body(LIFECYCLE, "PilotMain")
+        find = body[body.find("cmd == sysAppLaunchCmdFind"):
+                    body.find("cmd == sysAppLaunchCmdGoTo")]
+        self.assertRegex(
+            find,
+            r"appIsActive\s*=\s*\(\s*launchFlags\s*&\s*"
+            r"sysAppLaunchFlagSubCall\s*\)\s*!=\s*0\s*;",
+        )
+        self.assertRegex(find, r"PSSearch\s*\(\s*appIsActive\s*,")
+        self.assertNotIn("gNoteDB", find)
+        source = strip_comments(LIFECYCLE.read_text(encoding="utf-8"))
+        self.assertRegex(
+            source,
+            r"static\s+void\s+PSSearch\s*\(\s*Boolean\s+reuseOpenDB\s*,",
+        )
+
     def test_goto_new_globals_does_not_arm_cursor_or_nav_restore(self):
         body = function_body(LIFECYCLE, "PilotMain")
         normal = body[body.find("sysAppLaunchCmdNormalLaunch"):

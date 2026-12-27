@@ -18,7 +18,8 @@ Err PSDBGetRecordInfo(UInt16 index, UInt16 *attributesP, UInt32 *uniqueIDP);
 Err PSDBFindRecordByID(UInt32 uniqueID, UInt16 *indexP);
 typedef Boolean (*PSDBSearchRecordFn)(UInt16 recordNum, const Char *recordP, UInt32 recordSize,
     UInt16 cardNo, LocalID dbID, void *context);
-Err PSDBVisitSearchRecords(PSDBSearchRecordFn visitor, void *context, Boolean *stoppedP);
+Err PSDBVisitSearchRecords(Boolean reuseOpenDB, PSDBSearchRecordFn visitor,
+    void *context, Boolean *stoppedP);
 UInt16 PSDBCount(void);
 Err PSDBGetCategory(UInt16 index, UInt16 *categoryP);
 Err PSDBSetCategory(UInt16 index, UInt16 category);

@@ -762,7 +762,7 @@ static void test_visit_search_records_reuses_open_database(void)
     memset(&ctx, 0, sizeof(ctx));
     stopped = true;
 
-    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(true, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 2);
     assert(ctx.cardNo == 0);
@@ -771,6 +771,51 @@ static void test_visit_search_records_reuses_open_database(void)
     assert(PSDBIsOpen());
     assert(gFakeDB.open);
     assert(gFakeDB.openDatabaseCount == 1);
+    assert(PSDBCount() == 2);
+    PSDBClose();
+}
+
+static void test_visit_search_records_inactive_ignores_open_database(void)
+{
+    UInt16 index;
+    SearchVisitCtx ctx;
+    Boolean stopped;
+
+    open_database();
+    assert(PSDBCreateNote("Alpha", "first", &index) == errNone);
+    assert(PSDBCreateNote("Beta", "second", &index) == errNone);
+    memset(&ctx, 0, sizeof(ctx));
+    stopped = true;
+
+    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
+        == errNone);
+    assert(ctx.visited == 2);
+    assert(!stopped);
+    assert(PSDBIsOpen());
+    assert(gFakeDB.openDatabaseCount == 2);
+    assert(PSDBCount() == 2);
+    PSDBClose();
+}
+
+static void test_visit_search_records_inactive_early_stop_closes_search_db(void)
+{
+    UInt16 index;
+    SearchVisitCtx ctx;
+    Boolean stopped;
+
+    open_database();
+    assert(PSDBCreateNote("Alpha", "first", &index) == errNone);
+    assert(PSDBCreateNote("Beta", "second", &index) == errNone);
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.stopAfter = true;
+    stopped = false;
+
+    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
+        == errNone);
+    assert(ctx.visited == 1);
+    assert(stopped);
+    assert(PSDBIsOpen());
+    assert(gFakeDB.openDatabaseCount == 2);
     assert(PSDBCount() == 2);
     PSDBClose();
 }
@@ -788,7 +833,7 @@ static void test_visit_search_records_early_stop_keeps_open_database(void)
     ctx.stopAfter = true;
     stopped = false;
 
-    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(true, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 1);
     assert(stopped);
@@ -808,7 +853,7 @@ static void test_visit_search_records_closed_database_opens_and_closes(void)
     memset(&ctx, 0, sizeof(ctx));
     stopped = true;
 
-    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 1);
     assert(!stopped);
@@ -828,7 +873,7 @@ static void test_visit_search_records_closed_early_stop_closes_opened_db(void)
     ctx.stopAfter = true;
     stopped = false;
 
-    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 1);
     assert(stopped);
@@ -847,7 +892,7 @@ static void test_visit_search_records_missing_database_fails(void)
     memset(&ctx, 0, sizeof(ctx));
     stopped = true;
 
-    assert(PSDBVisitSearchRecords(count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
         == PS_ERR_DATABASE);
     assert(ctx.visited == 0);
     assert(!stopped);
@@ -896,6 +941,8 @@ int main(void)
     test_helpers_reject_missing_database();
     test_save_body_keeps_title_and_allows_unvalidated_content();
     test_visit_search_records_reuses_open_database();
+    test_visit_search_records_inactive_ignores_open_database();
+    test_visit_search_records_inactive_early_stop_closes_search_db();
     test_visit_search_records_early_stop_keeps_open_database();
     test_visit_search_records_closed_database_opens_and_closes();
     test_visit_search_records_closed_early_stop_closes_opened_db();

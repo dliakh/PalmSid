@@ -201,7 +201,7 @@ static Boolean PSSearchVisit(UInt16 recordNum, const Char *recordP, UInt32 recor
     return ctx->done;
 }
 
-static void PSSearch(FindParamsPtr findParamsP)
+static void PSSearch(Boolean reuseOpenDB, FindParamsPtr findParamsP)
 {
     Char words[maxFindStrLen + 1][maxFindStrLen + 1];
     PSSearchCtx ctx;
@@ -222,7 +222,7 @@ static void PSSearch(FindParamsPtr findParamsP)
     ctx.done = FindDrawHeader(findParamsP, "PalmSid");
     ctx.stopped = false;
     stopped = false;
-    err = PSDBVisitSearchRecords(PSSearchVisit, &ctx, &stopped);
+    err = PSDBVisitSearchRecords(reuseOpenDB, PSSearchVisit, &ctx, &stopped);
     if (err != errNone) {
         findParamsP->more = false;
         return;
@@ -424,6 +424,7 @@ static void PSGoToRecord(GoToParamsPtr goToP)
 UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
 {
     Err err;
+    Boolean appIsActive;
 
     if (cmd == sysAppLaunchCmdNormalLaunch) {
         err = PSStartApplication(true);
@@ -441,7 +442,8 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
         if (launchFlags & sysAppLaunchFlagNewGlobals) {
             PSNavReset();
         }
-        PSSearch((FindParamsPtr)cmdPBP);
+        appIsActive = (launchFlags & sysAppLaunchFlagSubCall) != 0;
+        PSSearch(appIsActive, (FindParamsPtr)cmdPBP);
     } else if (cmd == sysAppLaunchCmdGoTo) {
         if (launchFlags & sysAppLaunchFlagNewGlobals) {
             err = PSStartApplication(false);

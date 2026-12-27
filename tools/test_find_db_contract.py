@@ -6,6 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "src" / "db.c"
+DB_H = ROOT / "src" / "db.h"
+LIFECYCLE = ROOT / "src" / "lifecycle.c"
 
 
 def strip_comments(text):
@@ -50,21 +52,43 @@ def braced_block(text, open_index):
 
 
 class FindDatabaseContractTests(unittest.TestCase):
-    def test_visit_search_records_reuses_open_database_without_reopening(self):
+    def test_db_header_declares_reuse_flag_before_visitor(self):
+        header = strip_comments(DB_H.read_text(encoding="utf-8"))
+        self.assertRegex(
+            header,
+            r"Err\s+PSDBVisitSearchRecords\s*\(\s*Boolean\s+reuseOpenDB\s*,"
+            r"\s*PSDBSearchRecordFn\s+visitor\s*,\s*void\s*\*\s*context\s*,"
+            r"\s*Boolean\s*\*\s*stoppedP\s*\)\s*;",
+            "PSDBVisitSearchRecords must accept the reuseOpenDB flag first",
+        )
+
+    def test_visit_search_records_reuse_is_gated_on_subcall_flag(self):
+        source = strip_comments(DB.read_text(encoding="utf-8"))
+        self.assertRegex(
+            source,
+            r"Err\s+PSDBVisitSearchRecords\s*\(\s*Boolean\s+reuseOpenDB\s*,",
+            "PSDBVisitSearchRecords must take reuseOpenDB as its first parameter",
+        )
         body = function_body(DB, "PSDBVisitSearchRecords")
         branch = re.search(
-            r"if\s*\(\s*gNoteDB\s*!=\s*NULL\s*\)\s*\{", body)
+            r"if\s*\(\s*reuseOpenDB\s*&&\s*gNoteDB\s*!=\s*NULL\s*\)\s*\{", body)
         self.assertIsNotNone(
             branch,
-            "PSDBVisitSearchRecords must branch on gNoteDB != NULL before "
-            "opening the database for search",
+            "PSDBVisitSearchRecords must reuse gNoteDB only when reuseOpenDB "
+            "is true and gNoteDB != NULL",
+        )
+        self.assertNotIn(
+            "gNoteDB",
+            body[: branch.start()],
+            "the inactive-launch path must not read gNoteDB before the "
+            "guarded reuse branch",
         )
         reuse, end = braced_block(body, branch.end() - 1)
         else_match = re.match(r"\s*else\s*\{", body[end:])
         self.assertIsNotNone(
             else_match,
             "PSDBVisitSearchRecords must keep an else branch for opening the "
-            "database when it is not open",
+            "database when it is not reused",
         )
         open_path, _ = braced_block(body, end + else_match.end() - 1)
         self.assertRegex(
@@ -91,7 +115,13 @@ class FindDatabaseContractTests(unittest.TestCase):
         self.assertIn(
             "PSDBOpenForSearchInternal",
             open_path,
-            "only a null gNoteDB may take the read-only search open path",
+            "only an inactive launch or null gNoteDB may take the read-only "
+            "search open path",
+        )
+        self.assertNotIn(
+            "gNoteDB",
+            open_path,
+            "the inactive-launch open path must not read global gNoteDB",
         )
         self.assertRegex(
             open_path,
@@ -119,6 +149,45 @@ class FindDatabaseContractTests(unittest.TestCase):
             "no unguarded PSDBCloseForSearch call may close an already-open "
             "application database",
         )
+
+    def test_pilot_main_computes_subcall_flag_and_passes_it_to_search(self):
+        body = function_body(LIFECYCLE, "PilotMain")
+        find = body[body.find("cmd == sysAppLaunchCmdFind"):
+                     body.find("cmd == sysAppLaunchCmdGoTo")]
+        self.assertRegex(
+            find,
+            r"appIsActive\s*=\s*\(\s*launchFlags\s*&\s*"
+            r"sysAppLaunchFlagSubCall\s*\)\s*!=\s*0\s*;",
+            "PilotMain must derive Find active/globals availability from "
+            "sysAppLaunchFlagSubCall",
+        )
+        self.assertRegex(
+            find,
+            r"PSSearch\s*\(\s*appIsActive\s*,\s*\(\s*FindParamsPtr\s*\)\s*"
+            r"cmdPBP\s*\)\s*;",
+            "PilotMain must pass the active flag to PSSearch",
+        )
+        self.assertLess(
+            find.find("appIsActive"),
+            find.find("PSSearch("),
+        )
+
+    def test_search_signature_and_visit_call_forward_reuse_flag(self):
+        source = strip_comments(LIFECYCLE.read_text(encoding="utf-8"))
+        self.assertRegex(
+            source,
+            r"static\s+void\s+PSSearch\s*\(\s*Boolean\s+reuseOpenDB\s*,"
+            r"\s*FindParamsPtr\s+findParamsP\s*\)\s*\{",
+            "PSSearch must take reuseOpenDB as its first parameter",
+        )
+        body = function_body(LIFECYCLE, "PSSearch")
+        self.assertRegex(
+            body,
+            r"PSDBVisitSearchRecords\s*\(\s*reuseOpenDB\s*,\s*"
+            r"PSSearchVisit\s*,\s*&ctx\s*,\s*&stopped\s*\)\s*;",
+            "PSSearch must forward reuseOpenDB to PSDBVisitSearchRecords",
+        )
+        self.assertNotIn("gNoteDB", body)
 
 
 if __name__ == "__main__":

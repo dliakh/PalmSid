@@ -532,7 +532,8 @@ static Err PSDBCloseForSearch(DmOpenRef dbP)
     return errNone;
 }
 
-Err PSDBVisitSearchRecords(PSDBSearchRecordFn visitor, void *context, Boolean *stoppedP)
+Err PSDBVisitSearchRecords(Boolean reuseOpenDB, PSDBSearchRecordFn visitor,
+    void *context, Boolean *stoppedP)
 {
     DmOpenRef dbP;
     PSSearchDbInfo info;
@@ -549,7 +550,9 @@ Err PSDBVisitSearchRecords(PSDBSearchRecordFn visitor, void *context, Boolean *s
     if (stoppedP != NULL) {
         *stoppedP = false;
     }
-    if (gNoteDB != NULL) {
+    /* Globals and an open application handle are valid only for an active
+     * launch (Find subcall); otherwise ignore gNoteDB and open read-only. */
+    if (reuseOpenDB && gNoteDB != NULL) {
         dbP = gNoteDB;
         openedHere = false;
         err = DmOpenDatabaseInfo(dbP, &info.dbID, NULL, NULL, &info.cardNo,
