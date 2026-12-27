@@ -155,11 +155,18 @@ fix the modal link-picker focus gap:
   (if links exist) or text editing as today.
 - Object focus on `NoteBodyField`:
   - **Left exits object focus to application focus**: deactivate link-cursor
-    mode (clear highlight/selection, restore caret/insertion point), keep note
-    text and insertion-point position intact, clear `sObjectFocus`/
-    `sFocusedObject`, release native focus ring/state where supported, and
-    leave the note form open in normal editing/page-scroll mode. It does not
-    follow a link, go Back, or leave the note.
+    mode (clear highlight), restore the field selection/caret state that was
+    present immediately before entering link-cursor/object-focus mode — the
+    original text selection if there was one (for example a Global Find match
+    or New Link wrapped selection), otherwise the original insertion-point
+    position — and show the caret again. Keep note text intact, clear
+    `sObjectFocus`/`sFocusedObject`, release native focus ring/state where
+    supported, and leave the note form open in normal editing/page-scroll
+    mode. It does not follow a link, go Back, or leave the note.
+  - This requires saving the pre-link-cursor selection and insertion-point
+    snapshot when entering object focus/link-cursor mode; the existing
+    deactivation path that resets the selection to `0,0` is not sufficient for
+    the Left exit.
   - Right remains consumed/no-op in link-cursor mode (no forward navigation).
   - Center behavior is unchanged (follows link in link-cursor mode; activates
     link cursor/edit otherwise).
@@ -174,7 +181,10 @@ fix the modal link-picker focus gap:
   `INITIALSTATE kFrmNavHeaderFlagsAppFocusStartState` with the list as
   `INITIALOBJECTID`; existing row/order metadata may stay, but the modal
   handler owns all nav keys so buttons never receive 5-way focus.
-- On open/setup, dialog starts in **browse mode**.
+- On open/setup, dialog starts in **browse mode**. The list keeps its normal
+  selection highlight (initial row 0) in browse mode, preserving the old
+  appearance; page scrolling does not move that selection even if it scrolls
+  off-screen.
 
 **Browse mode:**
 
@@ -188,7 +198,10 @@ fix the modal link-picker focus gap:
 - Left: cancel/close the dialog, equivalent to tapping Cancel (post synthetic
   `ctlSelectEvent` for `LinkCancelButton`/`InsertLinkCancelButton`).
 - Right: ignored/consumed (no action).
-- Stylus taps/other events: unchanged default handling.
+- Stylus taps/other events: unchanged default handling. A stylus tap does not
+  change the modal mode; if the default tap selects a row and the dialog stays
+  open, that row becomes the current list selection (and is where a subsequent
+  Center enters selection mode).
 
 **Selection mode:**
 
@@ -198,15 +211,23 @@ fix the modal link-picker focus gap:
   (post synthetic `ctlSelectEvent` for `LinkOpenButton`/
   `InsertLinkSelectButton`); no-op if there is no valid selection.
 - Left: exit selection mode back to browse mode, releasing focus/ring, keeping
-  selection and scroll position. A second Left in browse mode cancels the
-  dialog.
-- Stylus taps/other events: unchanged default handling.
+  selection (still highlighted) and scroll position. A second Left in browse
+  mode cancels the dialog.
+- Stylus taps/other events: unchanged default handling; taps do not change the
+  modal mode.
 
 **Shared rules:**
 
 - No 5-way focus transitions to dialog buttons; remove button-focus branches
   from the handler. Keep accept/cancel synthetic control events so
   `FrmDoDialog` returns the standard button IDs and callers stay unchanged.
+- Mode-changing Left transitions (NoteForm object-focus exit, modal
+  selection-mode exit, modal browse-mode cancel, MainForm object-focus exit)
+  process only the initial key press and ignore auto-repeat events
+  (`autoRepeatKeyMask`/decoder repeat flag), so holding Left does not cascade
+  through multiple back levels. Up/Down list scrolling/selection movement and
+  other held navigation keys may continue to repeat as before. Center already
+  ignores auto-repeat.
 - State resets on setup/form open and form close; `FrmInitForm`/`FrmDoDialog`
   ordering and form drawing stay as today.
 - Empty/no-valid-selection cases are safe no-ops (accept does nothing; page
