@@ -157,6 +157,84 @@ class MainFormFocusAlignmentContractTests(unittest.TestCase):
         self.assertGreater(clear, repeat)
         self.assertGreater(release, repeat)
 
+    def test_mainform_left_exit_clears_list_highlight_keeping_scroll(self):
+        _section, _condition, block, _index = self.keydown_left_exit()
+        self.assertRegex(
+            block,
+            r"LstSetSelection\s*\(\s*listP\s*,\s*-1\s*\)\s*;",
+            "app focus must not leave the selected row highlighted",
+        )
+        self.assertIn("LstDrawList(listP)", block)
+        release = block.find("PSNavReleaseFocus(formP, MainNoteList)")
+        clear = block.find("LstSetSelection(listP, -1)")
+        draw = block.find("LstDrawList(listP)")
+        self.assertLess(release, clear)
+        self.assertLess(clear, draw)
+        self.assertNotIn("LstSetTopItem", block)
+        self.assertNotIn("PSSelectMainRow", block)
+
+    def test_mainform_refresh_highlights_only_in_list_object_focus(self):
+        helper = function_body(MAINFORM, "PSMainListHighlighted")
+        self.assertIn("PSNavFocusSupported(", helper)
+        self.assertIn("sObjectFocus", helper)
+        self.assertIn("sFocusedObject == MainNoteList", helper)
+        refresh = function_body(MAINFORM, "PSRefreshMain")
+        self.assertIn("PSMainListHighlighted()", refresh)
+        self.assertIn("LstSetSelection(listP,", refresh)
+
+    def test_mainform_entering_object_focus_highlights_visible_selection(self):
+        ensure = function_body(MAINFORM, "PSEnsureMainListSelection")
+        self.assertIn("PSListNavEntrySelection(", ensure)
+        self.assertIn("PSSelectMainRow(", ensure)
+        handler = function_body(MAINFORM, "PSMainFormHandleEvent")
+        key = event_section(handler, "keyDownEvent", ["sclRepeatEvent"])
+        app_center = None
+        for condition, block, _index in if_statements(key):
+            if "!sObjectFocus" in condition and "PS_NAV_KEY_CENTER" in condition:
+                app_center = block
+                break
+        self.assertIsNotNone(app_center)
+        self.assertIn("PSEnsureMainListSelection(formP)", app_center)
+        opened = event_section(handler, "frmOpenEvent", ["frmUpdateEvent"])
+        self.assertIn("PSEnsureMainListSelection(formP)", opened)
+        take = event_section(
+            handler, "frmObjectFocusTakeEvent",
+            ["frmObjectFocusLostEvent", "ctlSelectEvent"],
+        )
+        self.assertIn("PSEnsureMainListSelection(formP)", take)
+
+    def test_mainform_app_focus_up_down_pages_without_moving_selection(self):
+        handler = function_body(MAINFORM, "PSMainFormHandleEvent")
+        key = event_section(handler, "keyDownEvent", ["sclRepeatEvent"])
+        app_updown = None
+        for condition, block, _index in if_statements(key):
+            if (
+                "!sObjectFocus" in condition
+                and "PS_NAV_KEY_UP" in condition
+                and "PS_NAV_KEY_DOWN" in condition
+            ):
+                app_updown = block
+                break
+        self.assertIsNotNone(app_updown)
+        self.assertIn("PSScrollMainList(", app_updown)
+        self.assertIn("return true", app_updown)
+        for forbidden in (
+            "PSSelectMainRow(",
+            "PSMoveMainSelection(",
+            "gMainHasSelection",
+        ):
+            self.assertNotIn(forbidden, app_updown)
+        legacy_guard = re.search(
+            r"if\s*\(\s*!\s*PSNavFocusSupported\s*\(\s*\)\s*&&\s*"
+            r"gMainHasSelection\s*\)\s*\{([\s\S]*?)\}",
+            key,
+        )
+        self.assertIsNotNone(
+            legacy_guard,
+            "non-5-way page-key selection movement must remain gated",
+        )
+        self.assertIn("PSSelectMainRow(", legacy_guard.group(1))
+
 
 class NoteFormFocusAlignmentContractTests(unittest.TestCase):
     def keydown_body_left_exit(self):

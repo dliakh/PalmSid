@@ -2,6 +2,7 @@
 #include "navkeys.h"
 #include "navfocus.h"
 #include "navinput.h"
+#include "listnav.h"
 #include "mainform.h"
 
 #include "uistate.h"
@@ -13,6 +14,14 @@
 
 static Boolean sObjectFocus = false;
 static UInt16 sFocusedObject = 0;
+
+static Boolean PSMainListHighlighted(void)
+{
+    if (!PSNavFocusSupported()) {
+        return true;
+    }
+    return (Boolean)(sObjectFocus && sFocusedObject == MainNoteList);
+}
 
 static void PSDrawMainList(FormType *formP, ListType *listP)
 {
@@ -167,6 +176,7 @@ static void PSRefreshMain(void)
     Int16 visible;
     Int16 maxValue;
     Int16 selectedRow;
+    Boolean highlight;
 
     formP = FrmGetFormPtr(MainForm);
     if (formP == NULL) {
@@ -200,12 +210,13 @@ static void PSRefreshMain(void)
         visible = 1;
     }
     maxValue = PSMainMaxTop(visible);
+    highlight = PSMainListHighlighted();
     selectedRow = PSFindMainRow(gMainSelectedIndex);
     if (gMainHasSelection && selectedRow < 0) {
         gMainHasSelection = false;
         gMainSelectedIndex = 0;
     }
-    if (gMainHasSelection) {
+    if (highlight && gMainHasSelection) {
         if (selectedRow < gMainTopItem) {
             gMainTopItem = selectedRow;
         } else if (selectedRow >= gMainTopItem + visible) {
@@ -218,7 +229,8 @@ static void PSRefreshMain(void)
     if (gMainTopItem > maxValue) {
         gMainTopItem = maxValue;
     }
-    LstSetSelection(listP, gMainHasSelection ? selectedRow : -1);
+    LstSetSelection(listP,
+        (highlight && gMainHasSelection) ? selectedRow : -1);
     LstSetTopItem(listP, gMainTopItem);
     PSSetMainScrollBarVisible(formP, maxValue > 0);
     if (maxValue > 0) {
@@ -312,13 +324,33 @@ static void PSEnsureMainListSelection(FormType *formP)
 {
     ListType *listP;
     ScrollBarPtr barP;
+    Int16 count;
+    Int16 visible;
+    Int16 top;
+    Int16 selectedRow;
+    Int16 row;
 
-    if (gListCount == 0 || gMainHasSelection) {
+    if (gListCount == 0 || formP == NULL) {
         return;
     }
     listP = (ListType *)PSObject(formP, MainNoteList);
     barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
-    PSSelectMainRow(formP, listP, barP, 0);
+    if (listP == NULL) {
+        return;
+    }
+    count = (Int16)gListCount;
+    visible = LstGetVisibleItems(listP);
+    top = gMainTopItem;
+    selectedRow = gMainHasSelection ?
+        PSFindMainRow(gMainSelectedIndex) : -1;
+    if (selectedRow < 0) {
+        selectedRow = -1;
+    }
+    row = PSListNavEntrySelection(top, visible, count, selectedRow);
+    if (row < 0) {
+        return;
+    }
+    PSSelectMainRow(formP, listP, barP, row);
 }
 
 static Boolean PSActivateMainFocused(void)
@@ -364,6 +396,7 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
             if (PSNavFocusObject(formP, MainNoteList)) {
                 sObjectFocus = true;
                 sFocusedObject = MainNoteList;
+                PSEnsureMainListSelection(formP);
             }
         }
         return true;
@@ -453,6 +486,11 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
             sFocusedObject = 0;
             formP = FrmGetActiveForm();
             PSNavReleaseFocus(formP, MainNoteList);
+            listP = (ListType *)PSObject(formP, MainNoteList);
+            if (listP != NULL) {
+                LstSetSelection(listP, -1);
+                LstDrawList(listP);
+            }
             return true;
         }
         if (sObjectFocus && navEvent) {
@@ -461,6 +499,18 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         if (!sObjectFocus && navEvent &&
             (navKey == PS_NAV_KEY_LEFT || navKey == PS_NAV_KEY_RIGHT ||
             navKey == PS_NAV_KEY_NONE)) {
+            return true;
+        }
+        if (!sObjectFocus &&
+            (navKey == PS_NAV_KEY_UP || navKey == PS_NAV_KEY_DOWN)) {
+            formP = FrmGetActiveForm();
+            listP = (ListType *)PSObject(formP, MainNoteList);
+            barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
+            upward = (navKey == PS_NAV_KEY_UP);
+            newTop = (Int16)(gMainTopItem +
+                (upward ? -(PS_VISIBLE_ITEMS - 1) :
+                    (PS_VISIBLE_ITEMS - 1)));
+            PSScrollMainList(formP, listP, barP, newTop);
             return true;
         }
         if (eventP->data.keyDown.chr != vchrPageUp &&
@@ -474,7 +524,7 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
         barP = (ScrollBarPtr)PSObject(formP, MainListScrollBar);
         upward = (eventP->data.keyDown.chr == vchrPageUp ||
             eventP->data.keyDown.chr == chrUpArrow);
-        if (gMainHasSelection) {
+        if (!PSNavFocusSupported() && gMainHasSelection) {
             selection = PSFindMainRow(gMainSelectedIndex);
             if (selection >= 0) {
                 PSSelectMainRow(formP, listP, barP,

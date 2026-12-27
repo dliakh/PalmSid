@@ -31,10 +31,16 @@ fix the modal link-picker focus gap:
 
 ## Goals
 
-- `MainForm`: Left on focused `MainNoteList` exits object focus to application
-  focus, preserving the selected note, list selection, and scroll position.
-  Left on other controls remains unchanged (no new horizontal/cyclic focus
-  behavior is added in this milestone).
+- `MainForm`: Application focus is browse-like on 5-way devices: the list
+  selection highlight is off and Up/Down page-scroll the list. Center enters
+  object focus on `MainNoteList`, highlighting the remembered selected row
+  when visible (otherwise the clamped first visible row); Up/Down move the
+  highlighted row and Center opens it. Left on focused `MainNoteList` exits
+  object focus back to application focus, clearing the row highlight and
+  redrawing while preserving the selected note (`gMainHasSelection`/
+  `gMainSelectedIndex`) and scroll position; Left on other controls remains
+  unchanged. Non-5-way devices keep the previous highlighted-selection
+  behavior.
 - `NoteForm`: Left on focused `NoteBodyField` exits object focus to application
   focus, deactivating link-cursor mode and restoring the insertion point/caret
   without changing note text or switching the focused field; body-field focus
@@ -135,17 +141,26 @@ fix the modal link-picker focus gap:
 
 ### MainForm
 
-- Application focus (unchanged): Up/Down move the selected row when
-  `gMainHasSelection` is set, otherwise page-scroll; Left/Right are consumed;
-  Center enters object focus on `MainNoteList`.
+- Application focus (5-way devices): no list row is highlighted
+  (`LstSetSelection(listP, -1)`); Up/Down page-scroll the list; Left/Right are
+  consumed; Center enters object focus on `MainNoteList` via
+  `PSEnsureMainListSelection`, using `PSListNavEntrySelection` to highlight
+  the remembered selected row if it is visible, otherwise the clamped first
+  visible row. `PSRefreshMain` only highlights a row in list object focus on
+  5-way devices. Non-5-way devices keep the previous app-focus behavior
+  (selected row remains highlighted, and page keys move selection when
+  `gMainHasSelection` is set).
 - Object focus on `MainNoteList`:
   - Up/Down move the list selection as today (sync with `gMainHasSelection`,
     `gMainSelectedIndex`); Center opens the selected note as today.
   - **Left exits object focus to application focus**: clear native focus
     ring/state where supported (tracked fallback otherwise), clear
-    `sObjectFocus`/`sFocusedObject`, keep `gMainHasSelection`,
-    `gMainSelectedIndex`, note selection, and scroll position; do not open or
-    delete anything.
+    `sObjectFocus`/`sFocusedObject`, clear the visible list selection highlight
+    (`LstSetSelection(listP, -1)` + `LstDrawList`) while keeping
+    `gMainHasSelection`, `gMainSelectedIndex`, note selection, and scroll
+    position; do not open or delete anything. The next Center re-enters
+    object focus/highlights before opening; Up/Down in app focus page-scroll
+    without moving the highlight.
   - Right behavior is unchanged (delegated to the platform `fnav`/OS as today).
 - Object focus on other controls: Left/Right remain unchanged (delegated to
   platform `fnav`/OS as today); Center keeps activating the focused control.
@@ -300,8 +315,11 @@ fix the modal link-picker focus gap:
 - `make test`, `make sync-test`, `python3 tools/check_layout.py`, clean
   `make build` (native or pinned Docker per `RELEASING.md`).
 - Contract/host tests covering:
-  - MainForm Left exit from object focus preserves selection/scroll and
-    clears state; Left on other objects/controls is not hijacked.
+  - MainForm Left exit from object focus clears the row highlight while
+    preserving selected-note state/scroll and clears state; app-focus Up/Down
+    pages without moving selection; Center re-enters object focus highlighting
+    the visible selected/first-visible row; Left on other objects/controls is
+    not hijacked; non-5-way behavior remains unchanged.
   - NoteForm Left exit deactivates link cursor and restores the pre-link-cursor
     selection/caret snapshot when link-cursor mode was active, leaves the
     current selection/caret intact when link-cursor mode was inactive,
