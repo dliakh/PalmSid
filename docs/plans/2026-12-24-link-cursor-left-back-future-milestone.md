@@ -1,7 +1,7 @@
 # Future Milestone: Left-Button Back Navigation from Link Cursor
 
 **Date:** 2026-12-24  
-**Status:** Future / proposed, not scheduled  
+**Status:** Superseded by 2026-12-27-5-way-focus-alignment-design.md  
 **Target:** Separate follow-up branch after `feat/5-way-link-cursor-ux`; next minor release candidate  
 **Affected Systems:** Palm OS app navigation handlers, spec/contract tests, manual Tungsten E verification.
 
@@ -15,6 +15,11 @@ being a no-op.
 
 This is a separate milestone: the current link-cursor UX leaves Left/Right
 unassigned no-ops so the working 5-way build stays stable.
+
+**Superseded note:** Left in object focus/link-cursor mode is now focus-mode
+exit, not history back, per `docs/superpowers/specs/2026-12-27-5-way-focus-alignment-design.md`.
+Any future history-back behavior needs a new design that reconciles with this
+focus-mode model. The proposal below is retained as historical context only.
 
 ## Motivation
 
