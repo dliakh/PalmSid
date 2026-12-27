@@ -153,18 +153,28 @@ class NavFocusContractTests(unittest.TestCase):
         self.assertIn("PS_NAV_API_NONE", body)
         frm = body.find("if (api == PS_NAV_API_FRM)")
         get = body.find("PSNavFrmGetNavStateRaw(")
+        remove = body.find("PSNavFrmRemoveFocusRingRaw(")
+        state_clear = body.find("PS_NAV_STATE_OBJECT_FOCUS")
         err = body.find("== errNone")
         set_call = body.find("PSNavFrmSetNavStateRaw(")
-        remove = body.find("PSNavFrmRemoveFocusRingRaw(")
         send = body.find("PSNavSendFocusLostEvent(")
         ret_true = body.rfind("return true")
         self.assertGreaterEqual(frm, 0)
         self.assertGreater(get, frm)
-        self.assertGreater(err, get)
+        self.assertGreater(remove, get)
+        self.assertLess(
+            remove,
+            state_clear,
+            "remove the focus ring while object-focus mode is still active",
+        )
+        self.assertLess(
+            remove,
+            set_call,
+            "FrmNavRemoveFocusRing requires object-focus mode to be on",
+        )
+        self.assertLess(state_clear, set_call)
         self.assertLess(err, set_call)
-        self.assertGreater(set_call, get)
-        self.assertGreater(remove, set_call)
-        self.assertGreater(send, remove)
+        self.assertGreater(send, set_call)
         self.assertGreater(ret_true, send)
 
     def test_release_focus_never_uses_frm_traps_outside_frm_backend(self):

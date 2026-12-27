@@ -137,6 +137,7 @@ Boolean PSNavReleaseFocus(FormType *formP, UInt16 objectID)
 {
     UInt16 api;
     UInt32 stateFlags;
+    Err err;
 
     if (formP == NULL || objectID == 0) {
         return false;
@@ -146,11 +147,12 @@ Boolean PSNavReleaseFocus(FormType *formP, UInt16 objectID)
         return false;
     }
     if (api == PS_NAV_API_FRM) {
-        if (PSNavFrmGetNavStateRaw(formP, &stateFlags) == errNone) {
+        err = PSNavFrmGetNavStateRaw(formP, &stateFlags);
+        (void)PSNavFrmRemoveFocusRingRaw(formP);
+        if (err == errNone) {
             stateFlags &= ~PS_NAV_STATE_OBJECT_FOCUS;
             (void)PSNavFrmSetNavStateRaw(formP, stateFlags);
         }
-        (void)PSNavFrmRemoveFocusRingRaw(formP);
     }
     PSNavSendFocusLostEvent(formP, objectID);
     return true;

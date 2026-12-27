@@ -108,8 +108,15 @@ static void PSModalListEnterSelection(FormType *formP, UInt16 listID)
 
 static void PSModalListExitSelection(FormType *formP, UInt16 listID)
 {
+    ListType *listP;
+
     sSelectionMode = false;
     PSNavReleaseFocus(formP, listID);
+    listP = (ListType *)PSObject(formP, listID);
+    if (listP != NULL) {
+        LstSetSelection(listP, -1);
+        LstDrawList(listP);
+    }
 }
 
 static Boolean PSModalListHasValidSelection(FormType *formP, UInt16 listID)

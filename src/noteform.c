@@ -552,7 +552,7 @@ void PSInsertLinkMenu(void)
     dialogP = FrmInitForm(InsertLinkForm);
     listP = (ListType *)PSObject(dialogP, InsertLinkList);
     LstSetListChoices(listP, choices, (Int16)count);
-    LstSetSelection(listP, 0);
+    LstSetSelection(listP, -1);
     LstSetTopItem(listP, 0);
     PSModalListDialogSetup(dialogP);
     button = FrmDoDialog(dialogP);
@@ -682,7 +682,7 @@ static void PSHandleLinkButton(void)
     formP = FrmInitForm(LinkForm);
     listP = (ListType *)PSObject(formP, LinkList);
     LstSetListChoices(listP, gLinkChoices, (Int16)gLinkCount);
-    LstSetSelection(listP, 0);
+    LstSetSelection(listP, -1);
     LstSetTopItem(listP, 0);
     PSModalListDialogSetup(formP);
     button = FrmDoDialog(formP);

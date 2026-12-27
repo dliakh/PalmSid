@@ -1,7 +1,7 @@
 # 5-Way Focus Alignment Design
 
 **Date:** 2026-12-27
-**Status:** Draft for pushback
+**Status:** Implemented; physical verification in progress
 **Target:** Post-v0.6 UI/UX batch; ships in one release together with
 `2026-12-27-about-dialog-polish-design.md`
 **Backlog items:** 3 (Left-button exit from selection/object-focus mode) and 6
@@ -202,20 +202,19 @@ fix the modal link-picker focus gap:
   `INITIALSTATE kFrmNavHeaderFlagsAppFocusStartState` with the list as
   `INITIALOBJECTID`; existing row/order metadata may stay, but the modal
   handler owns all nav keys so buttons never receive 5-way focus.
-- On open/setup, dialog starts in **browse mode**. The list keeps its normal
-  selection highlight (initial row 0) in browse mode, preserving the old
-  appearance; page scrolling does not move that selection even if it scrolls
-  off-screen.
+- On open/setup, dialog starts in **browse mode** with no row selected or
+  highlighted (`LstSetSelection(listP, -1)`, top item 0); page scrolling does
+  not create or move a selection.
 
 **Browse mode:**
 
 - Up/Down: page-scroll the list by one visible page (using the list's visible
   item count; top item clamped to `0..max(0,count-visible)`); selection is not
-  moved. Redraw the list.
+  moved (remains `-1` unless a stylus tap selected a row). Redraw the list.
 - Center: enter selection mode on the list (focus list object/ring where
-  supported). Keep current scroll position; if the existing selection is not
-  visible, select the first visible row when entering selection mode so the
-  user does not jump back to an off-screen row.
+  supported). Keep current scroll position; use the existing valid selection
+  if it is visible, otherwise select the clamped first visible row so the user
+  does not jump back to an off-screen row.
 - Left: cancel/close the dialog, equivalent to tapping Cancel (post synthetic
   `ctlSelectEvent` for `LinkCancelButton`/`InsertLinkCancelButton`).
 - Right: ignored/consumed (no action).
@@ -231,9 +230,10 @@ fix the modal link-picker focus gap:
 - Center or Right: accept selected row, equivalent to tapping Open/Insert
   (post synthetic `ctlSelectEvent` for `LinkOpenButton`/
   `InsertLinkSelectButton`); no-op if there is no valid selection.
-- Left: exit selection mode back to browse mode, releasing focus/ring, keeping
-  selection (still highlighted) and scroll position. A second Left in browse
-  mode cancels the dialog.
+- Left: exit selection mode back to browse mode, releasing focus/ring and
+  clearing the row selection/highlight (`LstSetSelection(listP, -1)` plus
+  redraw) while keeping scroll position. A second Left in browse mode cancels
+  the dialog.
 - Stylus taps/other events: unchanged default handling; taps do not change the
   modal mode.
 
@@ -260,13 +260,15 @@ fix the modal link-picker focus gap:
 - Extend the runtime-gated navigation layer (e.g. in `src/navfocus.c`) with a
   helper to exit object focus for a form/object, bounded by the detected
   backend:
-  - `PS_NAV_API_FRM`: query/clear object-focus state via
-    `FrmGetNavState`/`FrmSetNavState` and/or remove the focus ring via
-    `FrmNavRemoveFocusRing` (selectors `0x5`/`0x6`/`0x8` on the `FrmNav`
-    vector). This path is best-effort: isolate it behind the
-    `PS_NAV_API_FRM` gate, ignore trap/API errors, and always fall back to
-    clearing tracked app state plus synthetic `frmObjectFocusLostEvent`
-    redraw so behavior stays correct if the trap calls fail.
+  - `PS_NAV_API_FRM`: query object-focus state via `FrmGetNavState`, remove
+    the focus ring via `FrmNavRemoveFocusRing` while object-focus mode is
+    still active (the API returns `uilibErrObjectFocusModeOff` once object
+    focus is cleared), then clear object-focus state via `FrmSetNavState`
+    (selectors `0x5`/`0x8`/`0x6` on the `FrmNav` vector). This path is
+    best-effort: isolate it behind the `PS_NAV_API_FRM` gate, ignore
+    trap/API errors, and always fall back to clearing tracked app state plus
+    synthetic `frmObjectFocusLostEvent` redraw so behavior stays correct if
+    the trap calls fail.
   - `PS_NAV_API_HS` and `PS_NAV_API_EVENT`: use the non-`FrmNav` fallback —
     clear tracked app state and emit the synthetic `frmObjectFocusLostEvent`
     redraw path (moving field/object focus off only if needed) — and never
@@ -309,11 +311,13 @@ fix the modal link-picker focus gap:
     of link-cursor state; Right remains no-op in link cursor mode. The snapshot
     is invalidated on note reload/link follow and existing
     `PSDeactivateLinkCursor` callers keep the `0,0` reset.
-  - Modal dialogs start in browse mode; Up/Down page scroll without moving
-    selection; Center enters selection mode; Up/Down move selection; Center
-    and Right accept via accept-button `ctlSelectEvent`; Left exits selection
-    mode; second Left cancels via cancel-button event; no button focus;
-    stylus/non-nav events return false.
+  - Modal dialogs start in browse mode with no selected/highlighted row;
+    Up/Down page scroll without moving selection; Center enters selection mode
+    selecting the first visible row (or a visible stylus selection); Up/Down
+    move selection; Center and Right accept via accept-button `ctlSelectEvent`;
+    Left exits selection mode and clears the highlight while keeping scroll;
+    second Left cancels via cancel-button event; no button focus; stylus/non-nav
+    events return false.
   - `fnav` initial-state contract updated for modal dialogs; navfocus helpers
     runtime-gated on OS 3.5/no-5-way, with `FrmNav` state/ring traps reachable
     only from `PS_NAV_API_FRM`, error-tolerant with tracked-state fallback, and

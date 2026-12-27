@@ -346,7 +346,7 @@ class ModalListDialogContractTests(unittest.TestCase):
         self.assertIn("event.data.ctlSelect.on = true", post)
         self.assertIn("EvtAddEventToQueue(&event)", post)
 
-    def test_selection_mode_left_repeat_gated_exit_keeps_selection_and_scroll(self):
+    def test_selection_mode_left_repeat_gated_exit_clears_highlight_keeping_scroll(self):
         section = keydown_section()
         self.assertRegex(
             section,
@@ -359,14 +359,20 @@ class ModalListDialogContractTests(unittest.TestCase):
         exit_body = function_body(MODALLIST, "PSModalListExitSelection")
         self.assertIn("sSelectionMode = false", exit_body)
         self.assertIn("PSNavReleaseFocus(formP, listID)", exit_body)
-        self.assertLess(exit_body.find("sSelectionMode = false"),
-                        exit_body.find("PSNavReleaseFocus(formP, listID)"))
-        for forbidden in (
-            "LstSetSelection",
-            "LstSetTopItem",
-            "LstMakeItemVisible",
-            "LstDrawList",
-        ):
+        self.assertRegex(
+            exit_body,
+            r"LstSetSelection\s*\(\s*listP\s*,\s*-1\s*\)\s*;",
+            "browse mode must not leave a selected/highlighted row",
+        )
+        self.assertIn("LstDrawList(listP)", exit_body)
+        mode_clear = exit_body.find("sSelectionMode = false")
+        release = exit_body.find("PSNavReleaseFocus(formP, listID)")
+        selection_clear = exit_body.find("LstSetSelection(listP, -1)")
+        draw = exit_body.find("LstDrawList(listP)")
+        self.assertLess(mode_clear, release)
+        self.assertLess(release, selection_clear)
+        self.assertLess(selection_clear, draw)
+        for forbidden in ("LstSetTopItem", "LstMakeItemVisible"):
             self.assertNotIn(forbidden, exit_body)
 
     def test_stylus_and_other_events_return_false_for_default_handling(self):
