@@ -24,6 +24,7 @@
 #define InsertLinkSelectButton 1117
 #define InsertLinkCancelButton 1118
 #define AboutForm 1119
+#define AboutBadgeBitmap 1120
 
 #define kFrmNavHeaderFlagsObjectFocusStartState 0x00000001
 #define kFrmNavHeaderFlagsAppFocusStartState 0x00000002

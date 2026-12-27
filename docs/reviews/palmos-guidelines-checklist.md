@@ -48,7 +48,7 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
 | B1 | Use modal forms sparingly; standard picker pattern for choices | static | `PASS` | `LinkForm`/`InsertLinkForm` follow the list+OK/Cancel picker pattern |
 | B2 | All alerts use system alert resources (INFO/QUESTION/… styles), not custom dialogs | static | `PASS` | 17 `ALERT` blocks in `app.rcp` compile to 17 `Talt` resources — API Reference: "Alert dialog— Alert Resource (Talt)". Icon-class words verified: 0=INFORMATION, 1=CONFIRMATION, 3=ERROR; button counts match declarations; every raise site uses `FrmAlert`/`FrmCustomAlert` with a resource-defined ID; `alerts.c` maps `Err` → alert. No hand-rolled dialogs. (`AlertAbout` was replaced by the B4 About form.) Pinned by contract test |
 | B3 | Confirm destructive actions | static | `PASS` | `AlertDeleteConfirm` checked before delete in `mainform.c:279` and `noteform.c:474` |
-| B4 | About dialog: standard About box, title "About <app>", 156×156 at (2,2), centered OK, no Cancel, contains copyright/version; accessible from Options menu on main form | static | `FIXED` | UI Guidelines ch. 3 "About Dialogs" (p. 67, Table 3.6). **Defect:** `AlertAbout` was a one-line INFORMATION alert raised from the **Note** menu — no version, no copyright, wrong menu. **Fix:** `AboutForm AT (2 2 156 156)`, title "About PalmSid", version/licence/support fields, single centered `OK` button at (51,136,54,13), no Cancel; `AlertAbout` removed; `PSShowAboutDialog` (`lifecycle.c`) runs the standard `FrmInitForm`/`FrmDoDialog`/`FrmDeleteForm` pattern; command moved to a new **Options** pulldown. Version is read at runtime from the same `tver` ID 1000 resource the Launcher uses (`PS_TVER_ID`). Pinned by contract tests |
+| B4 | About dialog: standard About box, title "About <app>", 156×156 at (2,2), centered OK, no Cancel, contains copyright/version; accessible from Options menu on main form | static | `FIXED` | UI Guidelines ch. 3 "About Dialogs" (p. 67, Table 3.6). **Defect:** `AlertAbout` was a one-line INFORMATION alert raised from the **Note** menu — no version, no copyright, wrong menu. **Fix:** `AboutForm AT (2 2 156 156)`, title "About PalmSid", version/licence/support fields, single centered `OK` button at (51,136,54,13), no Cancel; `AlertAbout` removed; `PSShowAboutDialog` (`lifecycle.c`) runs the standard `FrmInitForm`/`FrmDoDialog`/`FrmDeleteForm` pattern; command moved to a new **Options** pulldown. Version is read at runtime from the same `tver` ID 1000 resource the Launcher uses (`PS_TVER_ID`). **Polish (post-v0.6 UI/UX batch):** `AboutForm` is `MODAL` so Palm OS draws the native modal title bar/frame, and embeds `FORMBITMAP AT (67 18) BITMAP AboutBadgeBitmap` (22×22 `icon_lg_1bpp.pbm` via top-level `BITMAP ID AboutBadgeBitmap`); fields moved to `(8,44,140,12)`, `(8,60,140,24)`, `(8,92,140,24)` below the badge/title band, OK stays `(51,136,54,13)`, no Cancel. Pinned by contract/layout tests |
 | B5 | No progress dialogs shown more than a few seconds | static | `PASS` | No progress dialogs used; operations are record-sized |
 | B6 | Set field focus when a data-entry form appears | static | `PASS` | `FrmSetFocus` called in `noteform.c` (×4), `notesession.c` |
 | B7 | Buttons at bottom of form; modeless → left edge; modal → ≥4 px clearance | static | `PASS` (deviation noted) | All button rows at the bottom (`y=146 h=13` → bottom edge 159) ✓. `NoteForm` (modeless) left-aligned at x=2 (spec pixel 1; 1 px inset — cosmetic). `LinkForm`/`InsertLinkForm` are modal (`FrmDoDialog`, `noteform.c:546`/`:429`) with symmetric 18 px margins vs the 4 px guidance (Fig 4.6, p. 79) — intent (borders can't blend) met, exact spec not. Widths 42/52/54 ≥ 36 px recommended ✓ |
@@ -120,7 +120,9 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
    `docs/superpowers/plans/2026-12-26-v0.6-backlog-features.md`.
 2. **Contract tests**: ✅ `tools/test_guidelines_contract.py` pins F1/F2
    (event chain), B2 (alerts-via-system-resources), B4 (About dialog
-   geometry, Options menu, modal pattern, `tver` ID), C1 (Edit menu), A2
+   geometry, `MODAL` attribute, centered `FORMBITMAP AT (67 18) BITMAP
+   AboutBadgeBitmap` badge, updated field coordinates, Options menu, modal
+   pattern, `tver` ID), C1 (Edit menu), A2
    (no Exit), A3 (tver ID 1000), A5 (icon families, 22×22 / 15×9 and
    44×44 / 30×18 144-dpi color, BMP/PBM/PPM parity, generator grid), C2
    (AUTOSHIFT on editable fields), E3 (full-screenful clamping), F7
@@ -155,7 +157,9 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
   the pinned PilRC v3.2 BMP loader is broken on 64-bit hosts.
 - **B4 — non-standard About** (FIXED): standard 156×156 About box at
   (2,2) with centred OK and no Cancel, reached from a new Options menu;
-  version comes from the `tver` resource.
+  version comes from the `tver` resource. Post-v0.6 UI/UX batch adds the
+  `MODAL` attribute (native title/frame) and centered 22×22
+  `AboutBadgeBitmap` form bitmap.
 - **B7 — button margins** (PASS, deviation noted): 1 px inset on the
   modeless form; 18 px (vs 4 px guidance) symmetric margins on modal forms.
 - Everything integration-critical (event chain, Find, GoTo, menus,
