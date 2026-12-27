@@ -213,7 +213,9 @@ static void PSSearch(Boolean reuseOpenDB, FindParamsPtr findParamsP)
         return;
     }
     ctx.words = words;
-    ctx.wordCount = PSFindParseWords(findParamsP->strToFind, words,
+    /* strToFind is preconverted with Palm's caseless-value table, not plain
+     * lowercase ASCII; parse strAsTyped so PSFindFold matches stored text. */
+    ctx.wordCount = PSFindParseWords(findParamsP->strAsTyped, words,
         (UInt16)(sizeof(words) / sizeof(words[0])));
     if (ctx.wordCount == 0) {
         findParamsP->more = false;

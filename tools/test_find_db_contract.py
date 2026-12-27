@@ -249,6 +249,22 @@ class FindDatabaseContractTests(unittest.TestCase):
             "PSSearch must set more and return when the Find screen is full",
         )
 
+    def test_search_parses_as_typed_string_not_preconverted_find_string(self):
+        body = function_body(LIFECYCLE, "PSSearch")
+        self.assertRegex(
+            body,
+            r"PSFindParseWords\s*\(\s*findParamsP->strAsTyped\s*,",
+            "Palm OS FindParams.strToFind is preconverted with the Palm "
+            "caseless-value table, not plain lowercase ASCII; PSSearch must "
+            "parse strAsTyped so PSFindFold matches stored record bytes",
+        )
+        self.assertNotRegex(
+            body,
+            r"findParamsP\s*->\s*strToFind\b",
+            "PSSearch must not compare preconverted strToFind bytes against "
+            "plain ASCII stored record data",
+        )
+
     def test_search_signature_and_visit_call_forward_reuse_flag(self):
         source = strip_comments(LIFECYCLE.read_text(encoding="utf-8"))
         self.assertRegex(
