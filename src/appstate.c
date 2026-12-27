@@ -85,7 +85,7 @@ void PSAppStateSave(const PSPersistState *stateP)
         return;
     }
     PrefSetAppPreferences(PS_DB_CREATOR, PS_PERSIST_PREF_ID,
-        PS_PERSIST_VERSION, stateP, (UInt16)sizeof(*stateP), true);
+        PS_PERSIST_VERSION, (void *)stateP, (UInt16)sizeof(*stateP), true);
 }
 
 Boolean PSAppStateShouldDeleteFresh(const Char *draftTitle,
@@ -197,5 +197,5 @@ void PSNavPersistSave(const PSNavPersistState *stateP)
         return;
     }
     PrefSetAppPreferences(PS_DB_CREATOR, PS_PERSIST_NAV_PREF_ID,
-        PS_NAV_PERSIST_VERSION, stateP, (UInt16)sizeof(*stateP), true);
+        PS_NAV_PERSIST_VERSION, (void *)stateP, (UInt16)sizeof(*stateP), true);
 }
