@@ -465,7 +465,7 @@ void PSInsertLinkMenu(void)
     dialogP = FrmInitForm(InsertLinkForm);
     listP = (ListType *)PSObject(dialogP, InsertLinkList);
     LstSetListChoices(listP, choices, (Int16)count);
-    LstSetSelection(listP, -1);
+    LstSetSelection(listP, 0);
     LstSetTopItem(listP, 0);
     button = FrmDoDialog(dialogP);
     selection = LstGetSelection(listP);
