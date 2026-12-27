@@ -42,6 +42,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Tapping the Link button with a selection inside a wikilink follows that link (or prompts to create the target note when missing).
 - [ ] Selecting across a line break for New Link shows `AlertInvalidLink` and leaves the field unchanged.
 - [ ] In a note in a non-Unfiled category, following a missing wikilink and confirming creation gives the new note the parent note's category (visible in its category trigger and in main-list category filtering); with the parent in Unfiled, the new note is Unfiled.
+- [ ] Opening a Global Find result whose match is inside a wikilink highlights the match; pressing Center enters link-cursor mode on that containing link (not the first link in the note), and pressing Center again follows it.
 - [ ] 5-way navigation in the note body: Up/Down scroll the text, Center enters link-cursor mode, Up/Down select links with auto-scroll, Center follows the selected link, and text selection/cursor editing is restored on exit.
 - [ ] Stylus selection and 5-way link-cursor mode do not interfere with each other.
 - [ ] Navigate a link chain A → B → C, switch to another app and back: the note form returns to C with the same text, and tapping Back returns to B and then Back returns to A (navigation history preserved across the app switch).

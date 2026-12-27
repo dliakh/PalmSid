@@ -30,6 +30,7 @@ Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21f
 - Global Find now works both in the active launch context (PalmSid already open, reusing the open database instead of failing a second open) and in the inactive launch context (from the Launcher or another application without globals, opening the database read-only and closing it on all exits), including early-stop and missing-database paths; Global Find sees just-typed text via `sysAppLaunchCmdSaveData`. The search now parses `FindParams.strAsTyped` because Palm OS delivers `strToFind` in its caseless-value encoding rather than lowercase ASCII, which had broken matching since Find was first added in v0.3.0.
 - Close/redraw fix prevents About dialog text from remaining overlaid on the previous screen.
 - New Link's newly wrapped selection is focused when pressing 5-way Center (insertion point kept at the wrapped target).
+- Entering link-cursor mode with a highlighted selection (including a global Find result) focuses the link containing that selection rather than always the first link in the note; pressing Center again follows it.
 - Insert Link form starts with the first note selected so 5-way object-focus navigation works like `LinkForm`.
 
 Changes in this section are between `v0.5.0` and `v0.6.0`.
