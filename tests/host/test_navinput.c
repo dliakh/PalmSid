@@ -34,6 +34,14 @@ static void test_palmone_change_events(void)
     assert(PSNavDecodeKey(0x0503, 0x0000, 0) == PS_NAV_KEY_NONE);
 }
 
+static void test_repeat_modifier(void)
+{
+    assert(PSNavIsRepeat(0x0040));
+    assert(PSNavIsRepeat(0x0048));
+    assert(!PSNavIsRepeat(0));
+    assert(!PSNavIsRepeat(0x0008));
+}
+
 static void test_non_nav_keys_are_not_decoded(void)
 {
     assert(PSNavDecodeKey(0x000b, 0, 0) == PS_NAV_KEY_NONE);
@@ -65,6 +73,7 @@ int main(void)
     test_palmone_change_events();
     test_palmone_page_nav_events();
     test_non_nav_keys_are_not_decoded();
+    test_repeat_modifier();
     puts("nav input tests passed");
     return 0;
 }

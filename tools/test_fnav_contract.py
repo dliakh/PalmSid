@@ -56,7 +56,7 @@ EXPECTED_FORMS = {
         ],
     },
     "LinkForm": {
-        "initial_state": "kFrmNavHeaderFlagsObjectFocusStartState",
+        "initial_state": "kFrmNavHeaderFlagsAppFocusStartState",
         "initial_object": "LinkList",
         "order": [
             "LinkList",
@@ -65,7 +65,7 @@ EXPECTED_FORMS = {
         ],
     },
     "InsertLinkForm": {
-        "initial_state": "kFrmNavHeaderFlagsObjectFocusStartState",
+        "initial_state": "kFrmNavHeaderFlagsAppFocusStartState",
         "initial_object": "InsertLinkList",
         "order": [
             "InsertLinkList",
