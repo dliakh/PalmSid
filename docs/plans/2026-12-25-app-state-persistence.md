@@ -1,8 +1,8 @@
 # Future Milestone: App State Persistence Across App Switches
 
 **Date:** 2026-12-25
-**Status:** Proposed, not scheduled — research findings + design sketch
-**Target:** Next minor release (user-visible behaviour change); separate branch
+**Status:** Implemented in `v0.6.0` (see the canonical `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md` §5.4–§5.5 and `docs/superpowers/plans/2026-12-25-app-state-persistence.md`); this file remains the original research findings and design sketch
+**Target:** Implemented in the unreleased `v0.6.0` candidate on `release/v0.6.0`
 **Affected Systems:** Palm OS app only (`src/lifecycle.c`, `src/noteform.c`,
 `src/notesession.c`, `src/mainform.c`, `src/uistate.c`, `src/db.c`,
 `src/app.rcp`). Sync tool untouched.

@@ -1,7 +1,7 @@
 # Relax Vault Filename Normalisation — Design
 
 **Date:** 2026-12-22
-**Status:** Implemented on `feat/relax-vault-title-slug` (pending merge and release); security review added non-printable Unicode filtering and vault containment fixes; follow-up review capped UTF-8 slug bytes, shared exclusive atomic writes across vault/PDB/state, and applied vault operations before committing state and PDB
+**Status:** Implemented on `feat/relax-vault-title-slug`, merged and released in `v0.4.0` (security review added non-printable Unicode filtering and vault containment fixes; follow-up review capped UTF-8 slug bytes, shared exclusive atomic writes across vault/PDB/state, and applied vault operations before committing state and PDB). As-built details for `v0.6.0` are consolidated in `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`.
 
 ## Intent
 

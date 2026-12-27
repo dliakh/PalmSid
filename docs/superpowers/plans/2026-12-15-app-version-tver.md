@@ -12,6 +12,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-15-app-version-tver-design.md`
 
+> **As-built update (v0.6.0):** the `tver` resource ID was corrected from 1 to 1000 so the Palm OS Launcher displays the version; the About dialog also reads ID 1000, and the release workflow verifies it. See `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md` for current behavior; `ID 1` references below are historical plan instructions.
+
 ## Global Constraints
 
 - Palm OS system/launcher app-info version only (`tver` resource). Do NOT surface version in the in-app About dialog (`src/app.rcp` `AlertAbout` and `src/lifecycle.c` remain unchanged).

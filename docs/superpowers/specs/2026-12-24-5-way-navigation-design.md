@@ -1,7 +1,7 @@
 # 5-Way Navigation Design
 
 Date: 2026-12-24
-Status: approved for planning
+Status: implemented in v0.5.0; as-built updated for v0.6.0 (canonical details in `2026-12-27-v0.6.0-system-specification.md`)
 
 ## Intent
 
@@ -150,10 +150,14 @@ hijacking of user-assigned hardware application buttons.
   `PSEngValidateTitle`) and has host unit tests. The `Link` button keeps
   using the existing deduplicating `PSEngCollectLinks` into `gLinkTargets` /
   `gLinkCount` unchanged.
-- On entering link-cursor mode, select the link nearest the current insert
-  point / scroll position (first link as a simple default), scroll the body
-  so that link is visible, and draw a visible highlight or focus frame around
-  that link's text bounds.
+- On entering link-cursor mode, collect every valid link span; if the body
+  field has a non-empty selection (for example a Global Find match or a
+  freshly wrapped New Link selection), use the selection start as the anchor;
+  otherwise use the insertion point. Select the link containing the anchor
+  (`PSLinkCursorNearest`: first span whose end is after the anchor, else the
+  last span), scroll the body so that link is visible, and draw the link
+  selection highlight. This ensures highlighted text inside a wikilink
+  focuses that link rather than always the first link in the note.
 - Up/Down cycle through the occurrences in body reading order (non-wrapping:
   Up at the first link and Down at the last link consume the key without
   moving); redraw the highlight and scroll the body so the selected link
@@ -176,17 +180,30 @@ hijacking of user-assigned hardware application buttons.
 
 ### `LinkForm` and `InsertLinkForm`
 
-- Modal dialogs start in object focus mode by system default; `fnav`
-  resources give an explicit order over the list and the Open/Cancel (or
-  Insert/Cancel) buttons, plus explicit initial focus on the list.
-- No custom key handler is needed: the OS draws focus rings and moves focus
-  with Left/Right/Up/Down, and Center activates the focused button or
-  toggles the list's interaction mode. Selecting a row in the list and
-  activating Open/Insert follows the existing `FrmDoDialog` result path.
-- If verification shows that Center on a focused list row dismisses
-  `FrmDoDialog` with the list ID (as a stylus tap might), accept that ID as
-  confirmation or add a small handler to keep the dialog open until
-  Open/Insert is pressed.
+- Modal dialogs start in object-focus mode (`kFrmNavHeaderFlagsObjectFocusStartState`);
+  `fnav` resources give explicit initial focus and order over the list and
+  Open/Cancel or Insert/Cancel buttons. Both lists are initialized with
+  selection 0 and top item 0 before `FrmDoDialog`.
+- Both dialogs install the shared handler in `src/modallist.c`
+  (`PSModalListDialogSetup`/`PSModalListDialogHandleEvent`):
+  - `frmOpenEvent`/`frmUpdateEvent` draw the form and list.
+  - With the list focused: Up/Down move the selection (clamped, made visible,
+    redrawn); Left focuses Open/Insert; Right focuses Cancel; Center posts a
+    synthetic `lstSelectEvent` for the selected row.
+  - With a button focused: Left/Right move focus between Open/Insert and
+    Cancel; Up/Down return focus to the list; Center posts a synthetic
+    `ctlSelectEvent` for the focused button; `PSNavFocusObject` is used when
+    supported, with tracked focus fallback.
+  - Stylus and other non-nav events return false so default dialog handling
+    still works. The existing `FrmDoDialog` result check accepts either the
+    accept-button ID or the list ID (`LinkOpenButton`/`LinkList`,
+    `InsertLinkSelectButton`/`InsertLinkList`).
+- **Known limitation in v0.6.0 (backlog item 6):** Center on the focused list
+  posts `lstSelectEvent`, but `FrmDoDialog` does not return on a list-select
+  event; Center therefore does not activate Insert/Open yet. Tapping
+  Insert/Open works, and Up/Down/Left/Right/button-Center work. Fixing this
+  and aligning modal Left-exit semantics with the native focus model is
+  deferred to the post-v0.6 backlog.
 
 ### Up/Down routing rule
 
@@ -243,19 +260,20 @@ To avoid conflicts between paging and vertical focus movement:
 - On-device verification on a Tungsten E for navigation focus/selection,
   link cursor drawing and redraw, and Center/Up/Down behavior.
 
-## Left to the builder
+## Resolved implementation notes
 
-- Verify exact PilRC 3.2 `NAVIGATION` syntax and compile all four `fnav`
-  resources with zero PILRC warnings (warnings are fatal in the Makefile).
-- Confirm feature constants and syscall trap numbers for
-  `HsNavObjectTakeFocus` / `FrmNavObjectTakeFocus` against available SDK or
-  device documentation; if unavailable, apply the `fnav`-only fallback.
-- Choose the concrete link highlight drawing/redraw technique using
-  OS 3.5-safe drawing calls and field metrics.
-- Decide how to enter object focus mode on Center when the OS default
-  handler already provides a transition, so Center is not processed twice.
-- Verify whether Center on a focused list row in `LinkForm` /
-  `InsertLinkForm` dismisses `FrmDoDialog` with the list ID, and handle it
-  as specified above.
-- Ensure all focus and link-cursor state resets across form load, goto,
-  dialog return, and note navigation.
+- All four `fnav` resources compile with PilRC 3.2 with zero warnings and are
+  pinned by `tools/test_fnav_contract.py`; `AboutForm` also has ID 1119.
+- Focus backend detection and trap selectors are implemented in
+  `src/navfocus.c` (`hsEx` v1 → HsNav `0xA349:0xB7`; `hsEx` v2+/sys feature 32
+  → FrmNav `0xA46F:0xA`; `fway` → synthetic focus-take event).
+- Link highlighting uses the field selection over the exact link span
+  (`FldSetSelection` + `FldDrawField`) with the insertion point hidden while
+  link-cursor mode is active.
+- First Center on a newly opened note focuses the body and immediately
+  enters link-cursor mode (if links exist) or text editing, avoiding an extra
+  press on legacy Navigator devices.
+- Modal list Center behavior was verified on the Tungsten E and found not to
+  dismiss `FrmDoDialog`; recorded as backlog item 6 (see above).
+- Focus and link-cursor state resets are handled on form open/goto, Done,
+  Back, Delete, focus transitions, and link navigation.

@@ -1,5 +1,7 @@
 # Session 1: App Version (Palm OS `tver`) Implementation Plan
 
+> **As-built update (v0.6.0):** the `tver` resource ID was corrected from 1 to 1000 (Launcher Info); the About dialog reads ID 1000 and the release workflow verifies it. See `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`; `ID 1` references below are historical plan instructions.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the Palm OS system app-info version (`tver`) report the PalmSid release version from a single `VERSION` source of truth.

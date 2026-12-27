@@ -1,6 +1,6 @@
 # Design: first release baseline, changelog, and v0.2.0 tag
 
-**Status:** Implemented on `master` (`7bae9d0`, `701e8b5`, `6bd7523`, and follow-up changelog/version bumps through `e513da6`).
+**Status:** Implemented on `master` (`7bae9d0`, `701e8b5`, `6bd7523`, and follow-up changelog/version bumps through `e513da6`). Later releases extended the workflow to the pinned Docker build, Python package assets, `VERSION ID 1000`, and prepended `docs/releasing/RELEASE_NOTES.md`; see `RELEASING.md`, `.github/workflows/release.yml`, and `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`.
 
 ## Intent
 

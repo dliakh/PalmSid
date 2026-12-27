@@ -1,7 +1,7 @@
 # Host Sync Python Package Design
 
 **Date:** 2026-12-17
-**Status:** Implemented on `master` (approved 2026-12-17; delivered via `2d844fd`–`e80f5e7`, released in `0.3.0` / `6309f0c`)
+**Status:** Implemented on `master` (approved 2026-12-17; delivered via `2d844fd`–`e80f5e7`, released in `0.3.0` / `6309f0c`); as-built details for `v0.6.0` are consolidated in `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`.
 
 ## Intent
 
