@@ -362,7 +362,7 @@ class NavPersistenceContractTests(unittest.TestCase):
             r"PSDBFindByTitle\s*\([^)]*\).*errNone",
         )
 
-    def test_goto_and_find_new_globals_reset_navigation_history(self):
+    def test_goto_new_globals_resets_navigation_history_and_find_does_not(self):
         body = function_body(LIFECYCLE, "PilotMain")
         goto = body[body.find("cmd == sysAppLaunchCmdGoTo"):]
         find = body[body.find("cmd == sysAppLaunchCmdFind"):
@@ -379,12 +379,8 @@ class NavPersistenceContractTests(unittest.TestCase):
             goto.find("PSNavReset()"),
             goto.find("PSGoToRecord("),
         )
-        self.assertIn("PSNavReset()", find)
-        self.assertIn("sysAppLaunchFlagNewGlobals", find)
-        self.assertLess(
-            find.find("sysAppLaunchFlagNewGlobals"),
-            find.find("PSNavReset()"),
-        )
+        self.assertNotIn("PSNavReset()", find)
+        self.assertNotIn("sysAppLaunchFlagNewGlobals", find)
 
     def test_find_uses_subcall_flag_to_gate_global_db_reuse(self):
         body = function_body(LIFECYCLE, "PilotMain")

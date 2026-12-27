@@ -730,6 +730,8 @@ static void test_save_body_keeps_title_and_allows_unvalidated_content(void)
 
 typedef struct {
     UInt16 visited;
+    UInt16 firstRecord;
+    UInt16 lastRecord;
     UInt16 cardNo;
     LocalID dbID;
     Boolean stopAfter;
@@ -740,10 +742,13 @@ static Boolean count_search_visitor(UInt16 recordNum, const Char *recordP,
 {
     SearchVisitCtx *ctx;
 
-    (void)recordNum;
     (void)recordP;
     (void)recordSize;
     ctx = (SearchVisitCtx *)context;
+    if (ctx->visited == 0) {
+        ctx->firstRecord = recordNum;
+    }
+    ctx->lastRecord = recordNum;
     ctx->visited++;
     ctx->cardNo = cardNo;
     ctx->dbID = dbID;
@@ -762,7 +767,7 @@ static void test_visit_search_records_reuses_open_database(void)
     memset(&ctx, 0, sizeof(ctx));
     stopped = true;
 
-    assert(PSDBVisitSearchRecords(true, count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(true, 0, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 2);
     assert(ctx.cardNo == 0);
@@ -787,7 +792,7 @@ static void test_visit_search_records_inactive_ignores_open_database(void)
     memset(&ctx, 0, sizeof(ctx));
     stopped = true;
 
-    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(false, 0, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 2);
     assert(!stopped);
@@ -810,7 +815,7 @@ static void test_visit_search_records_inactive_early_stop_closes_search_db(void)
     ctx.stopAfter = true;
     stopped = false;
 
-    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(false, 0, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 1);
     assert(stopped);
@@ -833,7 +838,7 @@ static void test_visit_search_records_early_stop_keeps_open_database(void)
     ctx.stopAfter = true;
     stopped = false;
 
-    assert(PSDBVisitSearchRecords(true, count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(true, 0, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 1);
     assert(stopped);
@@ -853,7 +858,7 @@ static void test_visit_search_records_closed_database_opens_and_closes(void)
     memset(&ctx, 0, sizeof(ctx));
     stopped = true;
 
-    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(false, 0, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 1);
     assert(!stopped);
@@ -873,7 +878,7 @@ static void test_visit_search_records_closed_early_stop_closes_opened_db(void)
     ctx.stopAfter = true;
     stopped = false;
 
-    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(false, 0, count_search_visitor, &ctx, &stopped)
         == errNone);
     assert(ctx.visited == 1);
     assert(stopped);
@@ -892,11 +897,41 @@ static void test_visit_search_records_missing_database_fails(void)
     memset(&ctx, 0, sizeof(ctx));
     stopped = true;
 
-    assert(PSDBVisitSearchRecords(false, count_search_visitor, &ctx, &stopped)
+    assert(PSDBVisitSearchRecords(false, 0, count_search_visitor, &ctx, &stopped)
         == PS_ERR_DATABASE);
     assert(ctx.visited == 0);
     assert(!stopped);
     assert(gFakeDB.openDatabaseCount == 0);
+}
+
+static void test_visit_search_records_honors_start_record(void)
+{
+    UInt16 index;
+    SearchVisitCtx ctx;
+    Boolean stopped;
+
+    open_database();
+    assert(PSDBCreateNote("Alpha", "a", &index) == errNone);
+    assert(PSDBCreateNote("Beta", "b", &index) == errNone);
+    assert(PSDBCreateNote("Gamma", "c", &index) == errNone);
+    assert(PSDBCreateNote("Delta", "d", &index) == errNone);
+    memset(&ctx, 0, sizeof(ctx));
+    stopped = true;
+
+    assert(PSDBVisitSearchRecords(true, 2, count_search_visitor, &ctx, &stopped)
+        == errNone);
+    assert(ctx.visited == 2);
+    assert(ctx.firstRecord == 2);
+    assert(ctx.lastRecord == 3);
+    assert(!stopped);
+
+    memset(&ctx, 0, sizeof(ctx));
+    stopped = true;
+    assert(PSDBVisitSearchRecords(true, 4, count_search_visitor, &ctx, &stopped)
+        == errNone);
+    assert(ctx.visited == 0);
+    assert(!stopped);
+    PSDBClose();
 }
 
 int main(void)
@@ -947,6 +982,7 @@ int main(void)
     test_visit_search_records_closed_database_opens_and_closes();
     test_visit_search_records_closed_early_stop_closes_opened_db();
     test_visit_search_records_missing_database_fails();
+    test_visit_search_records_honors_start_record();
     puts("database tests passed");
     return 0;
 }

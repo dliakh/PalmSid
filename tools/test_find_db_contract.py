@@ -57,17 +57,19 @@ class FindDatabaseContractTests(unittest.TestCase):
         self.assertRegex(
             header,
             r"Err\s+PSDBVisitSearchRecords\s*\(\s*Boolean\s+reuseOpenDB\s*,"
+            r"\s*UInt16\s+startRecord\s*,"
             r"\s*PSDBSearchRecordFn\s+visitor\s*,\s*void\s*\*\s*context\s*,"
             r"\s*Boolean\s*\*\s*stoppedP\s*\)\s*;",
-            "PSDBVisitSearchRecords must accept the reuseOpenDB flag first",
+            "PSDBVisitSearchRecords must accept reuseOpenDB then startRecord",
         )
 
     def test_visit_search_records_reuse_is_gated_on_subcall_flag(self):
         source = strip_comments(DB.read_text(encoding="utf-8"))
         self.assertRegex(
             source,
-            r"Err\s+PSDBVisitSearchRecords\s*\(\s*Boolean\s+reuseOpenDB\s*,",
-            "PSDBVisitSearchRecords must take reuseOpenDB as its first parameter",
+            r"Err\s+PSDBVisitSearchRecords\s*\(\s*Boolean\s+reuseOpenDB\s*,"
+            r"\s*UInt16\s+startRecord\s*,",
+            "PSDBVisitSearchRecords must take reuseOpenDB then startRecord",
         )
         body = function_body(DB, "PSDBVisitSearchRecords")
         branch = re.search(
@@ -150,6 +152,19 @@ class FindDatabaseContractTests(unittest.TestCase):
             "application database",
         )
 
+    def test_visit_search_records_starts_at_start_record(self):
+        body = function_body(DB, "PSDBVisitSearchRecords")
+        self.assertRegex(
+            body,
+            r"\brecordNum\s*=\s*startRecord\s*;",
+            "PSDBVisitSearchRecords must initialize iteration from startRecord",
+        )
+        self.assertNotRegex(
+            body,
+            r"\brecordNum\s*=\s*0\s*;",
+            "PSDBVisitSearchRecords must not restart iteration at record 0",
+        )
+
     def test_pilot_main_computes_subcall_flag_and_passes_it_to_search(self):
         body = function_body(LIFECYCLE, "PilotMain")
         find = body[body.find("cmd == sysAppLaunchCmdFind"):
@@ -172,6 +187,68 @@ class FindDatabaseContractTests(unittest.TestCase):
             find.find("PSSearch("),
         )
 
+    def test_pilot_main_find_branch_avoids_app_globals(self):
+        body = function_body(LIFECYCLE, "PilotMain")
+        find = body[body.find("cmd == sysAppLaunchCmdFind"):
+                     body.find("cmd == sysAppLaunchCmdGoTo")]
+        for forbidden in (
+            "PSNavReset",
+            "sysAppLaunchFlagNewGlobals",
+            "sNavPersist",
+            "sStartupFormID",
+            "gNoteDB",
+        ):
+            self.assertNotIn(
+                forbidden,
+                find,
+                "the Find branch must not touch app globals: %s" % forbidden,
+            )
+
+    def test_find_yield_helper_ignores_record_zero_and_waits_sixteen(self):
+        header = strip_comments(
+            (ROOT / "src" / "find.h").read_text(encoding="utf-8"))
+        self.assertRegex(
+            header,
+            r"\bBoolean\s+PSFindShouldYield\s*\(\s*UInt16\s+recordNum\s*,"
+            r"\s*Boolean\s+eventAvail\s*\)\s*;",
+        )
+        body = function_body(ROOT / "src" / "find.c", "PSFindShouldYield")
+        self.assertIn("recordNum > 0", body)
+        self.assertRegex(body, r"\(?\s*recordNum\s*&\s*0x000f\s*\)?\s*==\s*0")
+        self.assertIn("eventAvail", body)
+        visit = function_body(LIFECYCLE, "PSSearchVisit")
+        self.assertRegex(
+            visit,
+            r"PSFindShouldYield\s*\(\s*recordNum\s*,\s*"
+            r"EvtSysEventAvail\s*\(\s*true\s*\)\s*\)",
+            "PSSearchVisit must use PSFindShouldYield for event yielding",
+        )
+        self.assertNotRegex(
+            visit,
+            r"recordNum\s*&\s*0x000f",
+            "PSSearchVisit must not duplicate the yield record rule",
+        )
+
+    def test_search_handles_full_header_and_starts_at_saved_record(self):
+        body = function_body(LIFECYCLE, "PSSearch")
+        header = body.find("FindDrawHeader")
+        self.assertGreater(header, -1)
+        more = body.find("findParamsP->more = true", header)
+        ret = body.find("return;", header)
+        visit = body.find("PSDBVisitSearchRecords(", header)
+        self.assertGreater(more, header)
+        self.assertGreater(ret, header)
+        self.assertLess(more, visit,
+                        "FindDrawHeader full result must return before search")
+        self.assertLess(ret, visit,
+                        "FindDrawHeader full result must return before search")
+        self.assertRegex(
+            body,
+            r"if\s*\(\s*(?:ctx\.done|FindDrawHeader\s*\([^;]*\))\s*\)\s*\{"
+            r"\s*findParamsP->more\s*=\s*true\s*;\s*return\s*;\s*\}",
+            "PSSearch must set more and return when the Find screen is full",
+        )
+
     def test_search_signature_and_visit_call_forward_reuse_flag(self):
         source = strip_comments(LIFECYCLE.read_text(encoding="utf-8"))
         self.assertRegex(
@@ -184,8 +261,10 @@ class FindDatabaseContractTests(unittest.TestCase):
         self.assertRegex(
             body,
             r"PSDBVisitSearchRecords\s*\(\s*reuseOpenDB\s*,\s*"
+            r"findParamsP->recordNum\s*,\s*"
             r"PSSearchVisit\s*,\s*&ctx\s*,\s*&stopped\s*\)\s*;",
-            "PSSearch must forward reuseOpenDB to PSDBVisitSearchRecords",
+            "PSSearch must forward reuseOpenDB and findParamsP->recordNum to "
+            "PSDBVisitSearchRecords",
         )
         self.assertNotIn("gNoteDB", body)
 

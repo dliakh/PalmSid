@@ -116,6 +116,11 @@ static Boolean PSFindMatchRecord(const Char *titleP, UInt16 titleLen,
     return true;
 }
 
+Boolean PSFindShouldYield(UInt16 recordNum, Boolean eventAvail)
+{
+    return (Boolean)(recordNum > 0 && (recordNum & 0x000f) == 0 && eventAvail);
+}
+
 Boolean PSFindRecordMatches(const void *recordP, UInt32 recordSize,
     Char words[][maxFindStrLen + 1], UInt16 wordCount,
     UInt16 *posP, UInt16 *fieldP, UInt16 *lenP)

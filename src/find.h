@@ -8,5 +8,6 @@ UInt16 PSFindParseWords(const Char *sourceP,
 Boolean PSFindRecordMatches(const void *recordP, UInt32 recordSize,
     Char words[][maxFindStrLen + 1], UInt16 wordCount,
     UInt16 *posP, UInt16 *fieldP, UInt16 *lenP);
+Boolean PSFindShouldYield(UInt16 recordNum, Boolean eventAvail);
 
 #endif

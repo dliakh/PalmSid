@@ -532,8 +532,8 @@ static Err PSDBCloseForSearch(DmOpenRef dbP)
     return errNone;
 }
 
-Err PSDBVisitSearchRecords(Boolean reuseOpenDB, PSDBSearchRecordFn visitor,
-    void *context, Boolean *stoppedP)
+Err PSDBVisitSearchRecords(Boolean reuseOpenDB, UInt16 startRecord,
+    PSDBSearchRecordFn visitor, void *context, Boolean *stoppedP)
 {
     DmOpenRef dbP;
     PSSearchDbInfo info;
@@ -567,7 +567,7 @@ Err PSDBVisitSearchRecords(Boolean reuseOpenDB, PSDBSearchRecordFn visitor,
         }
         openedHere = true;
     }
-    recordNum = 0;
+    recordNum = startRecord;
     for (;;) {
         recordH = DmQueryNextInCategory(dbP, &recordNum, dmAllCategories);
         if (recordH == NULL) {

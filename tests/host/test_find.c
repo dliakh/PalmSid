@@ -174,6 +174,27 @@ static void test_record_without_body_terminator_does_not_match_body(void)
         &pos, &field, &length));
 }
 
+static void test_yield_never_at_record_zero(void)
+{
+    assert(!PSFindShouldYield(0, true));
+    assert(!PSFindShouldYield(0, false));
+}
+
+static void test_yield_requires_sixteen_records_and_pending_event(void)
+{
+    UInt16 recordNum;
+
+    for (recordNum = 1; recordNum < 16; recordNum++) {
+        assert(!PSFindShouldYield(recordNum, true));
+        assert(!PSFindShouldYield(recordNum, false));
+    }
+    assert(!PSFindShouldYield(16, false));
+    assert(PSFindShouldYield(16, true));
+    assert(!PSFindShouldYield(17, true));
+    assert(!PSFindShouldYield(24, true));
+    assert(PSFindShouldYield(32, true));
+}
+
 int main(void)
 {
     test_parse_words_splits_on_whitespace();
@@ -188,6 +209,8 @@ int main(void)
     test_record_matches_rejects_null();
     test_record_without_title_terminator_does_not_match();
     test_record_without_body_terminator_does_not_match_body();
+    test_yield_never_at_record_zero();
+    test_yield_requires_sixteen_records_and_pending_event();
     puts("find tests passed");
     return 0;
 }
