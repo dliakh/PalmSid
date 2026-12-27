@@ -33,6 +33,10 @@ Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21f
 - Entering link-cursor mode with a highlighted selection (including a global Find result) focuses the link containing that selection rather than always the first link in the note; pressing Center again follows it.
 - Insert Link form starts with the first note selected so 5-way object-focus navigation works like `LinkForm`.
 
+### Known issues
+
+- Deliberately deferred v0.6.0 issues are listed in `docs/releasing/RELEASE_NOTES.md`: About dialog icon/title polish, Left-button exit from selection/object-focus mode, two sync observations needing reproduction, and Center activation of Insert/Open in the Link/Insert Link modal dialogs (tapping Insert/Open and Up/Down selection work). See `docs/plans/2026-12-26-post-v0.6-backlog.md` for tracking.
+
 Changes in this section are between `v0.5.0` and `v0.6.0`.
 
 ## [0.5.0] - 2026-12-24

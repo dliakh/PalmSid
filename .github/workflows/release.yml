@@ -71,6 +71,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
+          body_path: docs/releasing/RELEASE_NOTES.md
           files: |
             out/PalmSid.prc
             out/PalmSid.prc.sha256

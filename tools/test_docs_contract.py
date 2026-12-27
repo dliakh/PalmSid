@@ -6,6 +6,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG = ROOT / "docs" / "plans" / "2026-12-26-post-v0.6-backlog.md"
 CHECKLIST = ROOT / "docs" / "releasing" / "physical-test-checklist.md"
+RELEASE_NOTES = ROOT / "docs" / "releasing" / "RELEASE_NOTES.md"
+SYSTEM_SPEC = (
+    ROOT / "docs" / "superpowers" / "specs"
+    / "2026-12-27-v0.6.0-system-specification.md"
+)
 
 
 class BacklogDocsContractTests(unittest.TestCase):
@@ -34,6 +39,42 @@ class BacklogDocsContractTests(unittest.TestCase):
     def test_backlog_keeps_sync_observations(self):
         self.assertIn("sync observation: empty-note", self.text)
         self.assertIn("sync observation: colon-title", self.text)
+
+
+class ReleaseNotesDocsContractTests(unittest.TestCase):
+    def test_release_notes_list_deferred_known_issues_from_backlog(self):
+        notes = RELEASE_NOTES.read_text(encoding="utf-8").lower()
+        self.assertIn("known issues deliberately deferred", notes)
+        for phrase in (
+            "about dialog icon",
+            "about dialog title styling",
+            "left button focus exit",
+            "empty-note edit conflict",
+            "colon-title slug",
+            "insert link / link dialog center activation",
+        ):
+            self.assertIn(phrase, notes)
+        self.assertIn("2026-12-26-post-v0.6-backlog.md", notes)
+
+
+class SystemSpecContractTests(unittest.TestCase):
+    def test_as_built_system_spec_covers_shipped_behaviour(self):
+        self.assertTrue(SYSTEM_SPEC.is_file(),
+                        "canonical v0.6.0 system specification must exist")
+        text = SYSTEM_SPEC.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "as-built system specification",
+            "global find",
+            "strastyped",
+            "command toolbar",
+            "preventfieldbuttons",
+            "link-cursor",
+            "preferences",
+            "known limitations",
+            "palmsid-sync-device",
+            "reproducibility checklist",
+        ):
+            self.assertIn(phrase, text)
 
 
 class ChecklistDocsContractTests(unittest.TestCase):

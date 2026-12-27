@@ -13,7 +13,7 @@
 
 ## Release steps
 
-1. On a local release branch off integrated `master`, update `VERSION` to `X.Y.Z`, add the `CHANGELOG.md` section, and update `tools/test_changelog.py`.
+1. On a local release branch off integrated `master`, update `VERSION` to `X.Y.Z`, add the `CHANGELOG.md` section, update `docs/releasing/RELEASE_NOTES.md` (release summary and known issues deferred from this release), and update `tools/test_changelog.py`.
 2. Commit the release-prep changes.
 3. Run full verification: `make test`, `make sync-test`, `python3 tools/check_layout.py`, and the device build producing `out/PalmSid.prc` (see [Device build](#device-build)).
 4. Physical testing: install that untagged `out/PalmSid.prc` on the developer's Tungsten E and run the [physical-test checklist](docs/releasing/physical-test-checklist.md). Extend the checklist whenever a release adds or changes user-visible behavior. Do not push `master` or any tag yet (a local-only tag is harmless only if never pushed), and freeze `master`: merge no other work while the release candidate is being tested.

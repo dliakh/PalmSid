@@ -56,6 +56,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("sha256sum out/PalmSid.prc > out/PalmSid.prc.sha256", text)
         self.assertIn("out/PalmSid.prc", text)
         self.assertIn("out/PalmSid.prc.sha256", text)
+        self.assertIn("body_path: docs/releasing/RELEASE_NOTES.md", text)
         self.assertIn("generate_release_notes: true", text)
 
     def test_workflow_builds_smoke_tests_and_publishes_python_package(self):
