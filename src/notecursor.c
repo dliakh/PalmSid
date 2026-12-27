@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "notecursor.h"
 
 static UInt16 PSNoteCursorClamp(UInt16 offset, UInt16 textLength)

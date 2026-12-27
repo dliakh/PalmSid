@@ -1,3 +1,4 @@
+#include <PalmOS.h>
 #include "listnav.h"
 
 static Int16 PSListNavClamp(Int32 value, Int16 low, Int16 high)
