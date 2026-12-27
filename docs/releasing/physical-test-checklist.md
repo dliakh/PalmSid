@@ -7,8 +7,8 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] `PalmSid.prc` installs over the previous release without errors and launches from the Launcher.
 - [ ] The Launcher's large and small PalmSid icons render correctly on the device palette and resolution, including the colour/hi-res family on the Tungsten E; the circular badge contains the gem glyph in both the 1-bit and colour variants.
 - [ ] Launcher Info shows the release version (`X.Y.Z`, from the `tver` resource).
-- [ ] Options → About PalmSid shows the release version and the expected license/support text, and closing it returns to the form it was opened from (main list or note form) with that form fully redrawn and no About text/artifacts remaining.
-- [ ] The About dialog has no product icon in v0.6.0; the About-dialog icon polish stays in the post-v0.6 backlog and is not expected here.
+- [ ] Options → About PalmSid opens a standard 156×156 dialog with the native modal title bar/frame (not a tab-like modeless title), shows the release version and expected license/support text, and closing it returns to the form it was opened from (main list or note form) with that form fully redrawn and no About text/artifacts remaining.
+- [ ] The About dialog shows the centered 1-bit gem-in-circle product badge above the text fields with no overlap, legible on the Tungsten E colour/density display, while the centered OK button and no-Cancel layout stay standard; reachable from both MainForm and NoteForm.
 
 ## Main form and app state
 

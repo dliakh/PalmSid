@@ -23,6 +23,7 @@ class BacklogDocsContractTests(unittest.TestCase):
         self.assertIn("window title", self.text)
         self.assertIn("tab", self.text)
         self.assertIn("resource layout", self.text)
+        self.assertIn("implemented in the post-v0.6 ui/ux batch", self.text)
 
     def test_backlog_records_left_button_exit_and_native_look_goal(self):
         for phrase in (
@@ -76,6 +77,11 @@ class SystemSpecContractTests(unittest.TestCase):
         ):
             self.assertIn(phrase, text)
 
+    def test_system_spec_records_about_modal_badge_polish(self):
+        text = SYSTEM_SPEC.read_text(encoding="utf-8").lower()
+        for phrase in ("aboutbadgebitmap", "formbitmap", "modal", "67 18"):
+            self.assertIn(phrase, text)
+
 
 class ChecklistDocsContractTests(unittest.TestCase):
     def setUp(self):
@@ -83,6 +89,15 @@ class ChecklistDocsContractTests(unittest.TestCase):
         self.unchecked = [
             line.lower() for line in self.lines if line.strip().startswith("- [ ]")
         ]
+
+    def test_checklist_covers_about_modal_title_and_badge(self):
+        text = "\n".join(
+            line for line in self.unchecked
+            if "options → about" in line or "about dialog" in line)
+        self.assertTrue(text)
+        for phrase in ("native modal title", "product badge", "legible",
+                       "redrawn", "note form"):
+            self.assertIn(phrase, text)
 
     def test_checklist_covers_active_and_inactive_global_find(self):
         find_lines = "\n".join(
