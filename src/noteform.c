@@ -348,10 +348,19 @@ void PSNoteResetLinkCursor(void)
     }
 }
 
+static void PSActivateNoteControl(UInt16 controlID)
+{
+    EventType event;
+
+    MemSet(&event, sizeof(EventType), 0);
+    event.eType = ctlSelectEvent;
+    event.data.ctlSelect.controlID = controlID;
+    (void)PSNoteFormHandleEvent(&event);
+}
+
 static Boolean PSActivateNoteFocused(FormType *formP)
 {
     FieldType *bodyP;
-    EventType event;
 
     switch (sFocusedObject) {
     case NoteBodyField:
@@ -369,10 +378,7 @@ static Boolean PSActivateNoteFocused(FormType *formP)
     case NoteCategoryTrigger:
     case NoteLinkButton:
     case NoteBackButton:
-        MemSet(&event, sizeof(EventType), 0);
-        event.eType = ctlSelectEvent;
-        event.data.ctlSelect.controlID = sFocusedObject;
-        PSNoteFormHandleEvent(&event);
+        PSActivateNoteControl(sFocusedObject);
         return true;
     default:
         return false;
@@ -934,6 +940,17 @@ Boolean PSNoteFormHandleEvent(EventType *eventP)
         }
         if (sObjectFocus && navEvent) {
             break;
+        }
+        if (!sObjectFocus && navKey == PS_NAV_KEY_LEFT) {
+            if (PSNavIsRepeat(eventP->data.keyDown.modifiers)) {
+                return true;
+            }
+            if (PSNavCanGoBack()) {
+                PSActivateNoteControl(NoteBackButton);
+            } else {
+                PSActivateNoteControl(NoteDoneCommand);
+            }
+            return true;
         }
         if (!sObjectFocus && navEvent &&
             (navKey == PS_NAV_KEY_LEFT || navKey == PS_NAV_KEY_RIGHT ||

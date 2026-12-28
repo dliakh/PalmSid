@@ -21,6 +21,8 @@ exit, not history back, per `docs/superpowers/specs/2026-12-27-5-way-focus-align
 Any future history-back behavior needs a new design that reconciles with this
 focus-mode model. The proposal below is retained as historical context only.
 
+**App-focus update:** Non-focus (app-focus) Left Back/Done behavior on `NoteForm` is specified in `docs/superpowers/specs/2026-12-28-note-left-back-done-design.md`. Object-focus/link-cursor Left remains focus-mode exit.
+
 ## Motivation
 
 On narrow 160px screens the user often navigates link chains (`A -> B -> C`)

@@ -6,6 +6,13 @@
 void PSNavReset(void);
 void PSNavPush(const Char *title);
 Boolean PSNavPop(Char *titleBuf, UInt16 titleCap);
+/* Read-only newest-first history lookup: fromNewest 0 is the most recent
+ * entry. Copies a truncated NUL-terminated title and returns false when
+ * out of range, titleBuf is NULL, or titleCap is 0. Does not mutate history. */
+Boolean PSNavStatePeek(UInt16 fromNewest, Char *titleBuf, UInt16 titleCap);
+/* Read-only check whether any history entry resolves to an existing note
+ * via PSEngResolveLink. Empty or all-stale history returns false. */
+Boolean PSNavCanGoBack(void);
 /* Fixed-stride (PS_TITLE_MAX + 1 bytes per entry) export/import of the
  * navigation history, oldest entry first. PSNavStateGet writes at most
  * min(history count, maxEntries, PS_HISTORY_DEPTH) entries into buf and
