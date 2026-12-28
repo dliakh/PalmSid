@@ -68,6 +68,7 @@ class ChangelogTests(unittest.TestCase):
             "object focus",
             "left",
             "link-cursor",
+            "border",
         ):
             self.assertIn(phrase, text)
 

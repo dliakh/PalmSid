@@ -26,6 +26,10 @@ behavior compatible.
     move the highlighted row with clamping and scrolling; Center or Right
     accepts Insert/Open; Left exits selection mode and a second Left cancels
     the dialog. Dialog buttons are not part of the 5-way focus cycle.
+- **Note list border removal:** the main note list no longer draws the nested
+  1-pixel OS list border. List geometry, selection/highlighting, scrolling,
+  5-way navigation, the external scroll bar, and the Link/Insert Link dialog
+  list borders are unchanged.
 - **About dialog polish:**
   - The About dialog is now a `MODAL` form, so Palm OS draws the native
     modal title bar/frame instead of a tab-like modeless title.

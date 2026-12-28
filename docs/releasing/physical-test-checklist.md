@@ -16,6 +16,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Main-list selection and scroll position survive an app switch.
 - [ ] 5-way navigation: Up/Down moves the selection, Center activates, and the list scrolls to keep the selection visible.
 - [ ] Main list two-mode 5-way: in object focus (row highlighted) Up/Down move the highlight and Center opens the selected note; Left exits to app focus, clears the row highlight while preserving the selected note and scroll position, and Up/Down then page-scroll without moving a highlight; Center re-enters object focus highlighting the remembered selected row if visible (otherwise the first visible row); holding Left does not repeat; Left on other main-form controls and non-5-way select/scroll-button behavior stay unchanged.
+- [ ] On the main note list, the list control renders without its 1-pixel rectangular border; rows fill the note area cleanly next to the external scroll bar, while selection highlighting, 5-way navigation, and scrolling are unchanged and Link/Insert Link dialog lists retain their borders.
 - [ ] On the main list, the command toolbar (Graffiti shortcut stroke) shows a Delete Note button in the rightmost position (far right, not leftmost); tapping it shows the existing delete confirmation and Cancel leaves the selected note unchanged.
 
 ## Note editing and app state
