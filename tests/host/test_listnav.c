@@ -37,11 +37,27 @@ static void test_entry_selection(void)
     assert(PSListNavEntrySelection(99, 3, 10, 5) == 7);
 }
 
+static void test_top_for_selection(void)
+{
+    assert(PSListNavTopForSelection(0, 5, 20, 0) == 0);
+    assert(PSListNavTopForSelection(0, 5, 20, 4) == 0);
+    assert(PSListNavTopForSelection(0, 5, 20, 5) == 1);
+    assert(PSListNavTopForSelection(10, 5, 20, 12) == 10);
+    assert(PSListNavTopForSelection(10, 5, 20, 9) == 9);
+    assert(PSListNavTopForSelection(10, 5, 20, 19) == 15);
+    assert(PSListNavTopForSelection(0, 5, 3, 2) == 0);
+    assert(PSListNavTopForSelection(0, 5, 0, 0) == 0);
+    assert(PSListNavTopForSelection(0, 0, 3, 2) == 2);
+    assert(PSListNavTopForSelection(99, 3, 10, 9) == 7);
+    assert(PSListNavTopForSelection(10, 5, 20, -1) == 0);
+}
+
 int main(void)
 {
     test_step_selection();
     test_page_top();
     test_entry_selection();
+    test_top_for_selection();
     puts("list nav tests passed");
     return 0;
 }

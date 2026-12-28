@@ -162,7 +162,14 @@ class ModalListDialogContractTests(unittest.TestCase):
             r"\bsSelectionMode\s*=\s*false\s*;",
             "setup must start in browse mode",
         )
+        self.assertRegex(
+            body,
+            r"\bsTopItem\s*=\s*-?\d+\s*;",
+            "setup must reset the tracked modal list top item",
+        )
         self.assertLess(body.find("sSelectionMode = false"),
+                        body.find("FrmSetEventHandler("))
+        self.assertLess(body.find("sTopItem ="),
                         body.find("FrmSetEventHandler("))
 
     def test_shared_handler_identifies_both_dialogs(self):
@@ -194,8 +201,10 @@ class ModalListDialogContractTests(unittest.TestCase):
         body = function_body(MODALLIST, "PSModalListDialogHandleEvent")
         opened = event_section(body, "frmOpenEvent", ["frmUpdateEvent"])
         self.assertRegex(opened, r"\bsSelectionMode\s*=\s*false\s*;")
+        self.assertRegex(opened, r"\bsTopItem\s*=\s*-?\d+\s*;")
         closed = event_section(body, "frmCloseEvent", ["keyDownEvent"])
         self.assertRegex(closed, r"\bsSelectionMode\s*=\s*false\s*;")
+        self.assertRegex(closed, r"\bsTopItem\s*=\s*-?\d+\s*;")
         text = strip_comments(MODALLIST.read_text(encoding="utf-8"))
         for forbidden in (
             "sFocusedObject",
@@ -206,6 +215,16 @@ class ModalListDialogContractTests(unittest.TestCase):
             "PSModalListFocus(formP, cancelID)",
         ):
             self.assertNotIn(forbidden, text)
+
+    def test_top_item_is_tracked_without_palm_os_4_lst_get_top_item(self):
+        text = strip_comments(MODALLIST.read_text(encoding="utf-8"))
+        self.assertNotIn(
+            "LstGetTopItem",
+            text,
+            "LstGetTopItem is a Palm OS 4.0 API absent from SDK 3.5 headers; "
+            "track the modal list top item instead",
+        )
+        self.assertRegex(text, r"static\s+Int16\s+sTopItem\b")
 
     def test_browse_up_down_page_scroll_without_changing_selection(self):
         browse = browse_block()
@@ -223,7 +242,7 @@ class ModalListDialogContractTests(unittest.TestCase):
         for token in (
             "LstGetNumberOfItems(",
             "LstGetVisibleItems(",
-            "LstGetTopItem(",
+            "sTopItem",
             "PSListNavPageTop(",
             "LstSetTopItem(",
             "LstDrawList(",
@@ -246,6 +265,7 @@ class ModalListDialogContractTests(unittest.TestCase):
         enter = function_body(MODALLIST, "PSModalListEnterSelection")
         for token in (
             "PSListNavEntrySelection(",
+            "sTopItem",
             "LstSetSelection(",
             "LstDrawList(",
             "sSelectionMode = true",
@@ -296,6 +316,8 @@ class ModalListDialogContractTests(unittest.TestCase):
             "PSListNavStepSelection(",
             "LstSetSelection(",
             "LstMakeItemVisible(",
+            "PSListNavTopForSelection(",
+            "LstSetTopItem(",
             "LstDrawList(",
         ):
             self.assertIn(token, step)
@@ -305,12 +327,22 @@ class ModalListDialogContractTests(unittest.TestCase):
         self.assertGreater(guard, step_call)
         early_return = step.find("return;", guard)
         self.assertGreaterEqual(early_return, 0)
-        for call in ("LstSetSelection(", "LstMakeItemVisible(", "LstDrawList("):
+        for call in (
+            "LstSetSelection(",
+            "LstMakeItemVisible(",
+            "PSListNavTopForSelection(",
+            "LstSetTopItem(",
+            "LstDrawList(",
+        ):
             self.assertGreater(step.find(call), early_return,
                                "empty-list step must not call %s" % call)
         self.assertLess(step.find("LstSetSelection("),
                         step.find("LstMakeItemVisible("))
         self.assertLess(step.find("LstMakeItemVisible("),
+                        step.find("PSListNavTopForSelection("))
+        self.assertLess(step.find("PSListNavTopForSelection("),
+                        step.find("LstSetTopItem("))
+        self.assertLess(step.find("LstSetTopItem("),
                         step.find("LstDrawList("))
 
     def test_selection_mode_center_and_right_accept_only_valid_selection(self):
