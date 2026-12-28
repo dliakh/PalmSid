@@ -256,8 +256,11 @@ class LinkLifecycleContractTests(unittest.TestCase):
         self.assertLess(draw, err_branch)
         self.assertLess(draw, follow)
         self.assertIn("wasObjectFocus", body)
-        self.assertIn("sObjectFocus = true", body)
-        self.assertIn("sFocusedObject = NoteBodyField", body)
+        exit_focus = body.find("PSExitNoteBodyObjectFocus(formP, bodyP)")
+        self.assertGreater(exit_focus, err_branch)
+        self.assertLess(exit_focus, follow)
+        self.assertNotIn("sObjectFocus = true", body)
+        self.assertNotIn("sFocusedObject = NoteBodyField", body)
 
     def test_entering_link_cursor_scrolls_first_link_into_view(self):
         body = function_body(NOTEFORM, "PSActivateLinkCursor")

@@ -12,8 +12,10 @@ adds the NoteForm app-focus Left Back/Done shortcut while keeping the existing
   are skipped, and the current note is saved before loading the previous note).
   If there is no resolvable history entry, Left acts like tapping Done: it
   saves the current note, clears navigation history, and returns to the main
-  note list. Holding Left does not repeat. Object-focus/link-cursor Left,
-  Right, the Back button, and non-5-way input are unchanged.
+  note list. Following a link with Center returns the newly loaded note to app
+  focus, so a single Left press goes Back immediately. Holding Left does not
+  repeat. Object-focus/link-cursor Left, Right, the Back button, and non-5-way
+  input are unchanged.
 - **Inherited from v0.7.1:** the post-v0.6 UI/UX polish and 5-way focus
   alignment feature set (including the native modal About dialog and note list
   without its 1-pixel border) remains available.
