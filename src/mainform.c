@@ -26,10 +26,33 @@ static Boolean PSMainListHighlighted(void)
 static void PSDrawMainList(FormType *formP, ListType *listP)
 {
     RectangleType listBounds;
+    RectangleType eraseBounds;
+    RectangleType savedClip;
+    Coord screenWidth;
+    Coord screenHeight;
 
     FrmGetObjectBounds(formP, FrmGetObjectIndex(formP, MainNoteList), &listBounds);
-    WinEraseRectangle(&listBounds, 0);
+    WinGetDisplayExtent(&screenWidth, &screenHeight);
+    eraseBounds = listBounds;
+    if (eraseBounds.topLeft.x > 0) {
+        eraseBounds.topLeft.x--;
+        eraseBounds.extent.x++;
+    }
+    if (eraseBounds.topLeft.y > 0) {
+        eraseBounds.topLeft.y--;
+        eraseBounds.extent.y++;
+    }
+    if (eraseBounds.topLeft.x + eraseBounds.extent.x < screenWidth) {
+        eraseBounds.extent.x++;
+    }
+    if (eraseBounds.topLeft.y + eraseBounds.extent.y < screenHeight) {
+        eraseBounds.extent.y++;
+    }
+    WinGetClip(&savedClip);
+    WinEraseRectangle(&eraseBounds, 0);
+    WinSetClip(&listBounds);
     LstDrawList(listP);
+    WinSetClip(&savedClip);
 }
 
 static Int16 PSFindMainRow(UInt16 index)
@@ -489,7 +512,7 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
             listP = (ListType *)PSObject(formP, MainNoteList);
             if (listP != NULL) {
                 LstSetSelection(listP, -1);
-                LstDrawList(listP);
+                PSDrawMainList(formP, listP);
             }
             return true;
         }

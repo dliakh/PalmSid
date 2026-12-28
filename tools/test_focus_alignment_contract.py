@@ -164,10 +164,11 @@ class MainFormFocusAlignmentContractTests(unittest.TestCase):
             r"LstSetSelection\s*\(\s*listP\s*,\s*-1\s*\)\s*;",
             "app focus must not leave the selected row highlighted",
         )
-        self.assertIn("LstDrawList(listP)", block)
+        self.assertIn("PSDrawMainList(formP, listP)", block)
+        self.assertNotIn("LstDrawList(", block)
         release = block.find("PSNavReleaseFocus(formP, MainNoteList)")
         clear = block.find("LstSetSelection(listP, -1)")
-        draw = block.find("LstDrawList(listP)")
+        draw = block.find("PSDrawMainList(formP, listP)")
         self.assertLess(release, clear)
         self.assertLess(clear, draw)
         self.assertNotIn("LstSetTopItem", block)
