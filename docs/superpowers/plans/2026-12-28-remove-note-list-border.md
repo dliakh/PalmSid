@@ -30,7 +30,7 @@
 
 ---
 
-### Task: Clip MainNoteList drawing and route Left-exit redraw
+### Task 1: Clip MainNoteList drawing and route Left-exit redraw
 
 **Requirement:** `docs/superpowers/specs/2026-12-28-remove-note-list-chrome-design.md` — Goals (border removed on every main-form refresh/redraw path including Left exit; contract test), Constraints (clip technique; Left-exit must route through helper; update existing Left-exit test), Behavior/implementation outline, and Verification.
 
