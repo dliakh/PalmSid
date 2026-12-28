@@ -26,12 +26,31 @@ static Boolean PSMainListHighlighted(void)
 static void PSDrawMainList(FormType *formP, ListType *listP)
 {
     RectangleType listBounds;
+    RectangleType eraseBounds;
     RectangleType savedClip;
+    Coord screenWidth;
+    Coord screenHeight;
 
     FrmGetObjectBounds(formP, FrmGetObjectIndex(formP, MainNoteList), &listBounds);
+    WinGetDisplayExtent(&screenWidth, &screenHeight);
+    eraseBounds = listBounds;
+    if (eraseBounds.topLeft.x > 0) {
+        eraseBounds.topLeft.x--;
+        eraseBounds.extent.x++;
+    }
+    if (eraseBounds.topLeft.y > 0) {
+        eraseBounds.topLeft.y--;
+        eraseBounds.extent.y++;
+    }
+    if (eraseBounds.topLeft.x + eraseBounds.extent.x < screenWidth) {
+        eraseBounds.extent.x++;
+    }
+    if (eraseBounds.topLeft.y + eraseBounds.extent.y < screenHeight) {
+        eraseBounds.extent.y++;
+    }
     WinGetClip(&savedClip);
+    WinEraseRectangle(&eraseBounds, 0);
     WinSetClip(&listBounds);
-    WinEraseRectangle(&listBounds, 0);
     LstDrawList(listP);
     WinSetClip(&savedClip);
 }
