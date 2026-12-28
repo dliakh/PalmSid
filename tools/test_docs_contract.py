@@ -54,10 +54,12 @@ class BacklogDocsContractTests(unittest.TestCase):
 
 
 class ReleaseNotesDocsContractTests(unittest.TestCase):
-    def test_release_notes_describe_v0_7_0_ui_ux_release(self):
+    def test_release_notes_describe_v0_7_1_ui_ux_release(self):
         notes = RELEASE_NOTES.read_text(encoding="utf-8").lower()
-        self.assertIn("# palmsid v0.7.0 release notes", notes)
+        self.assertIn("# palmsid v0.7.1 release notes", notes)
         for phrase in (
+            "sdk 3.5",
+            "lstgettopitem",
             "5-way focus alignment",
             "about dialog polish",
             "native",
