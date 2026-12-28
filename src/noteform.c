@@ -319,11 +319,10 @@ static void PSFollowLinkCursor(FormType *formP, FieldType *bodyP)
     FldDrawField(bodyP);
     InsPtEnable(true);
     if (err == errNone) {
-        PSFollowLink(target);
         if (wasObjectFocus) {
-            sObjectFocus = true;
-            sFocusedObject = NoteBodyField;
+            PSExitNoteBodyObjectFocus(formP, bodyP);
         }
+        PSFollowLink(target);
     }
 }
 

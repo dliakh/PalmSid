@@ -2,6 +2,14 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.7.2] - 2026-12-28
+
+### Added
+- NoteForm app-focus Left Back/Done: in normal app focus (no object focus/link-cursor mode), pressing 5-way Left behaves like the Back button when a navigation-history entry resolves to an existing note (stale/missing entries are skipped and the previous note loads), or like tapping Done (saves, clears navigation history, returns to the main note list) when the history is empty or all-stale. Following a link with Center now returns the newly loaded note to app focus, so one Left press goes Back immediately; auto-repeat is consumed without action so holding Left does not cascade; object-focus/link-cursor Left, Right, the Back button, and non-5-way input are unchanged. Released as a follow-up to v0.7.1; no PDB schema or sync behavior changed.
+
+### Changed
+- Version bumped to 0.7.2 as a follow-up to v0.7.1.
+
 ## [0.7.1] - 2026-12-28
 
 ### Fixed
