@@ -70,3 +70,19 @@ Int16 PSListNavEntrySelection(Int16 top, Int16 visible, Int16 count,
     }
     return top;
 }
+
+Int16 PSListNavTopForSelection(Int16 top, Int16 visible, Int16 count,
+    Int16 selection)
+{
+    if (count <= 0) {
+        return 0;
+    }
+    visible = PSListNavVisible(visible);
+    top = PSListNavClamp(top, 0, PSListNavMaxTop(count, visible));
+    if (selection < top) {
+        top = selection;
+    } else if ((Int32)selection >= (Int32)top + (Int32)visible) {
+        top = (Int16)((Int32)selection - (Int32)visible + 1);
+    }
+    return PSListNavClamp(top, 0, PSListNavMaxTop(count, visible));
+}

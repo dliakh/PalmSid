@@ -6,6 +6,7 @@
 #include "uihelp.h"
 
 static Boolean sSelectionMode = false;
+static Int16 sTopItem = 0;
 
 static Boolean PSModalListIDs(UInt16 formID, UInt16 *listIDP,
     UInt16 *acceptIDP, UInt16 *cancelIDP)
@@ -41,7 +42,6 @@ static void PSModalListPage(FormType *formP, UInt16 listID, Boolean downward)
     ListType *listP;
     Int16 count;
     Int16 visible;
-    Int16 top;
 
     listP = (ListType *)PSObject(formP, listID);
     if (listP == NULL) {
@@ -49,8 +49,8 @@ static void PSModalListPage(FormType *formP, UInt16 listID, Boolean downward)
     }
     count = LstGetNumberOfItems(listP);
     visible = LstGetVisibleItems(listP);
-    top = LstGetTopItem(listP);
-    LstSetTopItem(listP, PSListNavPageTop(top, count, visible, downward));
+    sTopItem = PSListNavPageTop(sTopItem, count, visible, downward);
+    LstSetTopItem(listP, sTopItem);
     LstDrawList(listP);
 }
 
@@ -72,6 +72,9 @@ static void PSModalListStep(FormType *formP, UInt16 listID, Int16 delta)
     }
     LstSetSelection(listP, selection);
     LstMakeItemVisible(listP, selection);
+    sTopItem = PSListNavTopForSelection(sTopItem,
+        LstGetVisibleItems(listP), count, selection);
+    LstSetTopItem(listP, sTopItem);
     LstDrawList(listP);
 }
 
@@ -87,15 +90,13 @@ static void PSModalListEnterSelection(FormType *formP, UInt16 listID)
     ListType *listP;
     Int16 count;
     Int16 visible;
-    Int16 top;
     Int16 selection;
 
     listP = (ListType *)PSObject(formP, listID);
     if (listP != NULL) {
         count = LstGetNumberOfItems(listP);
         visible = LstGetVisibleItems(listP);
-        top = LstGetTopItem(listP);
-        selection = PSListNavEntrySelection(top, visible, count,
+        selection = PSListNavEntrySelection(sTopItem, visible, count,
             LstGetSelection(listP));
         if (selection >= 0) {
             LstSetSelection(listP, selection);
@@ -160,6 +161,7 @@ void PSModalListDialogSetup(FormType *formP)
         return;
     }
     sSelectionMode = false;
+    sTopItem = 0;
     FrmSetEventHandler(formP, PSModalListDialogHandleEvent);
 }
 
@@ -187,6 +189,7 @@ Boolean PSModalListDialogHandleEvent(EventType *eventP)
     switch (eventP->eType) {
     case frmOpenEvent:
         sSelectionMode = false;
+        sTopItem = 0;
         PSModalListDraw(formP, listID);
         return true;
     case frmUpdateEvent:
@@ -194,6 +197,7 @@ Boolean PSModalListDialogHandleEvent(EventType *eventP)
         return true;
     case frmCloseEvent:
         sSelectionMode = false;
+        sTopItem = 0;
         return false;
     case keyDownEvent:
         navKey = PSNavDecodeKey((UInt16)eventP->data.keyDown.chr,
