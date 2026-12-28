@@ -58,11 +58,16 @@ the stylus while keeping the existing 5-way focus model intact.
 
 ## Design
 
-- **Read-only history peek.** Expose a newest-first lookup on `navstate`
-  without changing `PSNavPop` or `PSNavStateGet` contracts, and a notesession
-  predicate (for example `PSGoBackAvailable`) that returns true when any peeking
-  entry resolves through `PSEngResolveLink`. An empty stack or only stale
-  entries returns false.
+- **Read-only history peek and resolvability scan.** Expose a newest-first
+  lookup on `navstate` without changing `PSNavPop` or `PSNavStateGet`
+  contracts, and place the non-mutating "can go back" check in a host-testable
+  module (`navstate`, or a pure helper in `navigation` with an injected
+  resolver) so it can be exercised by host tests. For each peeked entry, resolve
+  with the same `PSEngResolveLink` / `PSDBFindByTitle` semantics as `PSGoBack`;
+  return true if any entry resolves. An empty stack or only stale entries
+  returns false. The notesession predicate (`PSGoBackAvailable`) may remain as
+  a thin wrapper over this check, or callers may use the host-testable check
+  directly.
 - **Left routing.** In `PSNoteFormHandleEvent`'s `keyDownEvent`, while
   `!sObjectFocus`, handle `PS_NAV_KEY_LEFT` explicitly before the existing
   app-focus swallow branch:
@@ -83,11 +88,22 @@ the stylus while keeping the existing 5-way focus model intact.
 
 - Host tests cover the non-mutating newest-first history peek and "can go back"
   resolution behavior (including empty, all-stale, and mixed stale/resolvable
-  stacks).
+  stacks). In `tests/host/test_navstate.c` (which already links `engine.c`),
+  make the `PSDBFindByTitle` stub programmable so those resolution cases run
+  through the host-testable check.
 - Contract tests pin app-focus Left routing (Back vs Done, repeat ignored,
   object-focus behavior unchanged), shared control-action dispatch, and
-  read-only check ordering before the chosen action.
+  read-only check ordering before the chosen action. Deliberately narrow
+  `tools/test_rocker_contract.py`'s `test_keydown_routes_rocker_keys` so the
+  new app-focus `!sObjectFocus` Left branch is exempted (or asserted
+  separately) while the remaining object-focus Left/Right conditions still
+  require `sLinkCursor.active`; either condition form (with or without
+  `navEvent`) is acceptable for the new branch.
 - Update the system specification's NoteForm 5-way section and the superseded
-  Left-back future-milestone note to point at this design.
+  Left-back future-milestone note to reference this design. Keep the existing
+  `Superseded by 2026-12-27-5-way-focus-alignment-design.md` attribution line
+  in the future-milestone note and append a cross-reference to this design for
+  app-focus Left Back/Done behavior; optionally update the docs contract test
+  to assert the new reference.
 - Final verification follows the repository release gate: `make test`,
   `make sync-test`, `python3 tools/check_layout.py`, and the device build.
