@@ -46,8 +46,8 @@ def function_body(path, name):
     raise AssertionError("unterminated function %s in %s" % (name, path.name))
 
 
-def if_conditions(body):
-    conditions = []
+def if_statements(body):
+    statements = []
     for match in re.finditer(r"\bif\s*\(", body):
         start = match.end()
         depth = 1
@@ -58,9 +58,33 @@ def if_conditions(body):
             elif body[index] == ")":
                 depth -= 1
             index += 1
-        if depth == 0:
-            conditions.append(body[start : index - 1])
-    return conditions
+        if depth != 0:
+            continue
+        condition = body[start : index - 1]
+        remainder = body[index:]
+        block_start = remainder.find("{")
+        if block_start < 0:
+            statements.append((condition, "", match.start()))
+            continue
+        block_start += index
+        depth = 0
+        block_end = block_start
+        for block_index in range(block_start, len(body)):
+            if body[block_index] == "{":
+                depth += 1
+            elif body[block_index] == "}":
+                depth -= 1
+                if depth == 0:
+                    block_end = block_index + 1
+                    break
+        statements.append(
+            (condition, body[block_start:block_end], match.start())
+        )
+    return statements
+
+
+def if_conditions(body):
+    return [condition for condition, _block, _index in if_statements(body)]
 
 
 def source_files():
@@ -229,11 +253,20 @@ class NoteFormRockerContractTests(unittest.TestCase):
             body_left_exit_conditions,
             "keyDownEvent must handle body Left exit outside link-cursor mode",
         )
+        app_left_conditions = [
+            c for c in conditions
+            if "!sObjectFocus" in c and "PS_NAV_KEY_LEFT" in c
+        ]
+        self.assertTrue(
+            app_left_conditions,
+            "keyDownEvent must handle app-focus Left",
+        )
         left_right_conditions = [
             c for c in conditions
             if ("PS_NAV_KEY_LEFT" in c or "PS_NAV_KEY_RIGHT" in c)
             and "navEvent" not in c
             and c not in body_left_exit_conditions
+            and c not in app_left_conditions
         ]
         self.assertTrue(left_right_conditions,
                         "keyDownEvent must handle decoded Left/Right keys")
@@ -259,6 +292,57 @@ class NoteFormRockerContractTests(unittest.TestCase):
                         "Left/Right must not step the link cursor")
         self.assertIn("PSScrollToLinkCursor", section)
         self.assertIn("PSScrollBodyByLines", section)
+
+    def app_focus_left(self):
+        body = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        section = event_section(
+            body, "keyDownEvent", ["fldChangedEvent", "sclRepeatEvent"]
+        )
+        for condition, block, index in if_statements(section):
+            if "!sObjectFocus" in condition and "PS_NAV_KEY_LEFT" in condition:
+                return section, condition, block, index
+        self.fail("NoteForm app-focus Left branch not found")
+
+    def test_app_focus_left_ignores_repeat_before_checking_history(self):
+        _section, _condition, block, _index = self.app_focus_left()
+        repeat = block.find("PSNavIsRepeat(")
+        history = block.find("PSNavCanGoBack(")
+        self.assertGreaterEqual(repeat, 0)
+        self.assertGreaterEqual(history, 0)
+        self.assertLess(repeat, history)
+        self.assertIn("return true", block[repeat:history])
+
+    def test_app_focus_left_routes_to_back_or_done_control_action(self):
+        _section, _condition, block, _index = self.app_focus_left()
+        check = block.find("PSNavCanGoBack(")
+        back = block.find("PSActivateNoteControl(NoteBackButton)")
+        done = block.find("PSActivateNoteControl(NoteDoneCommand)")
+        self.assertGreaterEqual(check, 0)
+        self.assertGreater(back, check)
+        self.assertGreater(done, back)
+        self.assertEqual(block.count("PSActivateNoteControl("), 2)
+        self.assertIn("return true", block)
+
+    def test_control_activation_helper_is_shared_by_center_and_left(self):
+        helper = function_body(NOTEFORM, "PSActivateNoteControl")
+        self.assertIn("ctlSelectEvent", helper)
+        self.assertIn("event.data.ctlSelect.controlID = controlID", helper)
+        self.assertIn("PSNoteFormHandleEvent(&event)", helper)
+        focused = function_body(NOTEFORM, "PSActivateNoteFocused")
+        self.assertRegex(
+            focused,
+            r"PSActivateNoteControl\s*\(\s*sFocusedObject\s*\)",
+        )
+        self.assertNotIn(
+            "event.data.ctlSelect.controlID = sFocusedObject", focused
+        )
+        _section, _condition, block, _index = self.app_focus_left()
+        self.assertRegex(
+            block, r"PSActivateNoteControl\s*\(\s*NoteBackButton\s*\)"
+        )
+        self.assertRegex(
+            block, r"PSActivateNoteControl\s*\(\s*NoteDoneCommand\s*\)"
+        )
 
     def test_activate_link_cursor_collects_spans_and_edits_without_links(self):
         body = function_body(NOTEFORM, "PSActivateLinkCursor")
