@@ -1,53 +1,56 @@
-# PalmSid v0.6.1 Release Notes
+# PalmSid v0.7.0 Release Notes
 
-PalmSid v0.6.1 is the published v0.6-series release for Palm OS 3.5+
-devices. It includes the completed Palm OS guidelines audit work, app-state
-persistence across app switches, New Link selection wrapping, Launcher icon
-refresh, Global Find fixes, link-cursor improvements, and command-toolbar
-navigation, plus an SDK 3.5 toolchain build fix required by the release
-pipeline. (The v0.6.0 tag workflow failed before publication because the
-SDK 3.5 `PrefSetAppPreferences` prototype takes a non-const pointer.)
+PalmSid v0.7.0 is the post-v0.6 UI/UX polish release for Palm OS 3.5+
+devices. It resolves the deferred About dialog and 5-way focus alignment
+items while keeping the existing `PalmSidDB` schema, preferences, and sync
+behavior compatible.
 
 ## Highlights
 
-- **App-state persistence:** leaving PalmSid and returning restores the note
-  form or main list, draft edits and titles, category/list/scroll state,
-  cursor position and focused field, and link navigation history.
-- **Better links:** Note → New Link wraps selected text in `[[...]]`; Link
-  follows a selection inside a wikilink; Insert Link starts with the first
-  note selected and supports Up/Down selection; Global Find result selections
-  inside a wikilink focus that link in link-cursor mode.
-- **Global Find:** works while PalmSid is open and from the Launcher/other
-  apps, sees just-typed text, and handles continuation/full results correctly.
-- **Navigation and UI:** Delete Note is on the right of the command toolbar
-  (to the right of the field's edit buttons); the About dialog follows the
-  standard Palm OS layout and redraws the previous form on close; Launcher
-  icons use the circular gem-in-badge artwork, including 144-dpi colour
-  variants.
+- **5-way focus alignment:**
+  - **Main list:** object focus highlights the selected row and Up/Down move
+    it (Center opens the note); Left exits to application focus, clears the
+    row highlight, and preserves the selected note and scroll position;
+    Up/Down then page-scroll without a highlight; Center re-enters object
+    focus highlighting the remembered selected row if visible (otherwise the
+    first visible row). Holding Left does not repeat.
+  - **Note form:** Left on the focused body exits object focus to
+    application focus, clearing link-cursor highlight and restoring the
+    original selection or insertion-point snapshot with body focus/caret
+    usable for editing; Right remains a no-op in link-cursor mode. The note
+    body scroll position is restored on exit. Up/Down continues to scroll the
+    body when the note has no links or link-cursor mode is inactive instead of
+    being swallowed after Center.
+  - **Link and Insert Link dialogs:** both open in browse mode (no row
+    highlighted); Up/Down page-scroll; Center enters selection mode; Up/Down
+    move the highlighted row with clamping and scrolling; Center or Right
+    accepts Insert/Open; Left exits selection mode and a second Left cancels
+    the dialog. Dialog buttons are not part of the 5-way focus cycle.
+- **Note list border removal:** the main note list no longer draws the nested
+  1-pixel OS list border. List geometry, selection/highlighting, scrolling,
+  5-way navigation, the external scroll bar, and the Link/Insert Link dialog
+  list borders are unchanged.
+- **About dialog polish:**
+  - The About dialog is now a `MODAL` form, so Palm OS draws the native
+    modal title bar/frame instead of a tab-like modeless title.
+  - The centered 22×22 1-bit gem-in-circle product badge appears above the
+    version/license/support fields; standard 156×156 geometry, title,
+    centered OK button, no Cancel, and previous-form restore/redraw behavior
+    are unchanged.
 - **Sync package:** `palmsid-sync` and `palmsid-sync-device` remain included
   as wheel/sdist release assets. No PDB schema or sync behavior changed in
   this release.
 
-## Known issues deliberately deferred from the v0.6 series
+## Known issues deliberately deferred from this release
 
 These issues are known at release time and are intentionally not fixed in
-`v0.6.1`. They are tracked in
+`v0.7.0`. They are tracked in
 [`docs/plans/2026-12-26-post-v0.6-backlog.md`](../plans/2026-12-26-post-v0.6-backlog.md):
 
-1. **About dialog icon:** the standard About dialog has no product icon.
-2. **About dialog title styling:** the About window title can look tab-like
-   compared with some native dialogs.
-3. **Left button focus exit:** Left does not yet exit selection/object-focus
-   mode on the note screen and note list; native look-and-feel alignment is
-   planned for a future milestone.
-4. **Sync observation — empty-note edit conflict/wipe:** observed during
-   testing and needs reproduction; sync behavior is unchanged in v0.6.1.
-5. **Sync observation — colon-title slug/`_2` behavior:** observed during
-   testing and needs reproduction; sync behavior is unchanged in v0.6.1.
-6. **Insert Link / Link dialog Center activation:** Up/Down selection and
-   tapping Insert/Open work, but pressing Center on the focused list does not
-   yet activate Insert/Open (the modal focus model will be aligned with the
-   native focus model in a follow-up).
+1. **Sync observation — empty-note edit conflict/wipe:** observed during
+   testing and needs reproduction; sync behavior is unchanged in v0.7.0.
+2. **Sync observation — colon-title slug/`_2` behavior:** observed during
+   testing and needs reproduction; sync behavior is unchanged in v0.7.0.
 
 ## Compatibility
 

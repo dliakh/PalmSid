@@ -54,19 +54,35 @@ class BacklogDocsContractTests(unittest.TestCase):
 
 
 class ReleaseNotesDocsContractTests(unittest.TestCase):
+    def test_release_notes_describe_v0_7_0_ui_ux_release(self):
+        notes = RELEASE_NOTES.read_text(encoding="utf-8").lower()
+        self.assertIn("# palmsid v0.7.0 release notes", notes)
+        for phrase in (
+            "5-way focus alignment",
+            "about dialog polish",
+            "native",
+            "modal title",
+            "gem-in-circle",
+            "no pdb schema or sync behavior changed",
+        ):
+            self.assertIn(phrase, notes)
+
     def test_release_notes_list_deferred_known_issues_from_backlog(self):
         notes = RELEASE_NOTES.read_text(encoding="utf-8").lower()
         self.assertIn("known issues deliberately deferred", notes)
         for phrase in (
-            "about dialog icon",
-            "about dialog title styling",
-            "left button focus exit",
-            "empty-note edit conflict",
-            "colon-title slug",
-            "insert link / link dialog center activation",
+            "empty-note edit conflict/wipe",
+            "colon-title slug/`_2` behavior",
         ):
             self.assertIn(phrase, notes)
         self.assertIn("2026-12-26-post-v0.6-backlog.md", notes)
+        for resolved in (
+            "about dialog icon",
+            "about dialog title styling",
+            "left button focus exit",
+            "insert link / link dialog center activation",
+        ):
+            self.assertNotIn(resolved, notes)
 
 
 class SystemSpecContractTests(unittest.TestCase):

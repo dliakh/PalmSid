@@ -16,6 +16,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Main-list selection and scroll position survive an app switch.
 - [ ] 5-way navigation: Up/Down moves the selection, Center activates, and the list scrolls to keep the selection visible.
 - [ ] Main list two-mode 5-way: in object focus (row highlighted) Up/Down move the highlight and Center opens the selected note; Left exits to app focus, clears the row highlight while preserving the selected note and scroll position, and Up/Down then page-scroll without moving a highlight; Center re-enters object focus highlighting the remembered selected row if visible (otherwise the first visible row); holding Left does not repeat; Left on other main-form controls and non-5-way select/scroll-button behavior stay unchanged.
+- [ ] On the main note list, the list control renders without its 1-pixel rectangular border; rows fill the note area cleanly next to the external scroll bar, while selection highlighting, 5-way navigation, and scrolling are unchanged and Link/Insert Link dialog lists retain their borders.
 - [ ] On the main list, the command toolbar (Graffiti shortcut stroke) shows a Delete Note button in the rightmost position (far right, not leftmost); tapping it shows the existing delete confirmation and Cancel leaves the selected note unchanged.
 
 ## Note editing and app state
@@ -48,6 +49,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] 5-way navigation in the note body: Up/Down scroll the text, Center enters link-cursor mode, Up/Down select links with auto-scroll, Center follows the selected link, and text selection/cursor editing is restored on exit.
 - [ ] Note form Left exit (link cursor active): Left exits object focus from the body, clears link-cursor highlight, restores the original selection or insertion-point snapshot for the current note with clamped offsets, keeps note text unchanged, and re-establishes body-field focus/caret for continued editing without a second Center press; Right remains a no-op in link cursor mode.
 - [ ] Note form Left exit (link cursor inactive): Left still exits body object focus and leaves the current selection/caret intact with body-field focus and caret usable for editing; holding Left ignores auto-repeat and does not trigger multiple back levels; Left on title/category/bottom buttons keeps existing focus movement.
+- [ ] Note form object focus with no active link cursor (note with zero links, or after link-cursor mode is deactivated): pressing Center does not stop Up/Down from scrolling the body; Up/Down scroll immediately even before pressing Left, and Left still exits object focus to app focus.
 - [ ] Stylus selection and 5-way link-cursor mode do not interfere with each other.
 - [ ] Navigate a link chain A → B → C, switch to another app and back: the note form returns to C with the same text, and tapping Back returns to B and then Back returns to A (navigation history preserved across the app switch).
 - [ ] If a history note was deleted or renamed between sessions, Back skips it safely and loads the next resolvable note, or does nothing if none remain.

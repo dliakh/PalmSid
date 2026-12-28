@@ -252,6 +252,36 @@ class NoteFormFocusAlignmentContractTests(unittest.TestCase):
                 return section, condition, block, index
         self.fail("NoteForm body Left exit condition not found")
 
+    def test_noteform_body_object_focus_without_link_cursor_scrolls_on_up_down(self):
+        body = function_body(NOTEFORM, "PSNoteFormHandleEvent")
+        section = event_section(
+            body, "keyDownEvent", ["fldChangedEvent", "sclRepeatEvent"]
+        )
+        found = None
+        for condition, block, index in if_statements(section):
+            if (
+                "sObjectFocus" in condition
+                and "sFocusedObject == NoteBodyField" in condition
+                and "!sLinkCursor.active" in condition
+                and "PS_NAV_KEY_UP" in condition
+                and "PS_NAV_KEY_DOWN" in condition
+            ):
+                found = (condition, block, index)
+                break
+        self.assertIsNotNone(
+            found,
+            "object-focus body without an active link cursor must route "
+            "Up/Down to body scrolling even with zero links",
+        )
+        condition, block, index = found
+        self.assertIn("PS_NAV_KEY_UP", condition)
+        self.assertIn("PS_NAV_KEY_DOWN", condition)
+        self.assertIn("PSScrollBodyByLines(", block)
+        self.assertIn("return true", block)
+        fallthrough = section.find("if (sObjectFocus && navEvent)")
+        self.assertGreaterEqual(fallthrough, 0)
+        self.assertLess(index, fallthrough)
+
     def test_noteform_left_on_body_exits_object_focus(self):
         section, _condition, block, index = self.keydown_body_left_exit()
         repeat = block.find("PSNavIsRepeat(")

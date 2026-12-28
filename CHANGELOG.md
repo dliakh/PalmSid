@@ -2,6 +2,33 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.7.0] - 2026-12-27
+
+### Added
+- About dialog product badge: the 22×22 1-bit gem-in-circle artwork (`AboutBadgeBitmap`) is centered inside the standard 156×156 About dialog above the version/license/support fields, with the fields repositioned to fit.
+- Two-mode 5-way navigation for the `LinkForm` and `InsertLinkForm` link pickers: dialogs start in browse mode with no row highlighted; Up/Down page-scroll the list; Center enters selection mode; Up/Down move the highlighted row with clamping and scrolling; Center or Right accepts the selected row (Open/Insert); Left exits selection mode and a second Left cancels the dialog. Dialog buttons are not part of the 5-way focus cycle.
+- `tools/check_layout.py` validates `MODAL`/`SAVEBEHIND` form attributes and `FORMBITMAP` resources, resolving bitmap dimensions and checking form-bitmap bounds/overlaps.
+
+### Changed
+- The About dialog is now a `MODAL` form, so Palm OS draws the native modal title bar/frame instead of the tab-like modeless title, while keeping the standard 156×156 geometry, title, centered OK button, no Cancel, and previous-form restore/redraw behavior.
+- MainForm 5-way navigation now has clear app-focus and object-focus modes: object focus highlights the selected list row and Up/Down move it (Center opens the note); Left exits object focus to app focus, clears the row highlight, and preserves the selected note and scroll position; Up/Down then page-scroll without a highlight; Center re-enters object focus highlighting the remembered selected row if visible (otherwise the first visible row). Holding Left does not repeat the exit.
+- NoteForm Left on the focused body field exits object focus to app focus (clearing link-cursor highlight and restoring the pre-link-cursor selection/insertion-point snapshot, including body focus and caret), while Right remains a no-op in link-cursor mode; link history and Back workflows are unchanged.
+- Runtime-gated focus release uses native `FrmGetNavState`/`FrmSetNavState` and focus-ring removal where available and falls back to a synthetic focus-lost event on legacy Navigator v1 devices; the left-back link-cursor proposal is marked superseded by the focus-alignment design.
+- Main note list draws without its OS 1-pixel list border: `PSDrawMainList` erases the pre-drawn outer frame (expanded 1 px and clamped to the display extent), clips list drawing to the list bounds, calls `LstDrawList`, and restores the clip on every refresh/scroll/selection/Left-exit path; list geometry, selection/highlighting, scrolling, 5-way behavior, external scrollbar, and modal dialog list borders are unchanged.
+
+### Fixed
+- Left button no longer leaves selection/object-focus mode stuck on the main note list or note body; pressing Left backs out one level without changing note text, the selected note, or the insertion point.
+- Insert Link and Link dialogs no longer lose browse-mode Up/Down page scrolling and Center on the focused list now activates Insert/Open instead of leaving the dialog open.
+- Held/auto-repeated Left no longer cascades through multiple focus-exit or modal cancel transitions.
+- The note body scroll position and selection/caret snapshot are restored when Left exits link-cursor mode.
+- Note body Up/Down scrolling continues to work after pressing Center on a note with zero links, or whenever body object focus has no active link cursor, instead of being swallowed until Left is pressed.
+
+### Known issues
+
+- Two deferred sync observations remain tracked in `docs/plans/2026-12-26-post-v0.6-backlog.md` and `docs/releasing/RELEASE_NOTES.md`: empty-note edit conflict/wipe and colon-title slug/`_2` behavior. No sync behavior changed in v0.7.0.
+
+Changes in this section are between `v0.6.1` and `v0.7.0`.
+
 ## [0.6.1] - 2026-12-27
 
 ### Fixed
