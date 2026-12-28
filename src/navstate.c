@@ -38,6 +38,33 @@ Boolean PSNavPop(Char *titleBuf, UInt16 titleCap)
     return true;
 }
 
+Boolean PSNavStatePeek(UInt16 fromNewest, Char *titleBuf, UInt16 titleCap)
+{
+    UInt16 index;
+
+    if (titleBuf == NULL || titleCap == 0 || fromNewest >= sHistoryCount) {
+        return false;
+    }
+    index = (UInt16)(sHistoryCount - 1 - fromNewest);
+    StrNCopy(titleBuf, sHistory[index], titleCap);
+    titleBuf[titleCap - 1] = '\0';
+    return true;
+}
+
+Boolean PSNavCanGoBack(void)
+{
+    Char title[PS_TITLE_MAX + 1];
+    UInt16 offset;
+    UInt16 index;
+
+    for (offset = 0; PSNavStatePeek(offset, title, sizeof(title)); offset++) {
+        if (PSEngResolveLink(title, &index) == errNone) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static Boolean PSNavStateTitleValid(const Char *title)
 {
     Char key[PS_TITLE_MAX + 1];

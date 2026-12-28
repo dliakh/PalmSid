@@ -53,10 +53,17 @@ void *MemMove(void *target, const void *source, size_t count)
     return memmove(target, source, count);
 }
 
+static const Char *sResolvableTitle = NULL;
+
 Err PSDBFindByTitle(const Char *title, UInt16 *indexP)
 {
-    (void)title;
-    (void)indexP;
+    if (sResolvableTitle != NULL &&
+        StrCompare(title, sResolvableTitle) == 0) {
+        if (indexP != NULL) {
+            *indexP = 7;
+        }
+        return errNone;
+    }
     return PS_ERR_NOT_FOUND;
 }
 
@@ -173,6 +180,65 @@ static void test_state_set_validates_and_preserves_history_on_failure(void)
     assert(!PSNavPop(popped, sizeof(popped)));
 }
 
+static void test_state_peek_is_newest_first_and_non_mutating(void)
+{
+    Char peeked[PS_TITLE_MAX + 1];
+    Char popped[PS_TITLE_MAX + 1];
+
+    PSNavReset();
+    assert(!PSNavStatePeek(0, peeked, sizeof(peeked)));
+    PSNavPush("First");
+    PSNavPush(" Second  Note ");
+    assert(PSNavStatePeek(0, peeked, sizeof(peeked)));
+    assert(StrCompare(peeked, "second note") == 0);
+    assert(PSNavStatePeek(1, peeked, sizeof(peeked)));
+    assert(StrCompare(peeked, "first") == 0);
+    assert(!PSNavStatePeek(2, peeked, sizeof(peeked)));
+    assert(!PSNavStatePeek(0, NULL, sizeof(peeked)));
+    assert(!PSNavStatePeek(0, peeked, 0));
+    assert(PSNavStatePeek(0, popped, 4));
+    assert(StrCompare(popped, "sec") == 0);
+    assert(PSNavStatePeek(0, peeked, sizeof(peeked)));
+    assert(StrCompare(peeked, "second note") == 0);
+    assert(PSNavPop(popped, sizeof(popped)));
+    assert(StrCompare(popped, "second note") == 0);
+    assert(PSNavPop(popped, sizeof(popped)));
+    assert(StrCompare(popped, "first") == 0);
+    assert(!PSNavPop(popped, sizeof(popped)));
+}
+
+static void test_can_go_back_checks_each_entry_without_mutating(void)
+{
+    Char peeked[PS_TITLE_MAX + 1];
+
+    sResolvableTitle = NULL;
+    PSNavReset();
+    assert(!PSNavCanGoBack());
+
+    PSNavPush("gone");
+    sResolvableTitle = "other";
+    assert(!PSNavCanGoBack());
+    assert(PSNavStatePeek(0, peeked, sizeof(peeked)));
+    assert(StrCompare(peeked, "gone") == 0);
+    assert(PSNavPop(peeked, sizeof(peeked)));
+    assert(StrCompare(peeked, "gone") == 0);
+
+    PSNavReset();
+    PSNavPush("first");
+    PSNavPush("missing");
+    sResolvableTitle = "first";
+    assert(PSNavCanGoBack());
+    assert(PSNavStatePeek(0, peeked, sizeof(peeked)));
+    assert(StrCompare(peeked, "missing") == 0);
+    assert(PSNavStatePeek(1, peeked, sizeof(peeked)));
+    assert(StrCompare(peeked, "first") == 0);
+    assert(PSNavPop(peeked, sizeof(peeked)));
+    assert(StrCompare(peeked, "missing") == 0);
+    assert(PSNavPop(peeked, sizeof(peeked)));
+    assert(StrCompare(peeked, "first") == 0);
+    sResolvableTitle = NULL;
+}
+
 int main(void)
 {
     test_history();
@@ -180,6 +246,8 @@ int main(void)
     test_state_export_import_roundtrip();
     test_state_export_respects_capacity_and_depth();
     test_state_set_validates_and_preserves_history_on_failure();
+    test_state_peek_is_newest_first_and_non_mutating();
+    test_can_go_back_checks_each_entry_without_mutating();
     puts("navstate tests passed");
     return 0;
 }
