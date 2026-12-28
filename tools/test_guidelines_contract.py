@@ -240,6 +240,42 @@ class ScrollingContractTests(unittest.TestCase):
         self.assertIn("PSMainMaxTop(", scroll)
         self.assertIn("SclSetScrollBar(", scroll)
 
+    def test_main_list_draw_clips_to_list_bounds_and_restores_clip(self):
+        draw = function_body(MAINFORM, "PSDrawMainList")
+        self.assertIn("FrmGetObjectBounds(", draw)
+        self.assertIn("eraseBounds = listBounds;", draw)
+        self.assertIn("WinGetDisplayExtent(", draw)
+        self.assertIn("WinEraseRectangle(&eraseBounds, 0)", draw)
+        self.assertNotIn("WinEraseRectangle(&listBounds, 0)", draw)
+        self.assertRegex(draw, r"eraseBounds\.topLeft\.x\s*>\s*0")
+        self.assertRegex(draw, r"eraseBounds\.topLeft\.x--")
+        self.assertRegex(draw, r"eraseBounds\.topLeft\.y\s*>\s*0")
+        self.assertRegex(draw, r"eraseBounds\.topLeft\.y--")
+        self.assertGreaterEqual(
+            len(re.findall(r"eraseBounds\.extent\.x\+\+", draw)), 2,
+            "outer border must be erased one pixel past each visible side")
+        self.assertGreaterEqual(
+            len(re.findall(r"eraseBounds\.extent\.y\+\+", draw)), 2,
+            "outer border must be erased one pixel past each visible side")
+        self.assertIn("WinGetClip(&savedClip)", draw)
+        self.assertIn("WinSetClip(&listBounds)", draw)
+        self.assertIn("LstDrawList(listP)", draw)
+        get_clip = draw.find("WinGetClip(&savedClip)")
+        erase = draw.find("WinEraseRectangle(&eraseBounds, 0)")
+        set_clip = draw.find("WinSetClip(&listBounds)")
+        draw_list = draw.find("LstDrawList(listP)")
+        restore_clip = draw.find("WinSetClip(&savedClip)", draw_list + 1)
+        self.assertGreaterEqual(get_clip, 0)
+        self.assertGreaterEqual(erase, get_clip)
+        self.assertGreaterEqual(set_clip, erase)
+        self.assertGreaterEqual(draw_list, set_clip)
+        self.assertGreaterEqual(restore_clip, draw_list)
+        self.assertEqual(draw.count("LstDrawList("), 1)
+
+    def test_main_form_only_draws_lists_through_the_clipped_helper(self):
+        text = strip_comments(MAINFORM.read_text(encoding="utf-8"))
+        self.assertEqual(text.count("LstDrawList("), 1)
+
 
 class AboutDialogContractTests(unittest.TestCase):
     def pulldown_body(self, name):
