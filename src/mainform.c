@@ -26,10 +26,14 @@ static Boolean PSMainListHighlighted(void)
 static void PSDrawMainList(FormType *formP, ListType *listP)
 {
     RectangleType listBounds;
+    RectangleType savedClip;
 
     FrmGetObjectBounds(formP, FrmGetObjectIndex(formP, MainNoteList), &listBounds);
+    WinGetClip(&savedClip);
+    WinSetClip(&listBounds);
     WinEraseRectangle(&listBounds, 0);
     LstDrawList(listP);
+    WinSetClip(&savedClip);
 }
 
 static Int16 PSFindMainRow(UInt16 index)
@@ -489,7 +493,7 @@ Boolean PSMainFormHandleEvent(EventType *eventP)
             listP = (ListType *)PSObject(formP, MainNoteList);
             if (listP != NULL) {
                 LstSetSelection(listP, -1);
-                LstDrawList(listP);
+                PSDrawMainList(formP, listP);
             }
             return true;
         }
