@@ -2,6 +2,12 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.7.1] - 2026-12-28
+
+### Fixed
+- SDK 3.5 / Palm OS 3.5 build compatibility: modal link-dialog top-item tracking no longer calls `LstGetTopItem`, which is a Palm OS 4.0 API absent from SDK 3.5 headers (and unavailable at runtime on OS 3.5). `modallist.c` now tracks the top item in app state (`sTopItem`, reset on setup/open/close), updates it with `PSListNavPageTop` for browse paging, and syncs it via the new pure `PSListNavTopForSelection` helper plus `LstSetTopItem` when selection moves. The v0.7.0 tag workflow failed before publication on this SDK 3.5 implicit-declaration error; the feature set is the same as the v0.7.0 candidate.
+- Known issues deliberately deferred from this release remain listed in `docs/releasing/RELEASE_NOTES.md`.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added

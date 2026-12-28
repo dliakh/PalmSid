@@ -1,9 +1,13 @@
-# PalmSid v0.7.0 Release Notes
+# PalmSid v0.7.1 Release Notes
 
-PalmSid v0.7.0 is the post-v0.6 UI/UX polish release for Palm OS 3.5+
-devices. It resolves the deferred About dialog and 5-way focus alignment
-items while keeping the existing `PalmSidDB` schema, preferences, and sync
-behavior compatible.
+PalmSid v0.7.1 is the post-v0.6 UI/UX polish release for Palm OS 3.5+
+devices. It has the same feature set as the `v0.7.0` candidate plus an
+SDK 3.5 / Palm OS 3.5 build-compatibility fix: modal link-dialog top-item
+tracking now uses app state instead of the Palm OS 4.0-only `LstGetTopItem`
+API (the `v0.7.0` tag workflow failed before publication because that
+function is not declared in SDK 3.5 headers). It resolves the deferred About
+dialog and 5-way focus alignment items while keeping the existing
+`PalmSidDB` schema, preferences, and sync behavior compatible.
 
 ## Highlights
 
@@ -44,13 +48,13 @@ behavior compatible.
 ## Known issues deliberately deferred from this release
 
 These issues are known at release time and are intentionally not fixed in
-`v0.7.0`. They are tracked in
+`v0.7.1`. They are tracked in
 [`docs/plans/2026-12-26-post-v0.6-backlog.md`](../plans/2026-12-26-post-v0.6-backlog.md):
 
 1. **Sync observation — empty-note edit conflict/wipe:** observed during
-   testing and needs reproduction; sync behavior is unchanged in v0.7.0.
+   testing and needs reproduction; sync behavior is unchanged in v0.7.1.
 2. **Sync observation — colon-title slug/`_2` behavior:** observed during
-   testing and needs reproduction; sync behavior is unchanged in v0.7.0.
+   testing and needs reproduction; sync behavior is unchanged in v0.7.1.
 
 ## Compatibility
 
