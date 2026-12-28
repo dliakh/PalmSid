@@ -47,6 +47,7 @@ class BacklogDocsContractTests(unittest.TestCase):
             "superseded by 2026-12-27-5-way-focus-alignment-design.md",
             text,
         )
+        self.assertIn("2026-12-28-note-left-back-done-design.md", text)
 
     def test_backlog_keeps_sync_observations(self):
         self.assertIn("sync observation: empty-note", self.text)
@@ -109,6 +110,16 @@ class SystemSpecContractTests(unittest.TestCase):
     def test_system_spec_records_about_modal_badge_polish(self):
         text = SYSTEM_SPEC.read_text(encoding="utf-8").lower()
         for phrase in ("aboutbadgebitmap", "formbitmap", "modal", "67 18"):
+            self.assertIn(phrase, text)
+
+    def test_system_spec_documents_noteform_app_focus_left(self):
+        text = SYSTEM_SPEC.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "psnavstatepeek",
+            "psnavcangoback",
+            "psactivatenotecontrol",
+            "app-focus left",
+        ):
             self.assertIn(phrase, text)
 
 
