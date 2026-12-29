@@ -45,13 +45,14 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
 
 | # | Rule | Method | Status | Evidence / notes |
 |---|---|---|---|---|
-| B1 | Use modal forms sparingly; standard picker pattern for choices | static | `PASS` | `LinkForm`/`InsertLinkForm` follow the list+OK/Cancel picker pattern |
+| B1 | Use modal forms sparingly; standard picker pattern for choices | static | `PASS` | `LinkForm`/`InsertLinkForm` are `MODAL` picker forms with native `HELPID` tips and follow the list+OK/Cancel picker pattern |
 | B2 | All alerts use system alert resources (INFO/QUESTION/… styles), not custom dialogs | static | `PASS` | 17 `ALERT` blocks in `app.rcp` compile to 17 `Talt` resources — API Reference: "Alert dialog— Alert Resource (Talt)". Icon-class words verified: 0=INFORMATION, 1=CONFIRMATION, 3=ERROR; button counts match declarations; every raise site uses `FrmAlert`/`FrmCustomAlert` with a resource-defined ID; `alerts.c` maps `Err` → alert. No hand-rolled dialogs. (`AlertAbout` was replaced by the B4 About form.) Pinned by contract test |
 | B3 | Confirm destructive actions | static | `PASS` | `AlertDeleteConfirm` checked before delete in `mainform.c:279` and `noteform.c:474` |
 | B4 | About dialog: standard About box, title "About <app>", 156×156 at (2,2), centered OK, no Cancel, contains copyright/version; accessible from Options menu on main form | static | `FIXED` | UI Guidelines ch. 3 "About Dialogs" (p. 67, Table 3.6). **Defect:** `AlertAbout` was a one-line INFORMATION alert raised from the **Note** menu — no version, no copyright, wrong menu. **Fix:** `AboutForm AT (2 2 156 156)`, title "About PalmSid", version/licence/support fields, single centered `OK` button at (51,136,54,13), no Cancel; `AlertAbout` removed; `PSShowAboutDialog` (`lifecycle.c`) runs the standard `FrmInitForm`/`FrmDoDialog`/`FrmDeleteForm` pattern; command moved to a new **Options** pulldown. Version is read at runtime from the same `tver` ID 1000 resource the Launcher uses (`PS_TVER_ID`). **Polish (post-v0.6 UI/UX batch):** `AboutForm` is `MODAL` so Palm OS draws the native modal title bar/frame, and embeds `FORMBITMAP AT (67 18) BITMAP AboutBadgeBitmap` (22×22 `icon_lg_1bpp.pbm` via top-level `BITMAP ID AboutBadgeBitmap`); fields moved to `(8,44,140,12)`, `(8,60,140,24)`, `(8,92,140,24)` below the badge/title band, OK stays `(51,136,54,13)`, no Cancel. Pinned by contract/layout tests |
 | B5 | No progress dialogs shown more than a few seconds | static | `PASS` | No progress dialogs used; operations are record-sized |
 | B6 | Set field focus when a data-entry form appears | static | `PASS` | `FrmSetFocus` called in `noteform.c` (×4), `notesession.c` |
-| B7 | Buttons at bottom of form; modeless → left edge; modal → ≥4 px clearance | static | `PASS` (deviation noted) | All button rows at the bottom (`y=146 h=13` → bottom edge 159) ✓. `NoteForm` (modeless) left-aligned at x=2 (spec pixel 1; 1 px inset — cosmetic). `LinkForm`/`InsertLinkForm` are modal (`FrmDoDialog`, `noteform.c:546`/`:429`) with symmetric 18 px margins vs the 4 px guidance (Fig 4.6, p. 79) — intent (borders can't blend) met, exact spec not. Widths 42/52/54 ≥ 36 px recommended ✓ |
+| B7 | Buttons at bottom of form; modeless → left edge; modal → ≥4 px clearance | static | `PASS` (deviation noted) | All button rows at the bottom (`y=146 h=13` → bottom edge 159) ✓. `NoteForm` (modeless) left-aligned at x=2 (spec pixel 1; 1 px inset — cosmetic). `LinkForm`/`InsertLinkForm` are now `MODAL` forms (shown via `FrmDoDialog`, `noteform.c:546`/`:429`) with the native modal title bar/frame and **i** tips button, symmetric 18 px margins vs the 4 px guidance (Fig 4.6, p. 79) — intent (borders can't blend) met, exact spec not. Widths 42/52/54 ≥ 36 px recommended ✓ |
+| B8 | Modal forms with `HELPID` get the system **i** button and Tips dialog; forms without it get no **i** | static | `PASS` | Tips dialogs on modal forms: the system **i** opens `HelpLinkTips` on `LinkForm` and `HelpInsertLinkTips` on `InsertLinkForm` (`HELPID` in `app.rcp`; `FrmHandleEvent`/`FormType.helpRscId` per API Reference). About has no `HELPID`; modeless `MainForm`/`NoteForm` have no `HELPID`. Pinned by `tools/test_help_contract.py` |
 
 ## C. Executing commands — menus (UI Guidelines ch. 4)
 
@@ -59,9 +60,10 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
 |---|---|---|---|---|
 | C1 | Edit menu (Undo/Cut/Copy/Paste/Select All) required when a form has text fields | static | `PASS` | `AppMenu` Edit pulldown in `app.rcp`; handled in `lifecycle.c` `PSAppHandleEvent`; pinned by contract test |
 | C2 | Auto-shift enabled for editable text fields | static | `FIXED` | UI Guidelines p. 132 "Enable Auto-Shifting for Most Text Fields". Controlled PilRC v3.2 experiment: the `AUTOSHIFT` keyword (undocumented in the PilRC v1.3 manual; present in v3.2) sets bit 0x08 of the field attribute byte. Pre-fix: `NoteTitleField`=`b2 00`, `NoteBodyField`=`a2 04` → auto-shift **off** (no Graffiti auto-capitalization). Fixed: `AUTOSHIFT` added to both editable fields (`app.rcp:50-51`); rebuild verifies `b2 08`/`a2 0c`. `MainCountField` is NONEDITABLE → exempt. Pinned by contract test |
-| C3 | Graffiti state indicator shown on forms with editable fields | static | `PASS` | `GRAFFITISTATEINDICATOR` in `NoteForm` and `InsertLinkForm` |
-| C4 | Menu commands not duplicated across menus; standard shortcuts used | static | `PASS` | Shortcuts P/L/D/A (Note) + U/X/C/V/S (Edit) all unique; U/X/C/V/S match the standard Palm edit set; no cross-menu duplication |
+| C3 | Graffiti state indicator shown on forms with editable fields | static | `PASS` | `GRAFFITISTATEINDICATOR` remains only in `NoteForm` (which has editable fields); removed from `InsertLinkForm` because it has no editable field and would collide with the modal **i** |
+| C4 | Menu commands not duplicated across menus; standard shortcuts used | static | `PASS` | Shortcuts include new Help `H`; P/L/D/H/A (Note/Options) + U/X/C/V/S (Edit) all unique; U/X/C/V/S match the standard Palm edit set; no cross-menu duplication |
 | C5 | Selector/popup trigger for category uses standard right-side pattern | static | `PASS` | `POPUTRIGGER … RIGHTANCHOR` + hidden list in `MainForm`; `SELECTORTRIGGER RIGHTANCHOR` in `NoteForm` |
+| C6 | Help available through native Palm OS Help API, not a custom form | static | `PASS` | Options > Help calls native `FrmHelp(HelpOverviewText)` via `MenuHelp` from `PSAppHandleEvent`, using the standard scrollable dialog with Done and no custom form or state changes; pinned by `tools/test_help_contract.py` |
 
 ## D. Displaying information — lists and fields (UI Guidelines ch. 5–6)
 
@@ -126,7 +128,10 @@ Static pass completed 2026-12-24. Emulator pass still blocked (no
    (no Exit), A3 (tver ID 1000), A5 (icon families, 22×22 / 15×9 and
    44×44 / 30×18 144-dpi color, BMP/PBM/PPM parity, generator grid), C2
    (AUTOSHIFT on editable fields), E3 (full-screenful clamping), F7
-   (creator code), F8 (resource handles), plus the v0.6 contract suites
+   (creator code), F8 (resource handles), and `tools/test_help_contract.py`
+   (Options > Help `FrmHelp` overview, `HELPID` modal Tips strings, no
+   `HELPID` on modeless/About forms, Insert Link Graffiti removal, no custom
+   modal help code), plus the v0.6 contract suites
    under `tools/test_*_contract.py`; all tests passing as of v0.6.0.
 3. **Emulator pass**: ✅ complete 2026-12-25 with POSE64 0.9.1 + Palm III
    Palm OS 3.5 ROM (160×160 monochrome), driven over the ReControl TCP

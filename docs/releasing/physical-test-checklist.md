@@ -57,6 +57,15 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Launching a note via global Find/GoTo (new-globals launch from another app) does not restore the previous session's navigation history: Back does not jump to a pre-launch note.
 - [ ] `LinkForm` and `InsertLinkForm` open, accept input, and cancel/confirm as expected.
 
+## Help and tips
+
+- [ ] Options → Help opens the native scrollable Help dialog from both the main list and the note form; the text is readable, scrolls to the end, and Done closes it returning to the same screen cleanly redrawn.
+- [ ] Opening Options → Help from a note with unsaved edits and closing it preserves the note title/body, field focus and cursor/scroll position; returning from Help on the main list preserves the list selection and top item.
+- [ ] Opening Options → Help from a note reached through a link or Back history and closing it preserves navigation history: pressing Back still returns to the previous note, and opening/closing Help does not commit, clear, or navigate the note.
+- [ ] LinkForm and InsertLinkForm show the native modal title bar/frame and the system **i** button; tapping **i** opens the Tips dialog with the matching tip text, and Done returns to the picker with the same list selection, top item, and browse/selection mode without triggering Open, Insert, or Cancel.
+- [ ] 5-way browse/selection behavior on LinkForm and InsertLinkForm is unchanged after the modal conversion (Up/Down page, Center enter selection, Up/Down choose, Center accept, Left exit selection then cancel); About still has no Tips **i**.
+- [ ] Native Help and Tips dialogs can be scrolled and dismissed with the available hardware controls on the Tungsten E (or with the system-drawn scroll controls and Done).
+
 ## Sync
 
 - [ ] `palmsid-sync` round-trip against a test vault picks up new/edited titles and bodies and writes changes back to the device without data loss.
