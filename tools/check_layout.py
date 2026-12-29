@@ -22,6 +22,8 @@ DIALOG_BORDER = 2
 
 FORM_RE = re.compile(r"^FORM\s+ID\s+(\w+)\s+AT\s+\(([^)]*)\)(.*)$")
 BITMAP_ID_RE = re.compile(r'^BITMAP\s+ID\s+(\w+)\s+"([^"]+)"\s*$')
+STRING_ID_RE = re.compile(r'^STRING\s+ID\s+(\w+)\b')
+HELPID_RE = re.compile(r'^HELPID\s+(\w+)\s*$')
 FORMBITMAP_RE = re.compile(
     r"^FORMBITMAP\s+AT\s+\(([^)]*)\)\s+BITMAP\s+(\w+)\s*$")
 OBJECT_RES = (
@@ -186,7 +188,31 @@ def read_bitmap_size(path):
     return width, height
 
 
-def parse_forms(rcp_text, bitmap_sizes=None):
+def parse_string_ids(rcp_text):
+    strings = set()
+    depth = 0
+    for raw_line in rcp_text.splitlines():
+        line = raw_line.strip()
+        if line == "BEGIN":
+            depth += 1
+            continue
+        if line == "END":
+            if depth > 0:
+                depth -= 1
+            continue
+        if depth != 0:
+            continue
+        match = STRING_ID_RE.match(line)
+        if not match:
+            continue
+        name = match.group(1)
+        if name in strings:
+            raise SystemExit("duplicate STRING ID " + name)
+        strings.add(name)
+    return strings
+
+
+def parse_forms(rcp_text, bitmap_sizes=None, string_ids=None):
     if bitmap_sizes is None:
         bitmap_sizes = {}
     forms = {}
@@ -209,11 +235,29 @@ def parse_forms(rcp_text, bitmap_sizes=None):
             in_body = False
             forms[name] = {"rect": tuple(values), "objects": [], "maxchars": {},
                            "visible": {}, "nonusable": set(), "poplists": [],
-                           "rightanchored": set(), "attributes": attrs}
+                           "rightanchored": set(), "attributes": attrs,
+                           "help_id": None}
             continue
         if line == "END":
             current = None
             in_body = False
+            continue
+        if line.startswith("HELPID"):
+            helpid_match = HELPID_RE.match(line)
+            if not helpid_match:
+                raise SystemExit("malformed HELPID line: " + line)
+            if current is None:
+                raise SystemExit("HELPID outside form: " + line)
+            if in_body:
+                raise SystemExit(
+                    "HELPID after BEGIN in " + current + ": " + line)
+            if forms[current]["help_id"] is not None:
+                raise SystemExit("duplicate HELPID in " + current + ": " + line)
+            help_id = helpid_match.group(1)
+            if string_ids is not None and help_id not in string_ids:
+                raise SystemExit(
+                    "unknown HELPID string in " + current + ": " + help_id)
+            forms[current]["help_id"] = help_id
             continue
         if current is None:
             continue
@@ -335,6 +379,8 @@ def check_form(name, form):
             name + " must be exactly " + ",".join(str(part) for part in expected))
     dialog = name in DIALOG_FORM_RECTS
     modal = "MODAL" in form.get("attributes", set())
+    if form.get("help_id") and not modal:
+        raise SystemExit(name + " HELPID requires MODAL")
     for obj in form["objects"]:
         ox, oy, ow, oh = obj["rect"]
         require(ox >= 0 and oy >= 0 and ox + ow <= SCREEN_W and oy + oh <= SCREEN_H,
@@ -453,7 +499,8 @@ def main():
         name: read_bitmap_size(root / relative)
         for name, relative in parse_bitmaps(rcp_text).items()
     }
-    forms = parse_forms(rcp_text, bitmap_sizes)
+    string_ids = parse_string_ids(rcp_text)
+    forms = parse_forms(rcp_text, bitmap_sizes, string_ids)
     menus = parse_menus(rcp_text)
     check_menus(menus)
     for name, form in forms.items():

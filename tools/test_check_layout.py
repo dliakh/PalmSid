@@ -294,6 +294,39 @@ class CheckLayoutSafetyNetTests(unittest.TestCase):
         values = check_layout.parse_constants(header)
         self.assertEqual(values["PS_TITLE_MAX"], 80)
 
+    def test_parse_string_ids_reads_top_level_strings_and_rejects_duplicates(self):
+        self.assertEqual(
+            check_layout.parse_string_ids(
+                'STRING ID HelpOne "one"\nSTRING ID HelpTwo "two"\n'),
+            {"HelpOne", "HelpTwo"})
+        with self.assertRaises(SystemExit):
+            check_layout.parse_string_ids(
+                'STRING ID HelpOne "one"\nSTRING ID HelpOne "two"\n')
+
+    def test_parse_forms_reads_helpid_before_begin_for_modal_form(self):
+        rcp = ('FORM ID Sample AT (2 2 156 156)\nMODAL\nHELPID HelpTip\nBEGIN\n'
+               '  BUTTON "OK" ID SampleOk AT (51 136 54 13)\nEND\n')
+        form = check_layout.parse_forms(rcp, string_ids={"HelpTip"})["Sample"]
+        self.assertEqual(form["attributes"], {"MODAL"})
+        self.assertEqual(form["help_id"], "HelpTip")
+
+    def test_parse_forms_rejects_helpid_after_begin(self):
+        rcp = ('FORM ID Sample AT (2 2 156 156)\nMODAL\nBEGIN\nHELPID HelpTip\nEND\n')
+        with self.assertRaises(SystemExit):
+            check_layout.parse_forms(rcp, string_ids={"HelpTip"})
+
+    def test_parse_forms_rejects_unknown_help_string_id(self):
+        rcp = ('FORM ID Sample AT (2 2 156 156)\nMODAL\nHELPID Missing\nBEGIN\nEND\n')
+        with self.assertRaises(SystemExit):
+            check_layout.parse_forms(rcp, string_ids={"HelpTip"})
+
+    def test_check_form_rejects_helpid_on_non_modal_form(self):
+        rcp = 'FORM ID Sample AT (0 0 160 160)\nHELPID HelpTip\nBEGIN\nEND\n'
+        form = check_layout.parse_forms(rcp, string_ids={"HelpTip"})["Sample"]
+        form["name"] = "Sample"
+        with self.assertRaises(SystemExit):
+            check_layout.check_form("Sample", form)
+
     def test_parse_constants_rejects_conflicting_duplicates(self):
         header = "\n".join([
             "#define PS_TITLE_MAX 80",
