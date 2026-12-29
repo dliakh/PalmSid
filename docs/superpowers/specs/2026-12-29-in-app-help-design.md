@@ -11,7 +11,7 @@ sync, preferences, navigation-state, or 5-way focus changes.
 ## Intent
 
 PalmSid has no built-in explanation of its screens, controls, or 5-way
-navigation. A new user has to discover the main list, note editor, link
+navigation. A new user has to discover the note list, note editor, link
 creation workflow, link pickers, and hardware-key behavior by trial and
 error.
 
@@ -34,7 +34,7 @@ help form, formatting, or hand-drawn title-bar control is added.
   `NoteForm`, opening one native scrollable Help dialog with a Done button.
 - Add native **i** Tips buttons to `LinkForm` and `InsertLinkForm` describing
   each dialog's stylus and 5-way operation.
-- Cover the overview content in plain language: main list, note screen,
+- Cover the overview content in plain language: note list, note screen,
   menus, creating and following links, the Links and Insert Link dialogs,
   Options/About, and 5-way controls on each screen.
 - Keep the copy short and unambiguous: imperative sentences, exact visible
@@ -172,9 +172,10 @@ help form, formatting, or hand-drawn title-bar control is added.
 
 The overview must cover, in compact sections with exact visible labels:
 
-- **Main list:** tap a note to open it; tap the category name to filter;
-  `New` creates a note; the Note/Edit/Options menus exist (New Link, Insert
-  Link, Delete Note; standard editing; Help and About).
+- **Note list:** tap a note to open it; tap the category name to filter;
+  `New` creates a note. Do not list the Note/Edit/Options menu contents here;
+  they are visible in the menus, and the link tasks already name `New Link`
+  and `Insert Link` where needed.
 - **Note screen:** tap title or body to edit; `Done` saves and returns to the
   list; `Back` returns to the previous note; `Link` opens the link at the
   cursor/selection, the only link, or a list of links; following a link to a
@@ -186,14 +187,13 @@ The overview must cover, in compact sections with exact visible labels:
   5-way, Up/Down page the list, Center enters selection, Up/Down choose,
   Center again accepts; Left clears the selection first, then cancels;
   a dialog with an **i** in its title bar has a short tip.
-- **5-way on the main list:** Left leaves the list selection (a safe no-op
-  when no list is selected); Up/Down page; Center selects the list; Up/Down
-  choose; Center opens.
-- **5-way on a note:** Up/Down scroll; Center enters the body; with links
-  Up/Down choose a link and Center opens it; without links Center edits;
-  tapping the body edits with the stylus; with a control selected, arrows
-  move between controls and Center activates it; when no control is selected,
-  Left acts as Back (or Done when there is no previous note).
+- **5-way on the note list:** Up/Down page; Center selects the list; Up/Down
+  choose; Center opens; if a note is selected, Left leaves the list selection.
+- **5-way on the note screen:** Center enters link navigation mode (if the
+  note has links); Up/Down choose a link and Center opens it; Left leaves
+  link navigation and returns to scrolling; from normal scrolling, Left goes
+  back to the previous note, or acts like Done (saves and returns to the note
+  list) when there is no previous note; tapping the body edits.
 
 Copy rules:
 
@@ -219,34 +219,31 @@ without changing the required scope or behavior. Starting draft:
 ```text
 PalmSid Help
 
-MAIN LIST
+NOTE LIST
 Tap a note to open it.
 Tap the category name at top right to filter the list.
 Tap New to create a note.
-Note menu: New Link, Insert Link, Delete Note.
-Edit menu: Undo, Cut, Copy, Paste, Select All.
-Options menu: Help, About PalmSid.
 
-5-WAY ON THE MAIN LIST
-Press Left to leave the list selection. If none is selected, this does nothing.
+5-WAY ON THE NOTE LIST
 Up/Down page through the list.
 Press Center, choose a note with Up/Down, press Center to open it.
+If a note is selected, press Left to leave the list selection.
 
 NOTE SCREEN
 Tap the title or body to edit.
-Done saves and returns to the list.
+Done saves and returns to the note list.
 Back returns to the previous note.
 Link opens the link at the cursor, the only link, or a list of links.
 If a linked note does not exist, PalmSid asks to create it.
 
-5-WAY ON A NOTE
-Up/Down scroll the note.
-Press Center to work in the body. With links, Up/Down choose a link and
-Center opens it. Without links, Center edits the body.
-Tap the body to edit with the stylus.
-With a control selected, arrows move between controls and Center activates
-it. When no control is selected, Left goes Back, or Done if there is no
-previous note.
+5-WAY ON THE NOTE SCREEN
+Press Center to enter link navigation mode (if the note has links).
+Up/Down choose a link; Center opens it.
+Press Left to leave link navigation and return to scrolling.
+From normal scrolling, Left goes back to the previous note. If there is no
+previous note, Left acts like Done: it saves the note and returns to the
+note list.
+Tap the body to edit.
 
 LINKS
 Type [[Note Title]] in the body to make a link.

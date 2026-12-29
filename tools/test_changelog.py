@@ -9,10 +9,11 @@ BASELINE_SHA = "23f21fcc18ed483238e0801d475503e9157ea1b1"
 
 class ChangelogTests(unittest.TestCase):
     def test_version_is_planned_release(self):
-        self.assertEqual(VERSION.read_text(encoding="utf-8").strip(), "0.7.2")
+        self.assertEqual(VERSION.read_text(encoding="utf-8").strip(), "0.8.0")
 
     def test_changelog_has_baseline_and_release_sections(self):
         text = CHANGELOG.read_text(encoding="utf-8")
+        self.assertIn("## [0.8.0] - 2026-12-29", text)
         self.assertIn("## [0.7.2] - 2026-12-28", text)
         self.assertIn("## [0.7.1] - 2026-12-28", text)
         self.assertIn("## [0.7.0] - 2026-12-27", text)
@@ -84,6 +85,21 @@ class ChangelogTests(unittest.TestCase):
             "auto-repeat",
             "object-focus",
             "non-5-way",
+        ):
+            self.assertIn(phrase, text)
+
+    def test_changelog_covers_v0_8_0_help_work(self):
+        text = CHANGELOG.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "in-app help",
+            "options > help",
+            "native modal tips",
+            "helpoverviewtext",
+            "helplinktips",
+            "helpinsertlinktips",
+            "helpid",
+            "graffiti",
+            "no sync behavior changed",
         ):
             self.assertIn(phrase, text)
 

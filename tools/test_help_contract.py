@@ -25,13 +25,16 @@ strip_comments = _guidelines.strip_comments
 function_body = _guidelines.function_body
 
 OVERVIEW_TOKENS = (
-    "PalmSid Help", "MAIN LIST", "5-WAY ON THE MAIN LIST", "NOTE SCREEN",
-    "5-WAY ON A NOTE", "LINKS", "LINK AND INSERT LINK DIALOGS",
-    "Press Left to leave the list selection.", "If none is selected",
-    "Tap a note", "category name", "Tap New",
-    "Note menu: New Link, Insert Link, Delete Note.",
-    "Edit menu: Undo, Cut, Copy, Paste, Select All.",
-    "Options menu: Help, About PalmSid.", "Tap the title or body",
+    "PalmSid Help", "NOTE LIST", "5-WAY ON THE NOTE LIST", "NOTE SCREEN",
+    "5-WAY ON THE NOTE SCREEN", "LINKS", "LINK AND INSERT LINK DIALOGS",
+    "If a note is selected, press Left to leave the list selection.",
+    "Tap a note", "category name", "Tap New", "Tap the title or body",
+    "Press Center to enter link navigation mode (if the note has links).",
+    "Up/Down choose a link; Center opens it.",
+    "Press Left to leave link navigation and return to scrolling.",
+    "From normal scrolling, Left goes back to the previous note.",
+    "Left acts like Done: it saves the note and returns to the note list.",
+    "Tap the body to edit.",
     "Done saves", "Back returns", "Link opens", "asks to create it",
     "[[Note Title]]", "New Link [[]]", "Insert Link", "Up/Down",
     "Center", "Left", "Open or Insert", "i in the title bar",

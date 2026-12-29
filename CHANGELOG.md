@@ -2,6 +2,20 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.8.0] - 2026-12-29
+
+### Added
+- In-app help overview: **Options > Help** (shortcut Command-H) opens a native scrollable Help dialog (`HelpOverviewText` via `FrmHelp`) covering the main list, note screen, menus, link creation/following, Link and Insert Link dialogs, and 5-way controls; closing Help preserves open note edits, focus, scroll, selection, and navigation history.
+- Native modal Tips on the Link and Insert Link dialogs: `LinkForm` and `InsertLinkForm` are now `MODAL` forms with `HELPID` string resources (`HelpLinkTips`, `HelpInsertLinkTips`), giving them the system title-bar **i** and Tips dialog for stylus and 5-way instructions. Insert Link's unnecessary Graffiti state indicator was removed.
+- Layout/contract coverage: `tools/check_layout.py` validates modal-only `HELPID` references and top-level `STRING ID` resources; `tools/test_help_contract.py`, docs contract tests, canonical spec, guidelines checklist, and physical checklist cover the help feature.
+
+### Changed
+- `LinkForm` and `InsertLinkForm` use native modal title bars/frames (list/button coordinates and 5-way navigation resources unchanged); version bumped to 0.8.0.
+- Clarified the help copy after physical testing: removed the redundant "with the stylus" wording, dropped the unclear control-focus instruction, renamed the Main list to the Note List screen, described Center/Left on the note screen in terms of link navigation vs normal scrolling and Back/Done, moved the list-selection Left hint to a conditional remark, and removed the redundant menu-item lists that duplicate the visible menus.
+
+### Known issues
+- Two deferred sync observations remain tracked in `docs/plans/2026-12-26-post-v0.6-backlog.md` and `docs/releasing/RELEASE_NOTES.md`: empty-note edit conflict/wipe and colon-title slug/`_2` behavior. No sync behavior changed in v0.8.0.
+
 ## [0.7.2] - 2026-12-28
 
 ### Added
