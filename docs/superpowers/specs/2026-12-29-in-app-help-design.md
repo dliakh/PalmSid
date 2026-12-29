@@ -228,7 +228,7 @@ Edit menu: Undo, Cut, Copy, Paste, Select All.
 Options menu: Help, About PalmSid.
 
 5-WAY ON THE MAIN LIST
-Press Left to leave the list selection.
+Press Left to leave the list selection. If none is selected, this does nothing.
 Up/Down page through the list.
 Press Center, choose a note with Up/Down, press Center to open it.
 
@@ -364,6 +364,10 @@ Left clears the selection; press Left again to cancel.
   - Opening Help from a note with unsaved edits and returning preserves the
     title/body, cursor/scroll position, and object focus; list selection and
     top item are unchanged on return from the main list.
+  - Opening Help from a note reached through a link or Back history and
+    closing it preserves navigation history: pressing Back still returns to
+    the previous note, and opening/closing Help does not commit, clear, or
+    navigate the note.
   - The **i** appears in the title bars of both Link and Insert Link dialogs;
     tapping it opens the system Tips dialog with the correct text; Done
     closes Tips back to the picker with the same selection, scroll top, and

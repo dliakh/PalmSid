@@ -180,10 +180,13 @@ Add:
 OVERVIEW_TOKENS = (
     "PalmSid Help", "MAIN LIST", "5-WAY ON THE MAIN LIST", "NOTE SCREEN",
     "5-WAY ON A NOTE", "LINKS", "LINK AND INSERT LINK DIALOGS",
-    "Press Left to leave the list selection.", "Tap a note", "category name",
-    "Tap New", "Note menu:", "Edit menu:",
-    "Options menu: Help, About PalmSid.", "Done saves", "Back returns",
-    "Link opens", "[[Note Title]]", "New Link [[]]", "Insert Link", "Up/Down",
+    "Press Left to leave the list selection.", "If none is selected",
+    "Tap a note", "category name", "Tap New",
+    "Note menu: New Link, Insert Link, Delete Note.",
+    "Edit menu: Undo, Cut, Copy, Paste, Select All.",
+    "Options menu: Help, About PalmSid.", "Tap the title or body",
+    "Done saves", "Back returns", "Link opens", "asks to create it",
+    "[[Note Title]]", "New Link [[]]", "Insert Link", "Up/Down",
     "Center", "Left", "Open or Insert", "i in the title bar",
 )
 
@@ -243,7 +246,7 @@ In `src/app.rcp`:
 - Add this resource after `BITMAP ID AboutBadgeBitmap ...` and before `ICONFAMILYEX` (one quoted literal; `\n` is a PilRC escape, verified to emit newline bytes):
 
 ```text
-STRING ID HelpOverviewText "PalmSid Help\n\nMAIN LIST\nTap a note to open it.\nTap the category name at top right to filter the list.\nTap New to create a note.\nNote menu: New Link, Insert Link, Delete Note.\nEdit menu: Undo, Cut, Copy, Paste, Select All.\nOptions menu: Help, About PalmSid.\n\n5-WAY ON THE MAIN LIST\nPress Left to leave the list selection.\nUp/Down page through the list.\nPress Center, choose a note with Up/Down, press Center to open it.\n\nNOTE SCREEN\nTap the title or body to edit.\nDone saves and returns to the list.\nBack returns to the previous note.\nLink opens the link at the cursor, the only link, or a list of links.\nIf a linked note does not exist, PalmSid asks to create it.\n\n5-WAY ON A NOTE\nUp/Down scroll the note.\nPress Center to work in the body. With links, Up/Down choose a link and Center opens it. Without links, Center edits the body.\nTap the body to edit with the stylus.\nWith a control selected, arrows move between controls and Center activates it. When no control is selected, Left goes Back, or Done if there is no previous note.\n\nLINKS\nType [[Note Title]] in the body to make a link.\nNote > New Link [[]] wraps selected text in [[ ]], or inserts an empty link at the cursor.\nNote > Insert Link inserts a link to an existing note at the cursor.\n\nLINK AND INSERT LINK DIALOGS\nTap a note, then Open or Insert.\nWith 5-way: Up/Down page the list. Press Center, choose with Up/Down, press Center again to Open or Insert.\nLeft clears the selection; press Left again to cancel.\nA dialog with an i in the title bar has a short tip."
+STRING ID HelpOverviewText "PalmSid Help\n\nMAIN LIST\nTap a note to open it.\nTap the category name at top right to filter the list.\nTap New to create a note.\nNote menu: New Link, Insert Link, Delete Note.\nEdit menu: Undo, Cut, Copy, Paste, Select All.\nOptions menu: Help, About PalmSid.\n\n5-WAY ON THE MAIN LIST\nPress Left to leave the list selection. If none is selected, this does nothing.\nUp/Down page through the list.\nPress Center, choose a note with Up/Down, press Center to open it.\n\nNOTE SCREEN\nTap the title or body to edit.\nDone saves and returns to the list.\nBack returns to the previous note.\nLink opens the link at the cursor, the only link, or a list of links.\nIf a linked note does not exist, PalmSid asks to create it.\n\n5-WAY ON A NOTE\nUp/Down scroll the note.\nPress Center to work in the body. With links, Up/Down choose a link and Center opens it. Without links, Center edits the body.\nTap the body to edit with the stylus.\nWith a control selected, arrows move between controls and Center activates it. When no control is selected, Left goes Back, or Done if there is no previous note.\n\nLINKS\nType [[Note Title]] in the body to make a link.\nNote > New Link [[]] wraps selected text in [[ ]], or inserts an empty link at the cursor.\nNote > Insert Link inserts a link to an existing note at the cursor.\n\nLINK AND INSERT LINK DIALOGS\nTap a note, then Open or Insert.\nWith 5-way: Up/Down page the list. Press Center, choose with Up/Down, press Center again to Open or Insert.\nLeft clears the selection; press Left again to cancel.\nA dialog with an i in the title bar has a short tip."
 ```
 
 In `src/lifecycle.c`, in `PSAppHandleEvent`'s `menuEvent` switch immediately before `case MenuAbout:`:
@@ -373,6 +376,7 @@ Using the available POSE64/ROM workflow (`make emulate ROM_IMAGE=...` or the loc
 
 - Options > Help opens the native scrollable Help dialog from the main list and from a note; section breaks/blank lines render as plain text (no literal `\n` characters), the text scrolls to the end, and Done returns to the same screen redrawn.
 - Opening Help from a note with unsaved edits preserves title/body/focus/cursor on return; main-list selection/top item remains.
+- Opening Help from a note reached through a link or Back history and closing it preserves navigation history: pressing Back still returns to the previous note, and opening/closing Help neither commits nor clears the note or its navigation state.
 - `LinkForm` and `InsertLinkForm` show the native modal title bar/frame and **i** cleanly with all list/buttons fully visible/unclipped and no redraw artifacts; tapping **i** opens the system Tips dialog with the matching text; Done returns to the picker with the same selection, top item, and browse/selection mode; Open/Insert/Cancel are not triggered.
 - Picker 5-way browse/selection behavior is unchanged; About has no **i**.
 - If the emulator/ROM is unavailable, leave these as pending in the Task 4 physical checklist rather than claiming they passed.
@@ -426,6 +430,7 @@ def test_checklist_covers_help_overview_and_modal_tips(self):
     text = "\n".join(self.unchecked).lower()
     for phrase in (
         "options → help", "native scrollable help dialog", "unsaved edits",
+        "navigation history", "back still returns",
         "linkform and insertlinkform", "native modal title bar",
         "system **i**", "tips dialog", "about still has no tips",
         "hardware controls",
@@ -482,6 +487,7 @@ Add a `## Help and tips` section to `docs/releasing/physical-test-checklist.md` 
 
 - [ ] Options → Help opens the native scrollable Help dialog from both the main list and the note form; the text is readable, scrolls to the end, and Done closes it returning to the same screen cleanly redrawn.
 - [ ] Opening Options → Help from a note with unsaved edits and closing it preserves the note title/body, field focus and cursor/scroll position; returning from Help on the main list preserves the list selection and top item.
+- [ ] Opening Options → Help from a note reached through a link or Back history and closing it preserves navigation history: pressing Back still returns to the previous note, and opening/closing Help does not commit, clear, or navigate the note.
 - [ ] LinkForm and InsertLinkForm show the native modal title bar/frame and the system **i** button; tapping **i** opens the Tips dialog with the matching tip text, and Done returns to the picker with the same list selection, top item, and browse/selection mode without triggering Open, Insert, or Cancel.
 - [ ] 5-way browse/selection behavior on LinkForm and InsertLinkForm is unchanged after the modal conversion (Up/Down page, Center enter selection, Up/Down choose, Center accept, Left exit selection then cancel); About still has no Tips **i**.
 - [ ] Native Help and Tips dialogs can be scrolled and dismissed with the available hardware controls on the Tungsten E (or with the system-drawn scroll controls and Done).
