@@ -173,8 +173,9 @@ help form, formatting, or hand-drawn title-bar control is added.
 The overview must cover, in compact sections with exact visible labels:
 
 - **Main list:** tap a note to open it; tap the category name to filter;
-  `New` creates a note; the Note/Edit/Options menus exist (New Link, Insert
-  Link, Delete Note; standard editing; Help and About).
+  `New` creates a note. Do not list the Note/Edit/Options menu contents here;
+  they are visible in the menus, and the link tasks already name `New Link`
+  and `Insert Link` where needed.
 - **Note screen:** tap title or body to edit; `Done` saves and returns to the
   list; `Back` returns to the previous note; `Link` opens the link at the
   cursor/selection, the only link, or a list of links; following a link to a
@@ -191,9 +192,9 @@ The overview must cover, in compact sections with exact visible labels:
   choose; Center opens.
 - **5-way on a note:** Up/Down scroll; Center enters the body; with links
   Up/Down choose a link and Center opens it; without links Center edits;
-  tapping the body edits with the stylus; with a control selected, arrows
-  move between controls and Center activates it; when no control is selected,
-  Left acts as Back (or Done when there is no previous note).
+  tapping the body edits; Left exits link selection or body editing, and
+  when neither is active, Left acts as Back (or Done when there is no
+  previous note).
 
 Copy rules:
 
@@ -223,9 +224,6 @@ MAIN LIST
 Tap a note to open it.
 Tap the category name at top right to filter the list.
 Tap New to create a note.
-Note menu: New Link, Insert Link, Delete Note.
-Edit menu: Undo, Cut, Copy, Paste, Select All.
-Options menu: Help, About PalmSid.
 
 5-WAY ON THE MAIN LIST
 Press Left to leave the list selection. If none is selected, this does nothing.
@@ -243,10 +241,9 @@ If a linked note does not exist, PalmSid asks to create it.
 Up/Down scroll the note.
 Press Center to work in the body. With links, Up/Down choose a link and
 Center opens it. Without links, Center edits the body.
-Tap the body to edit with the stylus.
-With a control selected, arrows move between controls and Center activates
-it. When no control is selected, Left goes Back, or Done if there is no
-previous note.
+Tap the body to edit.
+Press Left to exit link selection or body editing. When neither is active,
+Left goes Back, or Done if there is no previous note.
 
 LINKS
 Type [[Note Title]] in the body to make a link.
