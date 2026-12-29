@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG = ROOT / "docs" / "plans" / "2026-12-26-post-v0.6-backlog.md"
 CHECKLIST = ROOT / "docs" / "releasing" / "physical-test-checklist.md"
+GUIDELINES = ROOT / "docs" / "reviews" / "palmos-guidelines-checklist.md"
 RELEASE_NOTES = ROOT / "docs" / "releasing" / "RELEASE_NOTES.md"
 SYSTEM_SPEC = (
     ROOT / "docs" / "superpowers" / "specs"
@@ -123,6 +124,12 @@ class SystemSpecContractTests(unittest.TestCase):
         ):
             self.assertIn(phrase, text)
 
+    def test_system_spec_documents_in_app_help_and_modal_tips(self):
+        text = SYSTEM_SPEC.read_text(encoding="utf-8").lower()
+        for phrase in ("helpoverviewtext", "frmhelp", "helplinktips",
+                       "helpinsertlinktips", "helpid"):
+            self.assertIn(phrase, text)
+
 
 class ChecklistDocsContractTests(unittest.TestCase):
     def setUp(self):
@@ -197,6 +204,26 @@ class ChecklistDocsContractTests(unittest.TestCase):
                 for line in matching
             )
         )
+
+    def test_checklist_covers_help_overview_and_modal_tips(self):
+        text = "\n".join(self.unchecked).lower()
+        for phrase in (
+            "options → help", "native scrollable help dialog", "unsaved edits",
+            "navigation history", "back still returns",
+            "linkform and insertlinkform", "native modal title bar",
+            "system **i**", "tips dialog", "about still has no tips",
+            "hardware controls",
+        ):
+            self.assertIn(phrase, text)
+
+
+class GuidelinesChecklistDocsContractTests(unittest.TestCase):
+    def test_guidelines_checklist_records_help_and_affected_rows(self):
+        text = GUIDELINES.read_text(encoding="utf-8").lower()
+        for phrase in ("helpid", "frmhelp", "helpoverviewtext",
+                       "tips dialog", "insertlinkform", "graffiti",
+                       "menuhelp"):
+            self.assertIn(phrase, text)
 
 
 if __name__ == "__main__":
