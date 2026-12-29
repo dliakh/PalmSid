@@ -151,5 +151,42 @@ class HelpOverviewContractTests(unittest.TestCase):
         self.assertLessEqual(len(text.encode("latin-1")), 4096)
 
 
+class ModalTipsContractTests(unittest.TestCase):
+    def test_picker_forms_are_modal_with_native_tips(self):
+        link = form_body("LinkForm")
+        insert = form_body("InsertLinkForm")
+        self.assertRegex(link, r"(?m)^\s*MODAL\s*$")
+        self.assertRegex(link, r"(?m)^\s*HELPID\s+HelpLinkTips\s*$")
+        self.assertRegex(insert, r"(?m)^\s*MODAL\s*$")
+        self.assertRegex(insert, r"(?m)^\s*HELPID\s+HelpInsertLinkTips\s*$")
+
+    def test_insert_graffiti_removed_and_note_graffiti_kept(self):
+        self.assertNotIn("GRAFFITISTATEINDICATOR", form_body("InsertLinkForm"))
+        self.assertNotIn("GRAFFITISTATEINDICATOR", form_body("LinkForm"))
+        self.assertIn("GRAFFITISTATEINDICATOR", form_body("NoteForm"))
+
+    def test_modeless_and_about_forms_have_no_help_id(self):
+        for name in ("MainForm", "NoteForm", "AboutForm"):
+            self.assertNotRegex(form_body(name), r"(?m)^\s*HELPID\b")
+
+    def test_tip_strings_cover_actions_and_total_budget(self):
+        strings = string_resources()
+        for name, action in (
+                ("HelpLinkTips", "tap Open"),
+                ("HelpInsertLinkTips", "tap Insert")):
+            self.assertIn(name, strings)
+            text = strings[name]
+            for token in (action, "With 5-way:", "Up/Down", "Center", "Left"):
+                self.assertIn(token, text)
+            assert_plain_help_text(self, text)
+        total = sum(len(text.encode("latin-1")) for text in strings.values())
+        self.assertLessEqual(total, 4096)
+
+    def test_modal_list_handler_has_no_custom_help_code(self):
+        text = strip_comments(MODALLIST.read_text(encoding="utf-8"))
+        self.assertNotIn("FrmHelp", text)
+        self.assertNotIn("HELPID", text)
+
+
 if __name__ == "__main__":
     unittest.main()
