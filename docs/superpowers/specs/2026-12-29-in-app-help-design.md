@@ -186,8 +186,9 @@ The overview must cover, in compact sections with exact visible labels:
   5-way, Up/Down page the list, Center enters selection, Up/Down choose,
   Center again accepts; Left clears the selection first, then cancels;
   a dialog with an **i** in its title bar has a short tip.
-- **5-way on the main list:** Up/Down page; Center selects the list; Up/Down
-  choose; Center opens; Left leaves the list selection.
+- **5-way on the main list:** Left leaves the list selection (a safe no-op
+  when no list is selected); Up/Down page; Center selects the list; Up/Down
+  choose; Center opens.
 - **5-way on a note:** Up/Down scroll; Center enters the body; with links
   Up/Down choose a link and Center opens it; without links Center edits;
   tapping the body edits with the stylus; with a control selected, arrows
@@ -227,9 +228,9 @@ Edit menu: Undo, Cut, Copy, Paste, Select All.
 Options menu: Help, About PalmSid.
 
 5-WAY ON THE MAIN LIST
+Press Left to leave the list selection.
 Up/Down page through the list.
 Press Center, choose a note with Up/Down, press Center to open it.
-Press Left to leave the list selection.
 
 NOTE SCREEN
 Tap the title or body to edit.
@@ -322,9 +323,13 @@ Left clears the selection; press Left again to cancel.
   - Update the canonical system specification (resource/IDs, form
     layout/attributes, lifecycle menu handling, layout-checker description,
     help strings).
-  - Add help/tips conformance entries to
-    `docs/reviews/palmos-guidelines-checklist.md` (Tips dialogs on modal
-    forms, Help through Options/FrmHelp, About excluded from tips).
+  - In `docs/reviews/palmos-guidelines-checklist.md`, add help/tips
+    conformance entries (Tips dialogs on modal forms, Help through
+    Options/FrmHelp, About excluded from tips) and update existing rows
+    affected by this change: C3 (Graffiti indicator remains only on
+    `NoteForm`; removed from `InsertLinkForm`), C4 (include the new `H`
+    Help shortcut), and B1/B7 (`LinkForm`/`InsertLinkForm` are `MODAL`
+    forms with `HELPID` tips).
   - Add help checks to `docs/releasing/physical-test-checklist.md` if it has
     a suitable UI/options section.
 
