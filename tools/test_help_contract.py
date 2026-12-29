@@ -1,5 +1,6 @@
 """Contract tests for the native in-app Help overview."""
 
+import importlib.util
 import re
 import unittest
 from pathlib import Path
@@ -8,6 +9,20 @@ ROOT = Path(__file__).resolve().parent.parent
 RCP = ROOT / "src" / "app.rcp"
 LIFECYCLE = ROOT / "src" / "lifecycle.c"
 MODALLIST = ROOT / "src" / "modallist.c"
+
+
+def load_guidelines_contract():
+    spec = importlib.util.spec_from_file_location(
+        "test_guidelines_contract",
+        ROOT / "tools" / "test_guidelines_contract.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_guidelines = load_guidelines_contract()
+strip_comments = _guidelines.strip_comments
+function_body = _guidelines.function_body
 
 OVERVIEW_TOKENS = (
     "PalmSid Help", "MAIN LIST", "5-WAY ON THE MAIN LIST", "NOTE SCREEN",
@@ -21,32 +36,6 @@ OVERVIEW_TOKENS = (
     "[[Note Title]]", "New Link [[]]", "Insert Link", "Up/Down",
     "Center", "Left", "Open or Insert", "i in the title bar",
 )
-
-
-def strip_comments(text):
-    return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-
-
-def function_body(path, name):
-    text = strip_comments(path.read_text(encoding="utf-8"))
-    pattern = (
-        r"(?:^|\n)\s*(?:static\s+)?[A-Za-z_][A-Za-z0-9_ \t*]*\b"
-        + re.escape(name)
-        + r"\s*\([^;{]*\)\s*\{"
-    )
-    match = re.search(pattern, text)
-    if match is None:
-        raise AssertionError("function %s not found in %s" % (name, path.name))
-    start = match.end() - 1
-    depth = 0
-    for index in range(start, len(text)):
-        if text[index] == "{":
-            depth += 1
-        elif text[index] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start : index + 1]
-    raise AssertionError("unterminated function %s in %s" % (name, path.name))
 
 
 def rcp_text():
