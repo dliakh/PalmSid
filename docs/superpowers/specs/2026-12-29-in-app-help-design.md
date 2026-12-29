@@ -1,7 +1,7 @@
 # In-App Help Design
 
 **Date:** 2026-12-29
-**Status:** Draft for approval
+**Status:** Approved
 **Branch:** `feat/in-app-help`
 **Affected systems:** `src/app.rcp` resources/forms/menus, `src/lifecycle.c`
 menu handling, `tools/check_layout.py`, layout/help contract tests,
