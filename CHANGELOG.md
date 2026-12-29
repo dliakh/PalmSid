@@ -11,7 +11,7 @@ Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21f
 
 ### Changed
 - `LinkForm` and `InsertLinkForm` use native modal title bars/frames (list/button coordinates and 5-way navigation resources unchanged); version bumped to 0.8.0.
-- Clarified the help copy after physical testing: removed the redundant "with the stylus" wording, dropped the unclear control-focus instruction, described Left as exiting link selection/body editing before Back/Done, and removed the redundant menu-item lists that duplicate the visible menus.
+- Clarified the help copy after physical testing: removed the redundant "with the stylus" wording, dropped the unclear control-focus instruction, described Center as switching Up/Down to link navigation, described Left as exiting link selection/body editing before Back/Done, and removed the redundant menu-item lists that duplicate the visible menus.
 
 ### Known issues
 - Two deferred sync observations remain tracked in `docs/plans/2026-12-26-post-v0.6-backlog.md` and `docs/releasing/RELEASE_NOTES.md`: empty-note edit conflict/wipe and colon-title slug/`_2` behavior. No sync behavior changed in v0.8.0.

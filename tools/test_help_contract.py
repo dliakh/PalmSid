@@ -29,6 +29,8 @@ OVERVIEW_TOKENS = (
     "5-WAY ON A NOTE", "LINKS", "LINK AND INSERT LINK DIALOGS",
     "Press Left to leave the list selection.", "If none is selected",
     "Tap a note", "category name", "Tap New", "Tap the title or body",
+    "Press Center to switch Up/Down from scrolling to link navigation.",
+    "Up/Down move between links",
     "Tap the body to edit.", "Press Left to exit link selection or body editing.",
     "When neither is active, Left goes Back",
     "Done saves", "Back returns", "Link opens", "asks to create it",

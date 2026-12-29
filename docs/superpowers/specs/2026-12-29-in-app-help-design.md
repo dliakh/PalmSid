@@ -190,11 +190,11 @@ The overview must cover, in compact sections with exact visible labels:
 - **5-way on the main list:** Left leaves the list selection (a safe no-op
   when no list is selected); Up/Down page; Center selects the list; Up/Down
   choose; Center opens.
-- **5-way on a note:** Up/Down scroll; Center enters the body; with links
-  Up/Down choose a link and Center opens it; without links Center edits;
-  tapping the body edits; Left exits link selection or body editing, and
-  when neither is active, Left acts as Back (or Done when there is no
-  previous note).
+- **5-way on a note:** Center switches Up/Down from scrolling to link
+  navigation; with links Up/Down move between links and Center opens the
+  selected link; tapping the body edits; Left exits link selection or body
+  editing, and when neither is active, Left acts as Back (or Done when there
+  is no previous note).
 
 Copy rules:
 
@@ -238,9 +238,8 @@ Link opens the link at the cursor, the only link, or a list of links.
 If a linked note does not exist, PalmSid asks to create it.
 
 5-WAY ON A NOTE
-Up/Down scroll the note.
-Press Center to work in the body. With links, Up/Down choose a link and
-Center opens it. Without links, Center edits the body.
+Press Center to switch Up/Down from scrolling to link navigation. With links,
+Up/Down move between links and Center opens the selected link.
 Tap the body to edit.
 Press Left to exit link selection or body editing. When neither is active,
 Left goes Back, or Done if there is no previous note.
