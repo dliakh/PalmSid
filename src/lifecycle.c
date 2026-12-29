@@ -133,6 +133,9 @@ static Boolean PSAppHandleEvent(EventType *eventP)
                 PSDeleteListSelection();
             }
             return true;
+        case MenuHelp:
+            FrmHelp(HelpOverviewText);
+            return true;
         case MenuAbout:
             PSShowAboutDialog();
             return true;
