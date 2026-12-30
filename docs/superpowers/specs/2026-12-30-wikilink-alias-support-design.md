@@ -136,15 +136,19 @@ plain links.
 - Note titles may contain any printable character, including `|`; title
   validation and storage rules are unchanged, and existing or synced notes with
   such titles remain valid.
-- `PSEngValidateLinkSelection` rejects a selection containing `|` with the
-  existing invalid-link alert so `Note > New Link` does not turn a selection
-  into an alias link.
-- `Insert Link` offers only titles containing no `|`; when no titles are
-  selectable, it shows an explanatory alert rather than an empty picker.
-- When a note is saved with a title containing a character that wikilinks
-  cannot address (`#`, `^`, `[`, `]`, `|`), warn the user non-blockingly that
+- `PSEngValidateLinkSelection` rejects a selection containing any character
+  that wikilinks cannot address (`#`, `^`, `[`, `]`, `|`) with the existing
+  invalid-link alert so `Note > New Link` does not turn a selection into a
+  link that targets a different title.
+- `Insert Link` offers only titles containing none of `#`, `^`, `[`, `]`, `|`;
+  when no titles are selectable, it shows an explanatory alert rather than an
+  empty picker.
+- When a note is saved interactively with a title containing a character that
+  wikilinks cannot address (`#`, `^`, `[`, `]`, `|`) — i.e. through
+  `PSSaveCurrent` for Done/Back/Link — warn the user non-blockingly that
   wikilinks will not resolve to that title while still allowing the title to
-  be saved. The warning never rewrites or rejects the title.
+  be saved. Background `PSFlushActiveNote` auto-saves (app switch/global Find)
+  do not show the alert. The warning never rewrites or rejects the title.
 
 ### Span and navigation behavior
 
@@ -186,8 +190,8 @@ existing notes is performed.
 - Add a physical-test checklist item covering alias links (open/follow via
   Link, 5-way, selection; picker; missing target creation; raw text survives a
   sync round-trip), table-escaped `[[Note\|Alias]]` links, the non-blocking
-  title warning for `# ^ [ ] |`, and Insert Link excluding titles containing
-  `|`.
+  title warning for `# ^ [ ] |` (interactive saves only, not background
+  auto-saves), and Insert Link excluding titles containing `# ^ [ ] |`.
 - Update contract tests that pin the help copy or documented behavior
   deliberately; do not weaken unrelated assertions.
 
@@ -200,16 +204,19 @@ existing notes is performed.
   - spans including alias text, and invalid `[[|alias]]` skipped;
   - table-escaped `[[Note\|Alias]]` resolving `Note`, earlier backslashes
     preserved, and plain `[[Note\]]` unchanged;
+  - nested-bracket alias cases matching unchanged scanner rules (the inner
+    link is found, not the outer alias token);
   - picker collection and canonical deduplication of alias variants;
   - long alias with a valid-length target, and overlong target truncation
     matching existing plain-link behavior;
   - multiple pipes and empty alias;
-  - `PSEngValidateLinkSelection` rejecting selections containing `|`;
+  - `PSEngValidateLinkSelection` rejecting selections containing any of
+    `# ^ [ ] |`;
   - existing behavior unchanged for plain links.
 - Add contract/UI tests for the title-character warning (non-blocking, title
-  still saved), Insert Link excluding pipe-containing titles with an
-  explanatory alert when none are selectable, and any new alert/layout
-  resources.
+  still saved, interactive saves only and not background auto-saves), Insert
+  Link excluding titles containing `# ^ [ ] |` with an explanatory alert when
+  none are selectable, and any new alert/layout resources.
 - Run `make test`, `make sync-test`, `python3 tools/check_layout.py`, and the
   device build (`make build`, natively or via the pinned Docker image).
 - Perform the Tungsten E physical test checklist, including the alias-link
