@@ -154,7 +154,7 @@ class SystemSpecContractTests(unittest.TestCase):
             "alerttitleunlinkable",
             "alertnolinkablenotes",
             "insert link",
-            "no unaddressable title characters (`# ^ [ ] |`)",
+            "no unaddressable title characters (`# ^ [ ]`)",
             "skipping titles containing `# ^ [ ] |`",
             "auto-saves do not alert",
         ):

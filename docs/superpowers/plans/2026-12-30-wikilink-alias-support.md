@@ -16,14 +16,14 @@
 - No database/PDB schema, sync-format, sync code, title-storage, filename-mapping, or vault changes; never rewrite or normalize note bodies.
 - Every link-parsing entry point in `src/engine.c` must use the same target-extraction rule; the first `|` separates the target, target whitespace is trimmed, one backslash immediately before that `|` is excluded as the table escape, earlier backslashes remain, and no pipe means the whole interior is the target.
 - The `PS_TITLE_MAX` cap and truncation apply to the extracted target, not the combined `target|alias` text; an empty target is invalid; spans still cover the whole `[[target|alias]]` token.
-- Titles may contain any printable character including `|`; never reject or rewrite a title. Warn non-blockingly (`AlertTitleUnlinkable`) only on interactive saves via `PSSaveCurrent` (Done/Back/Link), not background `PSFlushActiveNote` auto-saves, when the saved title contains `# ^ [ ] |`; `PSEngValidateLinkSelection` rejects selections containing `# ^ [ ] |`; Insert Link skips titles containing `# ^ [ ] |` and shows `AlertNoLinkableNotes` when none remain instead of an empty picker.
+- Titles may contain any printable character including `|`; never reject or rewrite a title. Warn non-blockingly (`AlertTitleUnlinkable`) only on interactive saves via `PSSaveCurrent` (Done/Back/Link), not background `PSFlushActiveNote` auto-saves, when the saved title contains `# ^ [ ] |`; `PSEngValidateLinkSelection` rejects selections containing `# ^ [ ]` or an empty target before `|`, while accepting `|` alias selections such as `A|b`; Insert Link skips titles containing `# ^ [ ] |` and shows `AlertNoLinkableNotes` when none remain instead of an empty picker.
 - No sync/ code changes and no public engine API additions unless a contract test requires one.
 - Commit only explicit paths; never stage machine-local untracked files (`handoff.md`, `.bak`, review files).
 - Full gate before merge/tag: `make test`, `make sync-test`, `python3 tools/check_layout.py`, device build (`make build` natively or with the pinned Docker image), and Tungsten E physical testing; do not merge the release PR or push a tag before physical testing and explicit developer approval.
 
 ## File Structure
 
-- `src/engine.c` — internal `PSEngExtractLinkTarget` helper; all five link target extraction call sites and `PSEngValidateLinkSelection` rejection of `# ^ [ ] |`.
+- `src/engine.c` — internal `PSEngExtractLinkTarget` helper; all five link target extraction call sites and `PSEngValidateLinkSelection` rejection of `# ^ [ ]` with empty-target/alias handling.
 - `tests/host/test_engine.c` — host C coverage for alias resolution, spans, picker dedup, selection boundaries, escapes, nested-bracket aliases, limits, and selection validation.
 - `src/app.rcp` — two new alert resources and updated `HelpOverviewText` LINKS copy.
 - `src/notesession.c` — shared unsafe-title-character check (`PSWikilinkUnsafeTitle`) and non-blocking warning in `PSSaveCurrent`.
@@ -41,7 +41,7 @@
 - Selections wholly inside the alias and selections crossing the closing brackets must resolve/skip consistently in `PSEngLinkSpanAtSelection` (pinned in Task 1).
 - Saving a title containing `# ^ [ ] |` must still persist the title and only show a non-blocking warning after a successful interactive save via `PSSaveCurrent` (Done/Back/Link); background `PSFlushActiveNote` auto-saves stay alert-free (pinned by Task 2 contract tests and physical checklist).
 - Insert Link with only unaddressable titles (containing `# ^ [ ] |`, or all titles filtered) must show the explanatory alert instead of an empty picker, while those titles remain valid/loadable (pinned in Task 2).
-- New Link selections containing any of `# ^ [ ] |` are rejected with `AlertInvalidLink` while titles with those characters remain valid/loadable (pinned in Task 1).
+- New Link selections containing any of `# ^ [ ]` or an empty target before `|` are rejected with `AlertInvalidLink`; selections such as `A|b` are accepted and target `A` as an alias, while titles with pipe/other characters remain valid/loadable (pinned in Task 1).
 
 ---
 
@@ -53,7 +53,7 @@
 
 **Interfaces:**
 - Consumes: existing `PSEngTrimCopy`, `PSEngFindClosing`, `PSEngValidateTitle`, and `PS_TITLE_MAX`.
-- Produces: internal `static UInt16 PSEngExtractLinkTarget(const Char *raw, UInt16 rawLen, Char *targetBuf, UInt16 targetCap)` in `src/engine.c` (returns the trimmed/copied target length, same contract as `PSEngTrimCopy`); `PSEngValidateLinkSelection` returns `PS_ERR_INVALID_LINK` when the selection contains any of `# ^ [ ] |`.
+- Produces: internal `static UInt16 PSEngExtractLinkTarget(const Char *raw, UInt16 rawLen, Char *targetBuf, UInt16 targetCap)` in `src/engine.c` (returns the trimmed/copied target length, same contract as `PSEngTrimCopy`); `PSEngValidateLinkSelection` returns `PS_ERR_INVALID_LINK` when the selection contains any of `# ^ [ ]` or its extracted target before the first `|` is empty; `|` is accepted as alias syntax.
 
 #### RED
 
@@ -193,7 +193,11 @@ static void test_link_alias_limits_and_titles(void)
 
     assert(PSEngValidateTitle("A|B#C^D[E]") == errNone);
     assert(PSEngValidateLinkSelection("a|b", 0, 1) == errNone);
-    assert(PSEngValidateLinkSelection("a|b", 0, 3) == PS_ERR_INVALID_LINK);
+    assert(PSEngValidateLinkSelection("a|b", 0, 3) == errNone);
+    assert(PSEngValidateLinkSelection("a|", 0, 2) == errNone);
+    assert(PSEngValidateLinkSelection(" a | b ", 0, 7) == errNone);
+    assert(PSEngValidateLinkSelection("|b", 0, 2) == PS_ERR_INVALID_LINK);
+    assert(PSEngValidateLinkSelection("   |b", 0, 5) == PS_ERR_INVALID_LINK);
     assert(PSEngValidateLinkSelection("a#b", 0, 3) == PS_ERR_INVALID_LINK);
     assert(PSEngValidateLinkSelection("a^b", 0, 3) == PS_ERR_INVALID_LINK);
     assert(PSEngValidateLinkSelection("a[b", 0, 3) == PS_ERR_INVALID_LINK);
@@ -232,7 +236,7 @@ Replace the interior `PSEngTrimCopy` calls with `PSEngExtractLinkTarget` in:
 - `PSEngCollectLinkSpans` (extract into `target`, then validate/title and store the full token span)
 - `PSEngLinkSpanAtSelection` (extract/validate into `target`, then call `PSEngLinkSpanTarget` as today)
 
-In `PSEngValidateLinkSelection`, after bounds/empty/line-break checks and before/while copying the slice, scan `text[start..end)` for `#`, `^`, `[`, `]`, or `|` and return `PS_ERR_INVALID_LINK` if any is found. Keep empty selection valid and keep title length/validation behavior unchanged.
+In `PSEngValidateLinkSelection`, after bounds/empty/line-break checks and before/while copying the slice, scan `text[start..end)` for `#`, `^`, `[`, or `]` and return `PS_ERR_INVALID_LINK` if any is found. Extract the target via `PSEngExtractLinkTarget` (so `|` is accepted as alias syntax), return `PS_ERR_INVALID_LINK` when the extracted target is empty, and validate it with `PSEngValidateTitle`. Keep empty selection valid and keep title length/validation behavior unchanged.
 
 - [ ] **Step 4: Run the engine tests and verify they pass**
 
@@ -243,7 +247,7 @@ Expected: PASS (`engine tests passed`).
 
 - [ ] **Step 5: Check call-site consistency and re-run**
 
-Confirm no link entry point still trims the whole `[[...]]` interior directly, that spans still store `{index, end + 2}` (including alias text), and that `PSEngValidateLinkSelection` guards all five unaddressable characters (`# ^ [ ] |`). Re-run `make out/test_engine && ./out/test_engine tests/contract/canonical_cases.tsv`; expect PASS.
+Confirm no link entry point still trims the whole `[[...]]` interior directly, that spans still store `{index, end + 2}` (including alias text), and that `PSEngValidateLinkSelection` guards all four unaddressable characters (`# ^ [ ]`) while allowing `|` alias selections and rejecting empty targets. Re-run `make out/test_engine && ./out/test_engine tests/contract/canonical_cases.tsv`; expect PASS.
 
 - [ ] **Step 6: Commit**
 
@@ -513,7 +517,7 @@ class ReadmeWikilinkDocsContractTests(unittest.TestCase):
             "alerttitleunlinkable",
             "alertnolinkablenotes",
             "insert link",
-            "no unaddressable title characters (`# ^ [ ] |`)",
+            "no unaddressable title characters (`# ^ [ ]`)",
             "skipping titles containing `# ^ [ ] |`",
             "auto-saves do not alert",
         ):
@@ -570,10 +574,10 @@ Replace the current `[[Note Title]]` feature bullet with:
 In `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`:
 - In §6.6 add a bullet documenting internal `PSEngExtractLinkTarget`: target is the interior before the **first `|`** (or whole interior when no pipe), and a single `\` immediately before that pipe is Obsidian's **table-escaped** pipe and is excluded while earlier backslashes remain; existing trim and `PS_TITLE_MAX` truncation apply to the extracted target; empty target is invalid; spans still cover the whole token; all five link APIs use this helper.
 - Update the `PSEngLinkAtPosition`, `PSEngLinkSpanTarget`, `PSEngCollectLinks`, `PSEngCollectLinkSpans`, and `PSEngLinkSpanAtSelection` bullets to say they resolve/validate the extracted target, and `PSEngCollectLinks` dedupes resolved targets by canonical title.
-- Update `PSEngValidateLinkSelection`: rejects a selection containing any unaddressable title character (`# ^ [ ] |`) with `PS_ERR_INVALID_LINK`; note titles may contain `|` and `# ^ [ ]`, `PSInsertLinkMenu` skips titles containing `# ^ [ ] |` and shows `AlertNoLinkableNotes` when no titles remain after filtering, and `PSSaveCurrent` shows non-blocking `AlertTitleUnlinkable` when a saved title contains `# ^ [ ] |` (interactive saves only; background `PSFlushActiveNote` auto-saves do not alert).
+- Update `PSEngValidateLinkSelection`: rejects a selection containing any unaddressable title character (`# ^ [ ]`) or an empty target before the first `|` with `PS_ERR_INVALID_LINK`, while accepting `|` alias selections such as `A|b`; note titles may contain `|` and `# ^ [ ]`, `PSInsertLinkMenu` skips titles containing `# ^ [ ] |` and shows `AlertNoLinkableNotes` when no titles remain after filtering, and `PSSaveCurrent` shows non-blocking `AlertTitleUnlinkable` when a saved title contains `# ^ [ ] |` (interactive saves only; background `PSFlushActiveNote` auto-saves do not alert).
 - Update §5 flow descriptions so they match the new behavior:
   - `PSSaveCurrent`: on success also shows non-blocking `AlertTitleUnlinkable` for titles containing `# ^ [ ] |`, while background `PSFlushActiveNote` auto-saves do not alert.
-  - New Link (`PSInsertLinkPlaceholder`): selection validation also rejects unaddressable title characters (`# ^ [ ] |`); the bullet must contain the exact phrase "no unaddressable title characters (`# ^ [ ] |`)".
+  - New Link (`PSInsertLinkPlaceholder`): selection validation also rejects unaddressable title characters (`# ^ [ ]`) and empty alias targets before `|`, while accepting `A|b`; the bullet must contain the exact phrase "no unaddressable title characters (`# ^ [ ]`)".
   - Insert Link (`PSInsertLinkMenu`): bullet must say it collects non-error titles in sorted DB order, "skipping titles containing `# ^ [ ] |`", and that a filtered-to-zero count shows `AlertNoLinkableNotes` (keeping `AlertNoNotes` for an empty database).
 - Add rows to the §3.3 alerts table:
   - `AlertTitleUnlinkable` | `WARNING` | `Title contains # ^ [ ] | so wikilinks cannot open it. The title was saved.`
@@ -693,7 +697,7 @@ git push -u origin release/v0.9.0
 
 Then:
 - Set `VERSION` to `0.9.0`.
-- Prepend a `## [0.9.0] - 2026-12-30` section to `CHANGELOG.md` with Added/Fixed/Changed/Known issues content covering alias resolution for all link paths, raw body preservation, table-escaped `\|` links, `AlertTitleUnlinkable` on interactive saves, `AlertNoLinkableNotes`/Insert Link filtering of titles containing `# ^ [ ] |`, New Link rejection of those characters, docs/help/physical coverage, and explicitly stating no PDB schema or sync behavior changed.
+- Prepend a `## [0.9.0] - 2026-12-30` section to `CHANGELOG.md` with Added/Fixed/Changed/Known issues content covering alias resolution for all link paths, raw body preservation, table-escaped `\|` links, `AlertTitleUnlinkable` on interactive saves, `AlertNoLinkableNotes`/Insert Link filtering of titles containing `# ^ [ ] |`, New Link rejection of `# ^ [ ]` with `|` alias selection support, docs/help/physical coverage, and explicitly stating no PDB schema or sync behavior changed.
 - Rewrite `docs/releasing/RELEASE_NOTES.md` for `# PalmSid v0.9.0 Release Notes` with the same highlights, compatibility statement, and the existing "Known issues deliberately deferred from this release" section preserving the two backlog observations and link to `docs/plans/2026-12-26-post-v0.6-backlog.md` (update any v0.8.0 references in the known-issues bullets to v0.9.0).
 - Update the status line in `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md` to the v0.9.0 as-built specification.
 - Keep `Makefile` version ID 1000 and `.github/workflows/release.yml` unchanged (the ID is not changing).

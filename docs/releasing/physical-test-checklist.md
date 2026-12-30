@@ -63,6 +63,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Table-escaped alias links (`[[Note\|Alias]]`) resolve and open `Note`; a plain `[[Note\]]` link with no pipe keeps the backslash in its target.
 - [ ] Saving a note whose title contains `#`, `^`, `[`, `]`, or `|` shows the non-blocking warning alert and still saves the title unchanged; the warning does not rewrite or reject the title, appears on Done/Back/Link saves, and does not appear during a background app-switch auto-save.
 - [ ] Note → Insert Link lists no titles containing `#`, `^`, `[`, `]`, or `|`; when no selectable titles remain it shows the explanatory alert instead of an empty picker.
+- [ ] Note → New Link on selected text `A|b` wraps it as `[[A|b]]` without `AlertInvalidLink`; following it targets `A` (Obsidian alias), while a selection such as `|b` is still rejected.
 
 ## Help and tips
 

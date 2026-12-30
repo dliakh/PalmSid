@@ -338,7 +338,11 @@ static void test_link_alias_limits_and_titles(void)
 
     assert(PSEngValidateTitle("A|B#C^D[E]") == errNone);
     assert(PSEngValidateLinkSelection("a|b", 0, 1) == errNone);
-    assert(PSEngValidateLinkSelection("a|b", 0, 3) == PS_ERR_INVALID_LINK);
+    assert(PSEngValidateLinkSelection("a|b", 0, 3) == errNone);
+    assert(PSEngValidateLinkSelection("a|", 0, 2) == errNone);
+    assert(PSEngValidateLinkSelection(" a | b ", 0, 7) == errNone);
+    assert(PSEngValidateLinkSelection("|b", 0, 2) == PS_ERR_INVALID_LINK);
+    assert(PSEngValidateLinkSelection("   |b", 0, 5) == PS_ERR_INVALID_LINK);
     assert(PSEngValidateLinkSelection("a#b", 0, 3) == PS_ERR_INVALID_LINK);
     assert(PSEngValidateLinkSelection("a^b", 0, 3) == PS_ERR_INVALID_LINK);
     assert(PSEngValidateLinkSelection("a[b", 0, 3) == PS_ERR_INVALID_LINK);

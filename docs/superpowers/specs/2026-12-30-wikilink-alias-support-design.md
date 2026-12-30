@@ -31,8 +31,10 @@ raw link text unchanged for Obsidian round-trips.
 - Handle Obsidian's table-escaped pipe (`[[Note\|Alias]]` resolves `Note`).
 - Keep `|` and other printable characters valid in note titles; do not add
   title-character restrictions. Warn non-blockingly when a saved title contains
-  characters that wikilinks cannot address (`# ^ [ ] |`), and keep New Link and
-  Insert Link from emitting links that target a different title.
+  characters that wikilinks cannot address (`# ^ [ ] |`), keep Insert Link from
+  emitting links to pipe-containing titles, and keep New Link from emitting
+  broken `# ^ [ ]` links while allowing `|` as alias syntax (`A|b` wraps to
+  `[[A|b]]` and targets `A`).
 - Update user-facing help/docs, host tests, contract tests, and the physical
   test checklist for the new behavior.
 - Release as v0.9.0 under the existing release gate.
@@ -137,9 +139,11 @@ plain links.
   validation and storage rules are unchanged, and existing or synced notes with
   such titles remain valid.
 - `PSEngValidateLinkSelection` rejects a selection containing any character
-  that wikilinks cannot address (`#`, `^`, `[`, `]`, `|`) with the existing
-  invalid-link alert so `Note > New Link` does not turn a selection into a
-  link that targets a different title.
+  that wikilinks cannot address in a target (`#`, `^`, `[`, `]`, plus an empty
+  target before the first `|`) with the existing invalid-link alert. A `|` in
+  the selection is accepted as alias syntax: selecting `A|b` and choosing
+  `Note > New Link` wraps it as `[[A|b]]`, which targets `A`, matching the
+  manually typed form.
 - `Insert Link` offers only titles containing none of `#`, `^`, `[`, `]`, `|`;
   when no titles are selectable, it shows an explanatory alert rather than an
   empty picker.
@@ -211,7 +215,8 @@ existing notes is performed.
     matching existing plain-link behavior;
   - multiple pipes and empty alias;
   - `PSEngValidateLinkSelection` rejecting selections containing any of
-    `# ^ [ ] |`;
+    `# ^ [ ]` or an empty target before `|`, while accepting alias selections
+    such as `A|b`;
   - existing behavior unchanged for plain links.
 - Add contract/UI tests for the title-character warning (non-blocking, title
   still saved, interactive saves only and not background auto-saves), Insert

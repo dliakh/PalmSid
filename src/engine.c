@@ -368,16 +368,14 @@ Err PSEngValidateLinkSelection(const Char *text, UInt16 start, UInt16 end)
         case '^':
         case '[':
         case ']':
-        case '|':
             return PS_ERR_INVALID_LINK;
         default:
             break;
         }
     }
-    for (index = 0; index < sliceLen; index++) {
-        target[index] = text[start + index];
+    if (PSEngExtractLinkTarget(text + start, sliceLen, target, sizeof(target)) == 0) {
+        return PS_ERR_INVALID_LINK;
     }
-    target[sliceLen] = '\0';
     return PSEngValidateTitle(target);
 }
 
