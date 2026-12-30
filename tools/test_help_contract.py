@@ -36,7 +36,8 @@ OVERVIEW_TOKENS = (
     "Left acts like Done: it saves the note and returns to the note list.",
     "Tap the body to edit.",
     "Done saves", "Back returns", "Link opens", "asks to create it",
-    "[[Note Title]]", "New Link [[]]", "Insert Link", "Up/Down",
+    "[[Note Title]]", "[[Note Title|alternative text]]", "links to Note Title",
+    "New Link [[]]", "Insert Link", "Up/Down",
     "Center", "Left", "Open or Insert", "i in the title bar",
 )
 

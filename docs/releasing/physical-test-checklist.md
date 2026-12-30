@@ -57,6 +57,13 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Launching a note via global Find/GoTo (new-globals launch from another app) does not restore the previous session's navigation history: Back does not jump to a pre-launch note.
 - [ ] `LinkForm` and `InsertLinkForm` open, accept input, and cancel/confirm as expected.
 
+## Wikilink aliases
+
+- [ ] Alias links (`[[Target|alternative text]]`) open Target via the Link button with the cursor or a selection in the target or alias, via 5-way link-cursor mode (the whole token is highlighted), and via the Link picker (resolved target only; alias variants deduplicate); when the target note is missing, PalmSid prompts to create `Target` rather than `Target|alternative text`, and the raw `[[Target|alternative text]]` text survives editing and a sync round-trip unchanged.
+- [ ] Table-escaped alias links (`[[Note\|Alias]]`) resolve and open `Note`; a plain `[[Note\]]` link with no pipe keeps the backslash in its target.
+- [ ] Saving a note whose title contains `#`, `^`, `[`, `]`, or `|` shows the non-blocking warning alert and still saves the title unchanged; the warning does not rewrite or reject the title, appears on Done/Back/Link saves, and does not appear during a background app-switch auto-save.
+- [ ] Note → Insert Link lists no titles containing `#`, `^`, `[`, `]`, or `|`; when no selectable titles remain it shows the explanatory alert instead of an empty picker.
+
 ## Help and tips
 
 - [ ] Options → Help opens the native scrollable Help dialog from both the main list and the note form; the text is readable, scrolls to the end, and Done closes it returning to the same screen cleanly redrawn.
