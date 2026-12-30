@@ -15,6 +15,7 @@ void PSCaptureNoteCursor(UInt16 *titleCursorP, UInt16 *bodyCursorP,
     UInt16 *focusFieldP);
 Boolean PSLoadNote(UInt16 index, Boolean inNoteForm);
 void PSOpenNote(UInt16 index);
+Boolean PSWikilinkUnsafeTitle(const Char *title);
 Err PSSaveCurrent(UInt16 *indexP);
 Err PSCommitCurrentNote(UInt16 *indexP);
 PSFlushResult PSFlushActiveNote(Boolean allowDelete, Char *titleBuf, UInt16 titleCap);

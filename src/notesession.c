@@ -145,6 +145,23 @@ void PSOpenNote(UInt16 index)
     FrmGotoForm(NoteForm);
 }
 
+Boolean PSWikilinkUnsafeTitle(const Char *title)
+{
+    UInt16 index;
+    Char c;
+
+    if (title == NULL) {
+        return false;
+    }
+    for (index = 0; title[index] != '\0'; index++) {
+        c = title[index];
+        if (c == '#' || c == '^' || c == '[' || c == ']' || c == '|') {
+            return true;
+        }
+    }
+    return false;
+}
+
 Err PSSaveCurrent(UInt16 *indexP)
 {
     FormType *formP;
@@ -168,6 +185,9 @@ Err PSSaveCurrent(UInt16 *indexP)
         StrCopy(gBody, gNewBody);
         gNoteFresh = false;
         gNoteFreshTitle[0] = '\0';
+        if (PSWikilinkUnsafeTitle(gNewTitle)) {
+            FrmAlert(AlertTitleUnlinkable);
+        }
     }
     return err;
 }

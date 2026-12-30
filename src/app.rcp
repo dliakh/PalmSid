@@ -179,6 +179,20 @@ BEGIN
   BUTTONS "OK"
 END
 
+ALERT ID AlertTitleUnlinkable
+WARNING
+BEGIN
+  MESSAGE "Title contains # ^ [ ] | so wikilinks cannot open it. The title was saved."
+  BUTTONS "OK"
+END
+
+ALERT ID AlertNoLinkableNotes
+INFORMATION
+BEGIN
+  MESSAGE "No linkable notes: titles containing # ^ [ ] | are skipped."
+  BUTTONS "OK"
+END
+
 ALERT ID AlertGoToInvalid
 ERROR
 BEGIN
