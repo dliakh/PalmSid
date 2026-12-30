@@ -207,6 +207,145 @@ static void test_links(void)
     assert(StrCompare(links[1], "Bob") == 0);
 }
 
+static void test_link_alias_resolution(void)
+{
+    const Char *body = "See [[link|Al]] end";
+    Char target[PS_TITLE_MAX + 1];
+
+    assert(PSEngLinkAtPosition(body, 6, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkAtPosition(body, 9, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkAtPosition(body, 10, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkAtPosition(body, 11, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkAtPosition(body, 13, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkAtPosition(body, 14, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkAtPosition(body, 4, target, sizeof(target)) == PS_ERR_NO_LINK);
+
+    assert(PSEngLinkAtPosition("[[ link |Al]]", 3, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkAtPosition("[[link|]]", 3, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkAtPosition("[[link|a|b]]", 8, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkAtPosition("[[|alias]]", 3, target, sizeof(target)) == PS_ERR_INVALID_LINK);
+    assert(PSEngLinkAtPosition("[[   |alias]]", 4, target, sizeof(target)) == PS_ERR_INVALID_LINK);
+
+    assert(PSEngLinkAtPosition("[[Note\\|Alias]]", 3, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Note") == 0);
+    assert(PSEngLinkAtPosition("[[Note\\\\|Alias]]", 3, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Note\\") == 0);
+    assert(PSEngLinkAtPosition("[[Note\\]]", 3, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Note\\") == 0);
+    assert(PSEngLinkAtPosition("[[\\|Alias]]", 2, target, sizeof(target)) == PS_ERR_INVALID_LINK);
+}
+
+static void test_link_alias_spans_and_picker(void)
+{
+    const Char *body = "See [[Alice|Al]] end";
+    PSLinkSpan spans[4];
+    Char links[PS_MAX_LINKS][PS_TITLE_MAX + 1];
+    Char target[PS_TITLE_MAX + 1];
+    UInt16 count;
+
+    assert(PSEngCollectLinkSpans(body, spans, 4) == 1);
+    assert(spans[0].start == 4 && spans[0].end == 16);
+    assert(PSEngLinkSpanTarget(body, &spans[0], target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "Alice") == 0);
+
+    assert(PSEngCollectLinkSpans("[[|alias]] [[Alice|Al]]", spans, 4) == 1);
+    assert(spans[0].start == 11 && spans[0].end == 23);
+    assert(PSEngCollectLinkSpans("[[Alice|a\nb]]", spans, 4) == 0);
+    assert(PSEngCollectLinkSpans("[[a\nb|alias]]", spans, 4) == 0);
+    assert(PSEngCollectLinkSpans("[[Alice|a[[b]]", spans, 4) == 1);
+    assert(spans[0].start == 9 && spans[0].end == 14);
+    assert(PSEngCollectLinkSpans("[[Alice[[b|Al]]", spans, 4) == 1);
+    assert(spans[0].start == 7 && spans[0].end == 15);
+
+    count = PSEngCollectLinks("[[Alice|Al]] [[Alice|A.]] [[Bob|B]]", links, PS_MAX_LINKS);
+    assert(count == 2);
+    assert(StrCompare(links[0], "Alice") == 0);
+    assert(StrCompare(links[1], "Bob") == 0);
+    count = PSEngCollectLinks("[[|alias]] [[Alice|Al]]", links, PS_MAX_LINKS);
+    assert(count == 1);
+    assert(StrCompare(links[0], "Alice") == 0);
+    count = PSEngCollectLinks("[[ link |Al]] [[LINK|Other]]", links, PS_MAX_LINKS);
+    assert(count == 1);
+    assert(StrCompare(links[0], "link") == 0);
+}
+
+static void test_link_alias_selection(void)
+{
+    const Char *body = "See [[link|Al]] end";
+    Char target[PS_TITLE_MAX + 1];
+
+    assert(PSEngLinkSpanAtSelection(body, 6, 10, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkSpanAtSelection(body, 11, 13, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkSpanAtSelection(body, 6, 13, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkSpanAtSelection(body, 4, 15, target, sizeof(target)) == errNone);
+    assert(StrCompare(target, "link") == 0);
+    assert(PSEngLinkSpanAtSelection(body, 4, 16, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkSpanAtSelection(body, 11, 11, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkSpanAtSelection("[[|alias]]", 3, 4, target, sizeof(target)) != errNone);
+    assert(PSEngLinkSpanAtSelection("[[Note\\|Alias]]", 8, 13, target,
+            sizeof(target)) == errNone);
+    assert(StrCompare(target, "Note") == 0);
+}
+
+static void test_link_alias_limits_and_titles(void)
+{
+    Char body[PS_TITLE_MAX + 120];
+    Char over[PS_TITLE_MAX + 20];
+    Char target[PS_TITLE_MAX + 1];
+    Char links[PS_MAX_LINKS][PS_TITLE_MAX + 1];
+    UInt16 index;
+
+    body[0] = '[';
+    body[1] = '[';
+    for (index = 0; index < PS_TITLE_MAX; index++) {
+        body[index + 2] = 'x';
+    }
+    body[PS_TITLE_MAX + 2] = '|';
+    for (index = 0; index < 100; index++) {
+        body[PS_TITLE_MAX + 3 + index] = 'a';
+    }
+    body[PS_TITLE_MAX + 103] = ']';
+    body[PS_TITLE_MAX + 104] = ']';
+    body[PS_TITLE_MAX + 105] = '\0';
+    assert(PSEngLinkAtPosition(body, 10, target, sizeof(target)) == errNone);
+    assert(StrLen(target) == PS_TITLE_MAX);
+    assert(PSEngCollectLinks(body, links, PS_MAX_LINKS) == 1);
+    assert(StrLen(links[0]) == PS_TITLE_MAX);
+
+    over[0] = '[';
+    over[1] = '[';
+    for (index = 0; index < PS_TITLE_MAX + 1; index++) {
+        over[index + 2] = 'y';
+    }
+    over[PS_TITLE_MAX + 3] = '|';
+    over[PS_TITLE_MAX + 4] = 'z';
+    over[PS_TITLE_MAX + 5] = ']';
+    over[PS_TITLE_MAX + 6] = ']';
+    over[PS_TITLE_MAX + 7] = '\0';
+    assert(PSEngLinkAtPosition(over, 10, target, sizeof(target)) == errNone);
+    assert(StrLen(target) == PS_TITLE_MAX);
+
+    assert(PSEngValidateTitle("A|B#C^D[E]") == errNone);
+    assert(PSEngValidateLinkSelection("a|b", 0, 1) == errNone);
+    assert(PSEngValidateLinkSelection("a|b", 0, 3) == PS_ERR_INVALID_LINK);
+    assert(PSEngValidateLinkSelection("a#b", 0, 3) == PS_ERR_INVALID_LINK);
+    assert(PSEngValidateLinkSelection("a^b", 0, 3) == PS_ERR_INVALID_LINK);
+    assert(PSEngValidateLinkSelection("a[b", 0, 3) == PS_ERR_INVALID_LINK);
+    assert(PSEngValidateLinkSelection("a]b", 0, 3) == PS_ERR_INVALID_LINK);
+    assert(PSEngValidateLinkSelection("a#b", 0, 1) == errNone);
+}
+
 static void test_link_spans(void)
 {
     PSLinkSpan spans[4];
@@ -373,6 +512,10 @@ int main(int argc, char **argv)
     }
     test_validate();
     test_links();
+    test_link_alias_resolution();
+    test_link_alias_spans_and_picker();
+    test_link_alias_selection();
+    test_link_alias_limits_and_titles();
     test_link_spans();
     test_link_span_target();
     test_link_cursor_boundaries();
