@@ -258,6 +258,14 @@ static void test_link_span_target(void)
     bad.start = 0;
     bad.end = 4;
     assert(PSEngLinkSpanTarget("[[]]", &bad, target, sizeof(target)) == PS_ERR_INVALID_LINK);
+
+    /* Synthetic spans with interiors the scanner rejects are not links. */
+    bad.start = 0;
+    bad.end = 8;
+    assert(PSEngLinkSpanTarget("[[a[[b]]", &bad, target, sizeof(target)) == PS_ERR_NO_LINK);
+    bad.end = 7;
+    assert(PSEngLinkSpanTarget("[[a\nb]]", &bad, target, sizeof(target)) == PS_ERR_NO_LINK);
+    assert(PSEngLinkSpanTarget("[[a\rb]]", &bad, target, sizeof(target)) == PS_ERR_NO_LINK);
 }
 
 static void test_link_cursor_boundaries(void)
