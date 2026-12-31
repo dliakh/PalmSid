@@ -2,6 +2,24 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.9.0] - 2026-12-30
+
+### Added
+- Wikilink alias support: `[[Target|alternative text]]` links resolve to `Target` in every link path (Link button cursor/selection, 5-way link-cursor mode, Link picker/deduplication, and missing-note creation) while preserving the full raw `[[Target|alternative text]]` body text and link span unchanged for Obsidian round-trips; table-escaped `[[Note\|Alias]]` resolves to `Note`, and earlier backslashes remain in targets.
+- Non-blocking title warning and Insert Link filtering: saving a title containing `# ^ [ ] |` via Done/Back/Link shows `AlertTitleUnlinkable` (the title is still saved unchanged and remains valid/loadable), while background `PSFlushActiveNote` auto-saves stay alert-free; Note → Insert Link skips titles containing `# ^ [ ] |` and shows `AlertNoLinkableNotes` instead of an empty picker when no linkable titles remain.
+- Host tests and contract/docs/help/physical-checklist coverage for alias resolution, spans/selections/escapes/limits, title warning and Insert Link filtering.
+
+### Fixed
+- Wikilink following no longer searches for `Target|alternative text` or offers to create a note with the alias text; spans and selections covering the alias follow the extracted target.
+- New Link validation rejects unaddressable title characters `# ^ [ ]` and empty alias targets before `|`, while accepting `A|b` selections as Obsidian alias syntax (`[[A|b]]` targets `A`).
+
+### Changed
+- Help overview LINKS copy, README, canonical system specification, and physical test checklist document wikilink aliases, table-escaped pipes, title warning, and Insert Link filtering.
+- Version bumped to 0.9.0. No PDB schema or sync behavior changed, and no note bodies or titles are rewritten on device or during sync.
+
+### Known issues
+- Two deferred sync observations remain tracked in `docs/plans/2026-12-26-post-v0.6-backlog.md` and `docs/releasing/RELEASE_NOTES.md`: empty-note edit conflict/wipe and colon-title slug/`_2` behavior. No sync behavior changed in v0.9.0.
+
 ## [0.8.0] - 2026-12-29
 
 ### Added
