@@ -77,6 +77,18 @@ test recipes use `-std=c89 -Wall -Werror -Wno-multichar -Itests/host -Isrc`.
 Contract tests under `tools/` pin layout, resource IDs, and behavior; update
 them deliberately when behavior changes — do not weaken them just to pass.
 
+## Design principles
+
+- Avoid artificial limitations. Allow valid user data and names even when they
+  contain awkward characters, and only disallow what the platform or format
+  truly cannot represent. Warn the user about consequences instead of silently
+  blocking or rewriting their choice. The UNIX filename model is the reference:
+  `/` (and NUL) are disallowed for technical reasons, while characters such as
+  `|`, `[`, `]`, `*`, or newlines are permitted with their consequences made
+  clear. Apply the same rule to PalmSid features, for example allowing `|` in
+  note titles while warning that wikilinks cannot address such titles, rather
+  than forbidding the character.
+
 ## Repository rules
 
 - Keep `VERSION`, the version resource ID emitted by the Makefile, and the

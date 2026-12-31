@@ -544,6 +544,9 @@ void PSInsertLinkMenu(void)
         if (PSDBGetTitle(index, title, sizeof(title)) != errNone) {
             continue;
         }
+        if (PSWikilinkUnsafeTitle(title)) {
+            continue;
+        }
         StrCopy(titles + (UInt32)count * (PS_TITLE_MAX + 1), title);
         choices[count] = titles + (UInt32)count * (PS_TITLE_MAX + 1);
         count++;
@@ -551,7 +554,7 @@ void PSInsertLinkMenu(void)
     if (count == 0) {
         MemPtrFree(choices);
         MemPtrFree(titles);
-        FrmAlert(AlertNoNotes);
+        FrmAlert(AlertNoLinkableNotes);
         return;
     }
     dialogP = FrmInitForm(InsertLinkForm);

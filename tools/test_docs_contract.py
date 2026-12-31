@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+README = ROOT / "README.md"
 BACKLOG = ROOT / "docs" / "plans" / "2026-12-26-post-v0.6-backlog.md"
 CHECKLIST = ROOT / "docs" / "releasing" / "physical-test-checklist.md"
 GUIDELINES = ROOT / "docs" / "reviews" / "palmos-guidelines-checklist.md"
@@ -16,6 +17,19 @@ FUTURE_LEFT_BACK = (
     ROOT / "docs" / "plans"
     / "2026-12-24-link-cursor-left-back-future-milestone.md"
 )
+
+
+class ReadmeWikilinkDocsContractTests(unittest.TestCase):
+    def test_readme_documents_alias_escape_and_title_chars(self):
+        text = README.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "[[note title|alternative text]]",
+            "table-escaped",
+            "\\|",
+            "remain valid",
+            "cannot be wikilink targets",
+        ):
+            self.assertIn(phrase, text)
 
 
 class BacklogDocsContractTests(unittest.TestCase):
@@ -131,6 +145,21 @@ class SystemSpecContractTests(unittest.TestCase):
                        "helpinsertlinktips", "helpid"):
             self.assertIn(phrase, text)
 
+    def test_system_spec_documents_wikilink_alias_support(self):
+        text = SYSTEM_SPEC.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "alias",
+            "first `|`",
+            "table-escaped",
+            "alerttitleunlinkable",
+            "alertnolinkablenotes",
+            "insert link",
+            "no unaddressable title characters (`# ^ [ ]`)",
+            "skipping titles containing `# ^ [ ] |`",
+            "auto-saves do not alert",
+        ):
+            self.assertIn(phrase, text)
+
 
 class ChecklistDocsContractTests(unittest.TestCase):
     def setUp(self):
@@ -214,6 +243,24 @@ class ChecklistDocsContractTests(unittest.TestCase):
             "linkform and insertlinkform", "native modal title bar",
             "system **i**", "tips dialog", "about still has no tips",
             "hardware controls",
+        ):
+            self.assertIn(phrase, text)
+
+    def test_checklist_covers_wikilink_aliases(self):
+        text = "\n".join(self.unchecked).lower()
+        for phrase in (
+            "alias links",
+            "5-way",
+            "selection",
+            "picker",
+            "when the target note is missing",
+            "raw `[[target|alternative text]]`",
+            "sync round-trip",
+            "table-escaped",
+            "non-blocking warning",
+            "still saves the title unchanged",
+            "app-switch auto-save",
+            "titles containing `#`, `^`, `[`, `]`, or `|`",
         ):
             self.assertIn(phrase, text)
 

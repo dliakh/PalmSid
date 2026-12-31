@@ -117,6 +117,25 @@ static Boolean PSEngFindClosing(const Char *body, UInt16 bodyLength, UInt16 star
     return false;
 }
 
+static UInt16 PSEngExtractLinkTarget(const Char *raw, UInt16 rawLen,
+    Char *targetBuf, UInt16 targetCap)
+{
+    UInt16 pipeIndex;
+    UInt16 targetLen;
+
+    targetLen = rawLen;
+    for (pipeIndex = 0; pipeIndex < rawLen; pipeIndex++) {
+        if (raw[pipeIndex] == '|') {
+            targetLen = pipeIndex;
+            if (targetLen > 0 && raw[targetLen - 1] == '\\') {
+                targetLen--;
+            }
+            break;
+        }
+    }
+    return PSEngTrimCopy(raw, targetLen, targetBuf, targetCap);
+}
+
 Err PSEngLinkAtPosition(const Char *body, UInt16 position, Char *targetBuf, UInt16 targetCap)
 {
     UInt16 bodyLength;
@@ -148,7 +167,7 @@ Err PSEngLinkAtPosition(const Char *body, UInt16 position, Char *targetBuf, UInt
     if (position < start + 2 || position > end) {
         return PS_ERR_NO_LINK;
     }
-    if (PSEngTrimCopy(body + start + 2, end - start - 2, targetBuf, targetCap) == 0) {
+    if (PSEngExtractLinkTarget(body + start + 2, end - start - 2, targetBuf, targetCap) == 0) {
         return PS_ERR_INVALID_LINK;
     }
     return PSEngValidateTitle(targetBuf);
@@ -174,7 +193,7 @@ Err PSEngLinkSpanTarget(const Char *body, const PSLinkSpan *spanP,
         closing != (UInt16)(spanP->end - 2)) {
         return PS_ERR_NO_LINK;
     }
-    if (PSEngTrimCopy(body + spanP->start + 2,
+    if (PSEngExtractLinkTarget(body + spanP->start + 2,
             (UInt16)(spanP->end - spanP->start - 4), targetBuf, targetCap) == 0) {
         return PS_ERR_INVALID_LINK;
     }
@@ -203,7 +222,7 @@ UInt16 PSEngCollectLinks(const Char *body, Char links[][PS_TITLE_MAX + 1], UInt1
     while (index + 3 < bodyLength && count < maxLinks) {
         if (body[index] == '[' && body[index + 1] == '[') {
             if (PSEngFindClosing(body, bodyLength, index + 2, &end)) {
-                if (PSEngTrimCopy(body + index + 2, end - index - 2,
+                if (PSEngExtractLinkTarget(body + index + 2, end - index - 2,
                         links[count], PS_TITLE_MAX + 1) != 0 &&
                     PSEngCanonicalize(links[count], key, sizeof(key)) == errNone &&
                     key[0] != '\0') {
@@ -248,7 +267,7 @@ UInt16 PSEngCollectLinkSpans(const Char *body, PSLinkSpan *spansP, UInt16 maxSpa
     while (index + 3 < bodyLength && count < maxSpans) {
         if (body[index] == '[' && body[index + 1] == '[') {
             if (PSEngFindClosing(body, bodyLength, index + 2, &end)) {
-                if (PSEngTrimCopy(body + index + 2, end - index - 2,
+                if (PSEngExtractLinkTarget(body + index + 2, end - index - 2,
                         target, sizeof(target)) != 0 &&
                     PSEngValidateTitle(target) == errNone) {
                     spansP[count].start = index;
@@ -344,9 +363,19 @@ Err PSEngValidateLinkSelection(const Char *text, UInt16 start, UInt16 end)
         return PS_ERR_TITLE_TOO_LONG;
     }
     for (index = 0; index < sliceLen; index++) {
-        target[index] = text[start + index];
+        switch (text[start + index]) {
+        case '#':
+        case '^':
+        case '[':
+        case ']':
+            return PS_ERR_INVALID_LINK;
+        default:
+            break;
+        }
     }
-    target[sliceLen] = '\0';
+    if (PSEngExtractLinkTarget(text + start, sliceLen, target, sizeof(target)) == 0) {
+        return PS_ERR_INVALID_LINK;
+    }
     return PSEngValidateTitle(target);
 }
 
@@ -370,7 +399,7 @@ Err PSEngLinkSpanAtSelection(const Char *body, UInt16 selStart, UInt16 selEnd,
     while (index + 3 < bodyLength) {
         if (body[index] == '[' && body[index + 1] == '[') {
             if (PSEngFindClosing(body, bodyLength, index + 2, &end)) {
-                if (PSEngTrimCopy(body + index + 2, end - index - 2,
+                if (PSEngExtractLinkTarget(body + index + 2, end - index - 2,
                         target, sizeof(target)) != 0 &&
                     PSEngValidateTitle(target) == errNone) {
                     span.start = index;
