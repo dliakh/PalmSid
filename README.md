@@ -7,7 +7,7 @@ PalmSid stores notes in `PalmSidDB.pdb` using the creator `PlmS`. Notes are limi
 ## Features
 
 - 160x160 Palm OS 3.5 interface with a 68k PRC build
-- Sorted, case-insensitive note titles and category views
+- Sorted, case-insensitive note titles and category views; new notes inherit the selected list category
 - `[[Note Title]]` links, Obsidian-style `[[Note Title|alternative text]]` aliases (including table-escaped `[[Note Title\|alternative text]]`), a link picker, and a 16-level navigation history; titles containing `#`, `^`, `[`, `]`, or `|` remain valid but cannot be wikilink targets
 - Palm OS global Find and GoTo support
 - Schema-versioned database with conservative migration behavior

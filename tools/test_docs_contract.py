@@ -70,20 +70,19 @@ class BacklogDocsContractTests(unittest.TestCase):
 
 
 class ReleaseNotesDocsContractTests(unittest.TestCase):
-    def test_release_notes_describe_v0_8_0_help_release(self):
+    def test_release_notes_describe_v0_9_0_wikilink_alias_release(self):
         notes = RELEASE_NOTES.read_text(encoding="utf-8").lower()
-        self.assertIn("# palmsid v0.8.0 release notes", notes)
+        self.assertIn("# palmsid v0.9.0 release notes", notes)
         for phrase in (
-            "in-app help",
-            "options > help",
-            "native modal tips",
-            "linkform",
-            "insertlinkform",
-            "helpoverviewtext",
-            "helplinktips",
-            "helpinsertlinktips",
-            "graffiti",
+            "wikilink alias",
+            "alternative text",
+            "table-escaped",
+            "alerttitleunlinkable",
+            "alertnolinkablenotes",
+            "insert link",
             "no pdb schema or sync behavior changed",
+            "only after editing",
+            "selected category",
         ):
             self.assertIn(phrase, notes)
 
