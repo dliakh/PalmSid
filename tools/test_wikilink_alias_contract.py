@@ -64,6 +64,23 @@ class WikilinkAliasContractTests(unittest.TestCase):
         self.assertGreater(alert, save, "warning must follow successful save")
         self.assertIn("return err;", body)
 
+    def test_save_current_warns_only_when_note_edited(self):
+        body = function_body(NOTESESSION, "PSSaveCurrent")
+        title_cmp = body.find("StrCompare(gNewTitle, gTitle)")
+        body_cmp = body.find("StrCompare(gNewBody, gBody)")
+        alert = body.find("FrmAlert(AlertTitleUnlinkable)")
+        title_copy = body.find("StrCopy(gTitle, gNewTitle)")
+        body_copy = body.find("StrCopy(gBody, gNewBody)")
+        self.assertGreaterEqual(title_cmp, 0)
+        self.assertGreaterEqual(body_cmp, 0)
+        self.assertGreaterEqual(alert, 0)
+        self.assertLess(max(title_cmp, body_cmp), min(title_copy, body_copy))
+        self.assertLess(max(title_cmp, body_cmp), alert)
+        self.assertRegex(
+            body,
+            r"if\s*\(\s*edited\s*&&\s*PSWikilinkUnsafeTitle\s*\(\s*gNewTitle\s*\)\s*\)",
+        )
+
     def test_background_flush_does_not_show_title_warning(self):
         body = function_body(NOTESESSION, "PSFlushActiveNote")
         self.assertNotIn("AlertTitleUnlinkable", body)

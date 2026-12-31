@@ -16,6 +16,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 - [ ] Main-list selection and scroll position survive an app switch.
 - [ ] 5-way navigation: Up/Down moves the selection, Center activates, and the list scrolls to keep the selection visible.
 - [ ] Main list two-mode 5-way: in object focus (row highlighted) Up/Down move the highlight and Center opens the selected note; Left exits to app focus, clears the row highlight while preserving the selected note and scroll position, and Up/Down then page-scroll without moving a highlight; Center re-enters object focus highlighting the remembered selected row if visible (otherwise the first visible row); holding Left does not repeat; Left on other main-form controls and non-5-way select/scroll-button behavior stay unchanged.
+- [ ] With a non-All category selected on the main list, tapping New creates the note in that category (its note-form category trigger shows it and it appears in that category's filtered list); with All selected, New creates an Unfiled note.
 - [ ] On the main note list, the list control renders without its 1-pixel rectangular border; rows fill the note area cleanly next to the external scroll bar, while selection highlighting, 5-way navigation, and scrolling are unchanged and Link/Insert Link dialog lists retain their borders.
 - [ ] On the main list, the command toolbar (Graffiti shortcut stroke) shows a Delete Note button in the rightmost position (far right, not leftmost); tapping it shows the existing delete confirmation and Cancel leaves the selected note unchanged.
 
@@ -61,7 +62,7 @@ Install the untagged release candidate `out/PalmSid.prc` on the developer's Tung
 
 - [ ] Alias links (`[[Target|alternative text]]`) open Target via the Link button with the cursor or a selection in the target or alias, via 5-way link-cursor mode (the whole token is highlighted), and via the Link picker (resolved target only; alias variants deduplicate); when the target note is missing, PalmSid prompts to create `Target` rather than `Target|alternative text`, and the raw `[[Target|alternative text]]` text survives editing and a sync round-trip unchanged.
 - [ ] Table-escaped alias links (`[[Note\|Alias]]`) resolve and open `Note`; a plain `[[Note\]]` link with no pipe keeps the backslash in its target.
-- [ ] Saving a note whose title contains `#`, `^`, `[`, `]`, or `|` shows the non-blocking warning alert and still saves the title unchanged; the warning does not rewrite or reject the title, appears on Done/Back/Link saves, and does not appear during a background app-switch auto-save.
+- [ ] Editing and saving a note whose title contains `#`, `^`, `[`, `]`, or `|` shows the non-blocking warning alert and still saves the title unchanged; opening such a note without editing and pressing Done/Back/Link does not show the warning; the warning does not rewrite or reject the title and does not appear during a background app-switch auto-save.
 - [ ] Note → Insert Link lists no titles containing `#`, `^`, `[`, `]`, or `|`; when no selectable titles remain it shows the explanatory alert instead of an empty picker.
 - [ ] Note → New Link on selected text `A|b` wraps it as `[[A|b]]` without `AlertInvalidLink`; following it targets `A` (Obsidian alias), while a selection such as `|b` is still rejected.
 
