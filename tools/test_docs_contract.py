@@ -81,6 +81,8 @@ class ReleaseNotesDocsContractTests(unittest.TestCase):
             "alertnolinkablenotes",
             "insert link",
             "no pdb schema or sync behavior changed",
+            "only after editing",
+            "selected category",
         ):
             self.assertIn(phrase, notes)
 

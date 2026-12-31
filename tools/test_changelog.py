@@ -114,6 +114,8 @@ class ChangelogTests(unittest.TestCase):
             "alertnolinkablenotes",
             "insert link",
             "no sync behavior changed",
+            "only after editing",
+            "selected category",
         ):
             self.assertIn(phrase, text)
 

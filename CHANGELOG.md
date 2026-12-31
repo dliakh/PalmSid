@@ -6,7 +6,8 @@ Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21f
 
 ### Added
 - Wikilink alias support: `[[Target|alternative text]]` links resolve to `Target` in every link path (Link button cursor/selection, 5-way link-cursor mode, Link picker/deduplication, and missing-note creation) while preserving the full raw `[[Target|alternative text]]` body text and link span unchanged for Obsidian round-trips; table-escaped `[[Note\|Alias]]` resolves to `Note`, and earlier backslashes remain in targets.
-- Non-blocking title warning and Insert Link filtering: saving a title containing `# ^ [ ] |` via Done/Back/Link shows `AlertTitleUnlinkable` (the title is still saved unchanged and remains valid/loadable), while background `PSFlushActiveNote` auto-saves stay alert-free; Note → Insert Link skips titles containing `# ^ [ ] |` and shows `AlertNoLinkableNotes` instead of an empty picker when no linkable titles remain.
+- Non-blocking title warning and Insert Link filtering: saving an edited note whose title contains `# ^ [ ] |` via Done/Back/Link shows `AlertTitleUnlinkable` (the title is still saved unchanged and remains valid/loadable); the warning appears only after editing, so opening a note and pressing Done/Back/Link without edits does not warn, and background `PSFlushActiveNote` auto-saves stay alert-free; Note → Insert Link skips titles containing `# ^ [ ] |` and shows `AlertNoLinkableNotes` instead of an empty picker when no linkable titles remain.
+- New notes created from the main list inherit the currently selected category (falling back to Unfiled when the list filter is All); a category-assignment failure deletes the new record and shows the existing error alert.
 - Host tests and contract/docs/help/physical-checklist coverage for alias resolution, spans/selections/escapes/limits, title warning and Insert Link filtering.
 
 ### Fixed

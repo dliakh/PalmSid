@@ -16,11 +16,16 @@ behavior compatible.
   always separates target from alias; whitespace is trimmed from the target,
   empty targets are invalid, and `PS_TITLE_MAX` truncation applies to the
   extracted target.
-- **Non-blocking title warning:** saving a note whose title contains
+- **Non-blocking title warning:** saving an edited note whose title contains
   `# ^ [ ] |` through Done/Back/Link shows `AlertTitleUnlinkable` with an
   explanation that wikilinks cannot open it, while the title is still saved
-  unchanged and remains valid/loadable. Background `PSFlushActiveNote`
-  auto-saves stay alert-free.
+  unchanged and remains valid/loadable. The warning appears only after editing,
+  so opening such a note and pressing Done/Back/Link without edits does not
+  warn. Background `PSFlushActiveNote` auto-saves stay alert-free.
+- **New note category inheritance:** tapping New from the main list creates the
+  note in the currently selected category (All falls back to Unfiled), and the
+  note form's category trigger shows that category; a category-assignment
+  failure deletes the new record and shows the existing error alert.
 - **Insert Link and New Link safety:** Note → Insert Link skips titles
   containing `# ^ [ ] |` and shows `AlertNoLinkableNotes` when no linkable
   titles remain instead of an empty picker (an empty database still shows
