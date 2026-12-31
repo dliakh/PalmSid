@@ -165,6 +165,7 @@ Boolean PSWikilinkUnsafeTitle(const Char *title)
 Err PSSaveCurrent(UInt16 *indexP)
 {
     FormType *formP;
+    Boolean edited;
     Err err;
 
     if (!gCurrentValid) {
@@ -178,6 +179,8 @@ Err PSSaveCurrent(UInt16 *indexP)
     PSReadField((FieldType *)PSObject(formP, NoteBodyField), gNewBody, sizeof(gNewBody));
     err = PSDBSaveNote(gCurrentIndex, gNewTitle, gNewBody, indexP);
     if (err == errNone) {
+        edited = (Boolean)(StrCompare(gNewTitle, gTitle) != 0 ||
+            StrCompare(gNewBody, gBody) != 0);
         gCurrentIndex = *indexP;
         gMainHasSelection = true;
         gMainSelectedIndex = *indexP;
@@ -185,7 +188,7 @@ Err PSSaveCurrent(UInt16 *indexP)
         StrCopy(gBody, gNewBody);
         gNoteFresh = false;
         gNoteFreshTitle[0] = '\0';
-        if (PSWikilinkUnsafeTitle(gNewTitle)) {
+        if (edited && PSWikilinkUnsafeTitle(gNewTitle)) {
             FrmAlert(AlertTitleUnlinkable);
         }
     }
