@@ -96,6 +96,21 @@ class FreshNoteTrackingContractTests(unittest.TestCase):
         self.assertRegex(body, r"StrCopy\s*\(\s*gNoteFreshTitle\s*,\s*candidate\s*\)")
         self.assertLess(body.find("gNoteFreshTitle"), mark)
 
+    def test_new_note_inherits_main_list_category(self):
+        body = function_body(NOTEFORM, "PSNewNote")
+        create = body.find("PSDBCreateNote(")
+        set_category = body.find("PSDBSetCategory(")
+        open_call = body.find("PSOpenNote(")
+        self.assertGreater(create, -1)
+        self.assertGreater(set_category, create)
+        self.assertGreater(open_call, set_category)
+        self.assertIn("PSDBCategoryOrUnfiled(gMainCategory)", body)
+        failure = body[set_category:open_call]
+        self.assertIn("err != errNone", failure)
+        self.assertIn("PSDBDeleteNote(", failure)
+        self.assertIn("PSShowError(err)", failure)
+        self.assertIn("return;", failure)
+
     def test_save_current_clears_fresh_only_on_success(self):
         body = function_body(NOTESESSION, "PSSaveCurrent")
         match = re.search(
