@@ -718,6 +718,12 @@ void PSNewNote(void)
         PSShowError(err);
         return;
     }
+    err = PSDBSetCategory(newIndex, PSDBCategoryOrUnfiled(gMainCategory));
+    if (err != errNone) {
+        (void)PSDBDeleteNote(newIndex);
+        PSShowError(err);
+        return;
+    }
     PSOpenNote(newIndex);
     StrCopy(gNoteFreshTitle, candidate);
     gNoteFresh = true;
