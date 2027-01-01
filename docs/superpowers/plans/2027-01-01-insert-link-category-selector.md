@@ -121,7 +121,7 @@ git commit -m "feat: allow paired popup trigger/list overlap in layout check"
 **Interfaces:**
 - Consumes: `InsertLinkForm` and existing PilRC object/navigation conventions.
 - Produces: `InsertLinkCategoryTrigger` resource ID `1121`; `InsertLinkForm` resources:
-  `InsertLinkList` `(4 16 152 108)` `VISIBLEITEMS 9`,
+  `InsertLinkList` `(4 16 152 110)` `VISIBLEITEMS 10`,
   `InsertLinkCategoryTrigger` `POPUPTRIGGER "Unfiled"` `(86 128 72 13)`,
   `InsertLinkCategoryList` `(86 128 72 1)` `VISIBLEITEMS 1 NONUSABLE`,
   `POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList`;
@@ -155,7 +155,7 @@ git commit -m "feat: allow paired popup trigger/list overlap in layout check"
 - [ ] In `src/app.rcp`, replace the `InsertLinkForm` body with:
 
 ```
-  LIST ID InsertLinkList AT (4 16 152 108) VISIBLEITEMS 9
+  LIST ID InsertLinkList AT (4 16 152 110) VISIBLEITEMS 10
   POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (86 128 72 13)
   LIST ID InsertLinkCategoryList AT (86 128 72 1) VISIBLEITEMS 1 NONUSABLE
   POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList
@@ -176,10 +176,10 @@ git commit -m "feat: allow paired popup trigger/list overlap in layout check"
 ```python
     insert_form = forms["InsertLinkForm"]
     insert_list = find_object(insert_form, "InsertLinkList")
-    require(insert_list["rect"] == (4, 16, 152, 108),
-            "InsertLinkList must be at 4,16,152,108")
-    require(insert_form["visible"].get("InsertLinkList") == 9,
-            "InsertLinkList must show 9 rows")
+    require(insert_list["rect"] == (4, 16, 152, 110),
+            "InsertLinkList must be at 4,16,152,110")
+    require(insert_form["visible"].get("InsertLinkList") == 10,
+            "InsertLinkList must show 10 rows")
     require(insert_list["rect"][1] >= TITLE_BAND_H,
             "InsertLinkList must start below the title band")
     trigger = find_object(insert_form, "InsertLinkCategoryTrigger")
@@ -598,7 +598,7 @@ STRING ID HelpInsertLinkTips "Insert Link\n\nChoose a note to link to, then tap 
   `Note > Insert Link inserts a link to an existing note at the cursor. Tap the category below the list to filter notes; it starts on this note's category.`
 - [ ] Update `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`:
   - Add `InsertLinkCategoryTrigger` `1121` to the nav ID table.
-  - Update the `InsertLinkForm` entry with `InsertLinkList` `(4,16,152,108)` `VISIBLEITEMS 9`, `POPUPTRIGGER "Unfiled" InsertLinkCategoryTrigger` `(86,128,72,13)`, hidden `NONUSABLE` `InsertLinkCategoryList` `(86,128,72,1)`, and `POPUPLIST InsertLinkCategoryTrigger InsertLinkCategoryList`.
+  - Update the `InsertLinkForm` entry with `InsertLinkList` `(4,16,152,110)` `VISIBLEITEMS 10`, `POPUPTRIGGER "Unfiled" InsertLinkCategoryTrigger` `(86,128,72,13)`, hidden `NONUSABLE` `InsertLinkCategoryList` `(86,128,72,1)`, and `POPUPLIST InsertLinkCategoryTrigger InsertLinkCategoryList`.
   - Update the `PSInsertLinkMenu` behavior bullets: default category `PSDBCategoryOrUnfiled(gNoteCategory)` described as "this note's category", category filtering via `PSDBCollectTitles`, global alerts preserved before the dialog, empty category keeps the dialog open with an empty list, wrapper handler with `PSDBSelectCategory` and `PSModalListDialogReset`, stylus-only category control, unchanged 5-way.
   - Update the modal-list section to document `PSModalListDialogReset`.
   - Update the §7 `fnav` table `InsertLinkForm` row to `InsertLinkList; InsertLinkCategoryTrigger; InsertLinkSelectButton InsertLinkCancelButton`.
@@ -656,3 +656,32 @@ git commit -m "docs: record insert link category build sizes"
 ```
 - [ ] Run `git status --short --branch` and confirm only intentional tracked changes are committed and untracked machine-local files are untouched.
 - [ ] Report the passed commands; leave physical-device verification to the release checklist.
+
+---
+
+### Task 7: Post-physical-testing spacing and redraw fixes
+
+**Requirement:** Physical Tungsten E testing found the gap below `InsertLinkList` too large and leftover dialog text on `NoteForm` after closing the modal picker (design Post-physical-testing fixes).
+
+**Files:**
+- Modify: `src/app.rcp` (`InsertLinkList` geometry)
+- Modify: `tools/check_layout.py`
+- Modify: `src/noteform.c` (`PSInsertLinkMenu`, `PSHandleLinkButton`)
+- Modify: `tools/test_link_lifecycle_contract.py`
+- Modify: `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`
+
+**Interfaces:**
+- `InsertLinkList` becomes 10 rows at `(4,16,152,110)`.
+- After each modal link dialog's `FrmDeleteForm`, restore `NoteForm` via `FrmSetActiveForm` and request a full redraw with `FrmUpdateForm(FrmGetFormId(formP), frmRedrawUpdateCode)`.
+
+#### RED
+- [ ] Update `tools/check_layout.py` Insert Link pins to `(4,16,152,110)` / 10 rows and run `python3 tools/check_layout.py` to see the layout pin fail against `src/app.rcp`.
+- [ ] Add `test_modal_link_dialogs_restore_and_redraw_note_form_after_close` to `tools/test_link_lifecycle_contract.py` asserting that in `PSInsertLinkMenu` and `PSHandleLinkButton`, `FrmDeleteForm(...)` is followed by `FrmSetActiveForm(...)` and `FrmUpdateForm(FrmGetFormId(...), frmRedrawUpdateCode)`; run the test to see it fail.
+
+#### GREEN
+- [ ] Set `InsertLinkList` to `LIST ID InsertLinkList AT (4 16 152 110) VISIBLEITEMS 10` in `src/app.rcp`.
+- [ ] In `PSInsertLinkMenu` and `PSHandleLinkButton`, after `FrmDeleteForm`, restore `NoteForm` active and call `FrmUpdateForm(FrmGetFormId(formP), frmRedrawUpdateCode)` before any insertion/follow logic.
+- [ ] Update the system spec `InsertLinkForm` entry to `InsertLinkList` `(4,16,152,110)` `VISIBLEITEMS 10` and record the redraw behavior in the link dialog behavior notes.
+
+#### REFACTOR
+- [ ] Confirm the redraw change does not alter insertion/follow behavior or 5-way handling, run `python3 tools/check_layout.py`, the Python/host tests, and `make build`, then commit with explicit paths.

@@ -71,12 +71,15 @@ dialog, so the list stays short and relevant while inserting a wikilink.
 `src/app.rcp` — `InsertLinkForm` keeps its outer geometry, `MODAL`, `HELPID`,
 title, and buttons:
 
-- `LIST ID InsertLinkList AT (4 16 152 108) VISIBLEITEMS 9` (shrunk from
-  120/10 to make room for the category row)
+- `LIST ID InsertLinkList AT (4 16 152 110) VISIBLEITEMS 10` (10 rows at the
+  11px standard list row pitch; physical testing showed a 9-row/108px list
+  left 9px of unused height inside the list box plus the 4px gap, making the
+  space above the category pop-up look too large. Ten rows/110px fills the
+  box exactly and keeps the original 10 visible rows.)
 - `POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (86 128 72 13)`
-  (72px wide, right edge at 158 = 2px right margin, 4px below list, 5px above
-  buttons; no label — the category name and placement make it clear, matching
-  the title-bar category controls)
+  (72px wide, right edge at 158 = 2px right margin, 2px below the list's
+  bottom edge at 126, 5px above buttons; no label — the category name and
+  placement make it clear, matching the title-bar category controls)
 - `LIST ID InsertLinkCategoryList AT (86 128 72 1) VISIBLEITEMS 1 NONUSABLE`
 - `POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList`
 - Unchanged: `InsertLinkSelectButton` at `(18 146 54 13)`,
@@ -135,6 +138,21 @@ return path.
 - **5-way:** `PSModalListDialogHandleEvent` behavior is unchanged; only the new
   reset helper is added for category refreshes.
 
+## Post-physical-testing fixes
+
+- **Spacing above the category pop-up:** standard list rows are 11px, so the
+  original 9-row/108px `InsertLinkList` left 9px of unused height inside the
+  list box plus the 4px gap. The list is now 10 rows/110px (`(4,16,152,110)`),
+  filling the box exactly and leaving 2px below it before the trigger at
+  `y=128`.
+- **Leftover dialog pixels on `NoteForm`:** closing the full-screen modal
+  picker deleted it without restoring and redrawing `NoteForm`, leaving pieces
+  of the dialog text on the note form. Both `InsertLinkForm` and `LinkForm`
+  share this close path; after `FrmDeleteForm`, restore the `NoteForm` active
+  form and call `FrmUpdateForm(FrmGetFormId(NoteForm), frmRedrawUpdateCode)`
+  (matching `PSShowAboutDialog`) before continuing insertion/link-follow
+  logic. No change to insertion, categories, or 5-way behavior.
+
 ## Help and documentation
 
 - Update `HelpInsertLinkTips` to mention the category pop-up below the list
@@ -155,7 +173,7 @@ return path.
 - `tools/test_fnav_contract.py`: add `InsertLinkCategoryTrigger` 1121 and the
   new row in `InsertLinkForm` order.
 - `tools/check_layout.py` / `tools/test_check_layout.py`: pin
-  `InsertLinkList` at `(4,16,152,108)` with 9 visible rows; add checks that
+  `InsertLinkList` at `(4,16,152,110)` with 10 visible rows; add checks that
   `InsertLinkCategoryTrigger` is right-aligned below the list and above the
   bottom-bar buttons, is paired with `InsertLinkCategoryList` via `POPUPLIST`,
   and that the category list is `NONUSABLE`; allow overlap only between a
@@ -174,6 +192,10 @@ return path.
   and help text mentions the category control.
 - `tools/test_help_contract.py` / `tools/test_docs_contract.py`: update for
   the new tips/overview wording and system-spec/checklist entries.
+- Add contract coverage that both modal link dialogs restore `NoteForm` to
+  active and request `FrmUpdateForm(..., frmRedrawUpdateCode)` after
+  `FrmDeleteForm`, in addition to the layout pin for the 10-row/110px
+  `InsertLinkList`.
 
 ## Left to the builder
 
