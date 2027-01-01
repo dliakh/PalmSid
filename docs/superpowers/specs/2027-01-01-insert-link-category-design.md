@@ -49,6 +49,10 @@ dialog, so the list stays short and relevant while inserting a wikilink.
   Insert/Cancel button rects unchanged.
 - PilRC warnings are fatal; resource IDs for navigation-referenced objects stay
   explicit in `src/nav_ids.h`.
+- The hidden `NONUSABLE` category list sits over its popup trigger, as Palm OS
+  popup lists do. `tools/check_layout.py` currently rejects every overlap, so
+  allow overlap only for a `POPUPTRIGGER` and the list named by its `POPUPLIST`
+  pairing, leaving all other overlap checks strict.
 
 ## Approaches considered
 
@@ -154,7 +158,9 @@ return path.
   `InsertLinkList` at `(4,16,152,108)` with 9 visible rows; add checks that
   `InsertLinkCategoryTrigger` is right-aligned below the list and above the
   bottom-bar buttons, is paired with `InsertLinkCategoryList` via `POPUPLIST`,
-  and that the category list is `NONUSABLE`.
+  and that the category list is `NONUSABLE`; allow overlap only between a
+  `POPUPTRIGGER` and the list named by its `POPUPLIST` pairing (add a
+  `test_check_layout.py` test pinning that exemption).
 - `tools/test_wikilink_alias_contract.py` (and any other Insert Link contract):
   keep the intent — unsafe titles skipped, `AlertNoNotes` for empty DB,
   `AlertNoLinkableNotes` before the dialog when nothing anywhere is linkable —
