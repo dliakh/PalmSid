@@ -2,6 +2,23 @@
 
 Versions follow SemVer. `v0.1.0` is the pre-architecture-fix baseline at `23f21fcc18ed483238e0801d475503e9157ea1b1`.
 
+## [0.10.0] - 2027-01-01
+
+### Added
+- Insert Link category selector: the Insert Link dialog now shows a stylus-only category pop-up below the note list, right-aligned and flush with the right screen edge. It defaults to the current note's category (`PSDBCategoryOrUnfiled(gNoteCategory)`), filters linkable notes immediately when changed (including `All` and Edit Categories through the system picker), and keeps the dialog open with an empty list when the selected category has no linkable notes. Existing pre-dialog `AlertNoNotes` and `AlertNoLinkableNotes` alerts and 5-way browse/selection behavior are unchanged.
+- Layout check exemption for a `POPUPTRIGGER` overlapping the hidden `NONUSABLE` list named in its `POPUPLIST` pairing; `PSModalListDialogReset` helper and category-selector contract tests.
+- Updated help overview/tips copy, canonical system specification, guidelines checklist, and physical test checklist for the category selector.
+
+### Fixed
+- Insert Link spacing and category alignment: the list is now 10 rows tall (110 px at the 11-px row pitch) and the category trigger/list are right-anchored flush right, removing the large gap below the list and keeping the trigger right-aligned after its label auto-sizes.
+- Closing the Link and Insert Link modal dialogs now restores the note form and requests a full redraw (`FrmUpdateForm(..., frmRedrawUpdateCode)`), so dialog text no longer remains on the note form and the note layout is no longer distorted.
+
+### Changed
+- Version bumped to 0.10.0. No PDB schema or sync behavior changed, and note categories, wikilink syntax, and LinkForm behavior are unchanged.
+
+### Known issues
+- Two deferred sync observations remain tracked in `docs/plans/2026-12-26-post-v0.6-backlog.md` and `docs/releasing/RELEASE_NOTES.md`: empty-note edit conflict/wipe and colon-title slug/`_2` behavior. No sync behavior changed in v0.10.0.
+
 ## [0.9.0] - 2026-12-30
 
 ### Added
