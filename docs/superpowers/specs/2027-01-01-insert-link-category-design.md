@@ -76,11 +76,16 @@ title, and buttons:
   left 9px of unused height inside the list box plus the 4px gap, making the
   space above the category pop-up look too large. Ten rows/110px fills the
   box exactly and keeps the original 10 visible rows.)
-- `POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (86 128 72 13)`
-  (72px wide, right edge at 158 = 2px right margin, 2px below the list's
-  bottom edge at 126, 5px above buttons; no label — the category name and
-  placement make it clear, matching the title-bar category controls)
-- `LIST ID InsertLinkCategoryList AT (86 128 72 1) VISIBLEITEMS 1 NONUSABLE`
+- `POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (160 128 0 13)`
+  `RIGHTANCHOR` (the trigger control auto-sizes to its label text leftward
+  from the right edge; `CategorySetTriggerLabel` resizes it, so a fixed
+  72-px trigger without `RIGHTANCHOR` shrank to the label width and stayed
+  left-anchored at `x=86`. Right-anchoring at `x=160` keeps the trigger flush
+  right, 2px below the list's bottom edge at 126 and 5px above the buttons;
+  no label — the category name and placement make it clear, matching the
+  title-bar category controls)
+- `LIST ID InsertLinkCategoryList AT (88 128 72 1) VISIBLEITEMS 1 NONUSABLE`
+  (72px wide, right edge at 160, aligned with the right-anchored trigger)
 - `POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList`
 - Unchanged: `InsertLinkSelectButton` at `(18 146 54 13)`,
   `InsertLinkCancelButton` at `(88 146 54 13)`.
@@ -145,6 +150,12 @@ return path.
   list box plus the 4px gap. The list is now 10 rows/110px (`(4,16,152,110)`),
   filling the box exactly and leaving 2px below it before the trigger at
   `y=128`.
+- **Right alignment of the category pop-up:** the trigger is right-anchored
+  (`POPUPTRIGGER ... AT (160 128 0 13) RIGHTANCHOR`) so its auto-sized label
+  stays flush with the right edge, and the hidden category list is at
+  `(88,128,72,1)` with its right edge at 160. This replaces the earlier
+  fixed `(86,128,72,13)` trigger, which `CategorySetTriggerLabel` shrank to
+  the label width while keeping it anchored at `x=86`.
 - **Leftover dialog pixels on `NoteForm`:** closing the full-screen modal
   picker deleted it without restoring and redrawing `NoteForm`, leaving pieces
   of the dialog text on the note form. Both `InsertLinkForm` and `LinkForm`

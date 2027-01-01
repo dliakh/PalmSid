@@ -122,8 +122,8 @@ git commit -m "feat: allow paired popup trigger/list overlap in layout check"
 - Consumes: `InsertLinkForm` and existing PilRC object/navigation conventions.
 - Produces: `InsertLinkCategoryTrigger` resource ID `1121`; `InsertLinkForm` resources:
   `InsertLinkList` `(4 16 152 110)` `VISIBLEITEMS 10`,
-  `InsertLinkCategoryTrigger` `POPUPTRIGGER "Unfiled"` `(86 128 72 13)`,
-  `InsertLinkCategoryList` `(86 128 72 1)` `VISIBLEITEMS 1 NONUSABLE`,
+  `InsertLinkCategoryTrigger` `POPUPTRIGGER "Unfiled"` `(160 128 0 13)` `RIGHTANCHOR`,
+  `InsertLinkCategoryList` `(88 128 72 1)` `VISIBLEITEMS 1 NONUSABLE`,
   `POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList`;
   `NAVIGATION ID InsertLinkForm` rows: `InsertLinkList`, then `InsertLinkCategoryTrigger`, then `InsertLinkSelectButton InsertLinkCancelButton`.
 
@@ -156,8 +156,8 @@ git commit -m "feat: allow paired popup trigger/list overlap in layout check"
 
 ```
   LIST ID InsertLinkList AT (4 16 152 110) VISIBLEITEMS 10
-  POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (86 128 72 13)
-  LIST ID InsertLinkCategoryList AT (86 128 72 1) VISIBLEITEMS 1 NONUSABLE
+  POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (160 128 0 13) RIGHTANCHOR
+  LIST ID InsertLinkCategoryList AT (88 128 72 1) VISIBLEITEMS 1 NONUSABLE
   POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList
   BUTTON "Insert" ID InsertLinkSelectButton AT (18 146 54 13)
   BUTTON "Cancel" ID InsertLinkCancelButton AT (88 146 54 13)
@@ -184,10 +184,12 @@ git commit -m "feat: allow paired popup trigger/list overlap in layout check"
             "InsertLinkList must start below the title band")
     trigger = find_object(insert_form, "InsertLinkCategoryTrigger")
     require(trigger["kind"] == "POPUPTRIGGER"
-            and trigger["rect"] == (86, 128, 72, 13),
-            "InsertLinkCategoryTrigger must be a POPUPTRIGGER at 86,128,72,13")
-    require(trigger["rect"][0] + trigger["rect"][2] == SCREEN_W - 2,
-            "InsertLinkCategoryTrigger must be right-aligned with a 2px margin")
+            and trigger["rect"] == (160, 128, 0, 13)
+            and "InsertLinkCategoryTrigger" in insert_form["rightanchored"],
+            "InsertLinkCategoryTrigger must be a 0-width right-anchored "
+            "POPUPTRIGGER at 160,128,0,13")
+    require(trigger["rect"][0] + trigger["rect"][2] == SCREEN_W,
+            "InsertLinkCategoryTrigger must be flush right")
     require(trigger["rect"][1] >= insert_list["rect"][1] + insert_list["rect"][3],
             "InsertLinkCategoryTrigger must sit below InsertLinkList")
     require(trigger["rect"][1] + trigger["rect"][3] <= BOTTOM_BAR_Y,
@@ -598,7 +600,7 @@ STRING ID HelpInsertLinkTips "Insert Link\n\nChoose a note to link to, then tap 
   `Note > Insert Link inserts a link to an existing note at the cursor. Tap the category below the list to filter notes; it starts on this note's category.`
 - [ ] Update `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`:
   - Add `InsertLinkCategoryTrigger` `1121` to the nav ID table.
-  - Update the `InsertLinkForm` entry with `InsertLinkList` `(4,16,152,110)` `VISIBLEITEMS 10`, `POPUPTRIGGER "Unfiled" InsertLinkCategoryTrigger` `(86,128,72,13)`, hidden `NONUSABLE` `InsertLinkCategoryList` `(86,128,72,1)`, and `POPUPLIST InsertLinkCategoryTrigger InsertLinkCategoryList`.
+  - Update the `InsertLinkForm` entry with `InsertLinkList` `(4,16,152,110)` `VISIBLEITEMS 10`, `POPUPTRIGGER "Unfiled" InsertLinkCategoryTrigger` `(160,128,0,13)` `RIGHTANCHOR`, hidden `NONUSABLE` `InsertLinkCategoryList` `(88,128,72,1)`, and `POPUPLIST InsertLinkCategoryTrigger InsertLinkCategoryList`.
   - Update the `PSInsertLinkMenu` behavior bullets: default category `PSDBCategoryOrUnfiled(gNoteCategory)` described as "this note's category", category filtering via `PSDBCollectTitles`, global alerts preserved before the dialog, empty category keeps the dialog open with an empty list, wrapper handler with `PSDBSelectCategory` and `PSModalListDialogReset`, stylus-only category control, unchanged 5-way.
   - Update the modal-list section to document `PSModalListDialogReset`.
   - Update the §7 `fnav` table `InsertLinkForm` row to `InsertLinkList; InsertLinkCategoryTrigger; InsertLinkSelectButton InsertLinkCancelButton`.
@@ -684,4 +686,5 @@ git commit -m "docs: record insert link category build sizes"
 - [ ] Update the system spec `InsertLinkForm` entry to `InsertLinkList` `(4,16,152,110)` `VISIBLEITEMS 10` and record the redraw behavior in the link dialog behavior notes.
 
 #### REFACTOR
-- [ ] Confirm the redraw change does not alter insertion/follow behavior or 5-way handling, run `python3 tools/check_layout.py`, the Python/host tests, and `make build`, then commit with explicit paths.
+- [ ] Right-align the category pop-up after emulator verification: change `InsertLinkCategoryTrigger` to `POPUPTRIGGER "Unfiled" ... AT (160 128 0 13) RIGHTANCHOR` (Palm OS auto-sizes the trigger label leftward from the right edge), move `InsertLinkCategoryList` to `(88 128 72 1)`, allow the zero-width right-anchored trigger in `check_layout.py`, and update the trigger/list pins (`rect == (160,128,0,13)`, in `rightanchored`, flush right, list at `88,128,72,1`).
+- [ ] Confirm the redraw/alignment changes do not alter insertion/follow behavior or 5-way handling, run `python3 tools/check_layout.py`, the Python/host tests, `make build`, and verify the emulator `ui` bounds, then commit with explicit paths.
