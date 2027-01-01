@@ -522,13 +522,32 @@ def main():
         require(name in forms, "missing required form " + name)
     check_main(forms["MainForm"], constants)
     check_note(forms["NoteForm"], constants)
-    insert_list = find_object(forms["InsertLinkForm"], "InsertLinkList")
-    require(forms["InsertLinkForm"]["visible"].get("InsertLinkList") == 10,
-            "InsertLinkList must show 10 rows")
+    insert_form = forms["InsertLinkForm"]
+    insert_list = find_object(insert_form, "InsertLinkList")
+    require(insert_list["rect"] == (4, 16, 152, 108),
+            "InsertLinkList must be at 4,16,152,108")
+    require(insert_form["visible"].get("InsertLinkList") == 9,
+            "InsertLinkList must show 9 rows")
     require(insert_list["rect"][1] >= TITLE_BAND_H,
             "InsertLinkList must start below the title band")
+    trigger = find_object(insert_form, "InsertLinkCategoryTrigger")
+    require(trigger["kind"] == "POPUPTRIGGER"
+            and trigger["rect"] == (86, 128, 72, 13),
+            "InsertLinkCategoryTrigger must be a POPUPTRIGGER at 86,128,72,13")
+    require(trigger["rect"][0] + trigger["rect"][2] == SCREEN_W - 2,
+            "InsertLinkCategoryTrigger must be right-aligned with a 2px margin")
+    require(trigger["rect"][1] >= insert_list["rect"][1] + insert_list["rect"][3],
+            "InsertLinkCategoryTrigger must sit below InsertLinkList")
+    require(trigger["rect"][1] + trigger["rect"][3] <= BOTTOM_BAR_Y,
+            "InsertLinkCategoryTrigger must sit above the bottom bar")
+    category_list = find_object(insert_form, "InsertLinkCategoryList")
+    require("InsertLinkCategoryList" in insert_form["nonusable"],
+            "InsertLinkCategoryList must be NONUSABLE")
+    require(("InsertLinkCategoryTrigger", "InsertLinkCategoryList")
+            in insert_form["poplists"],
+            "InsertLinkCategoryTrigger must use InsertLinkCategoryList")
     for name in ("InsertLinkSelectButton", "InsertLinkCancelButton"):
-        require(find_object(forms["InsertLinkForm"], name)["rect"][1] >= BOTTOM_BAR_Y,
+        require(find_object(insert_form, name)["rect"][1] >= BOTTOM_BAR_Y,
                 name + " must be in the bottom bar")
     print("layout: all forms within 160x160, no resource overlaps")
 

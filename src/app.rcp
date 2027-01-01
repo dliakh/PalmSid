@@ -72,7 +72,10 @@ MODAL
 HELPID HelpInsertLinkTips
 BEGIN
   TITLE "Insert Link"
-  LIST ID InsertLinkList AT (4 16 152 120) VISIBLEITEMS 10
+  LIST ID InsertLinkList AT (4 16 152 108) VISIBLEITEMS 9
+  POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (86 128 72 13)
+  LIST ID InsertLinkCategoryList AT (86 128 72 1) VISIBLEITEMS 1 NONUSABLE
+  POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList
   BUTTON "Insert" ID InsertLinkSelectButton AT (18 146 54 13)
   BUTTON "Cancel" ID InsertLinkCancelButton AT (88 146 54 13)
 END
@@ -271,5 +274,6 @@ NAVIGATION ID InsertLinkForm
   INITIALOBJECTID InsertLinkList
   NAVIGATIONMAP
     ROW InsertLinkList
+    ROW InsertLinkCategoryTrigger
     ROW InsertLinkSelectButton InsertLinkCancelButton
   END
