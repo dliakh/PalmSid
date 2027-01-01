@@ -346,20 +346,27 @@ git commit -m "feat: add modal list dialog reset helper"
         for token in (
             "PSDBCategoryOrUnfiled(gNoteCategory)",
             "PSSetCategoryTriggerLabel(dialogP, InsertLinkCategoryTrigger",
-            "PSFillInsertLinkChoices(sInsertLinkCategory)",
-            "LstSetSelection(listP, -1)",
-            "LstSetTopItem(listP, 0)",
+            "PSInsertLinkRefresh(dialogP)",
         ):
             self.assertIn(token, body)
         init = body.find("FrmInitForm(InsertLinkForm)")
         default_cat = body.find("PSDBCategoryOrUnfiled(gNoteCategory)")
         label = body.find("PSSetCategoryTriggerLabel(dialogP, InsertLinkCategoryTrigger")
-        fill = body.find("PSFillInsertLinkChoices(sInsertLinkCategory)")
+        refresh = body.find("PSInsertLinkRefresh(dialogP)")
         dialog = body.find("FrmDoDialog(", init)
         self.assertLess(init, default_cat)
         self.assertLess(default_cat, label)
-        self.assertLess(label, fill)
-        self.assertLess(fill, dialog)
+        self.assertLess(label, refresh)
+        self.assertLess(refresh, dialog)
+
+    def test_open_resets_static_state_before_allocating_and_filling(self):
+        body = function_body(NOTEFORM, "PSInsertLinkMenu")
+        free = body.find("PSFreeInsertLinkChoices()")
+        alloc = body.find("MemPtrNew(")
+        init = body.find("FrmInitForm(InsertLinkForm)")
+        self.assertGreaterEqual(free, 0)
+        self.assertLess(free, alloc)
+        self.assertLess(free, init)
 
     def test_global_alerts_preserved_before_dialog(self):
         body = function_body(NOTEFORM, "PSInsertLinkMenu")
@@ -422,6 +429,7 @@ git commit -m "feat: add modal list dialog reset helper"
             "categoryDefaultEditCategoryString",
             "category != dmAllCategories && !PSDBCategoryIsValid(category)",
             "category = dmAllCategories;",
+            "sInsertLinkCategory = category;",
             "PSModalListDialogReset(formP)",
             "PSSetCategoryTriggerLabel(formP, InsertLinkCategoryTrigger",
             "PSInsertLinkRefresh(formP)",
@@ -430,11 +438,13 @@ git commit -m "feat: add modal list dialog reset helper"
             self.assertIn(token, body)
         picker = body.find("PSDBSelectCategory(")
         normalize = body.find("category = dmAllCategories;")
+        store = body.find("sInsertLinkCategory = category;")
         reset = body.find("PSModalListDialogReset(formP)")
         label = body.find("PSSetCategoryTriggerLabel(formP")
         refresh = body.find("PSInsertLinkRefresh(formP)")
         self.assertLess(picker, normalize)
-        self.assertLess(normalize, reset)
+        self.assertLess(normalize, store)
+        self.assertLess(store, reset)
         self.assertLess(reset, label)
         self.assertLess(label, refresh)
 
@@ -472,19 +482,20 @@ git commit -m "feat: add modal list dialog reset helper"
 - [ ] Implement `PSFillInsertLinkChoices(UInt16 category)`: call `PSDBCollectTitles(category, sInsertLinkTitles, PS_TITLE_MAX + 1, sInsertLinkIndices, sInsertLinkTotal, &skipped)`, then compact in DB order into `sInsertLinkTitles`/`sInsertLinkChoices`, skipping `PSWikilinkUnsafeTitle(title)`, store `sInsertLinkCount`, and return it.
 - [ ] Implement `PSFreeInsertLinkChoices(void)`: free `sInsertLinkIndices`, `sInsertLinkChoices`, `sInsertLinkTitles` (null-check each), null them, and reset `sInsertLinkTotal`/`sInsertLinkCount` to 0.
 - [ ] Implement `PSInsertLinkRefresh(FormType *formP)`: call `PSFillInsertLinkChoices(sInsertLinkCategory)`, set `InsertLinkList` choices to `sInsertLinkChoices`/`sInsertLinkCount`, selection `-1`, top `0`, and `LstDrawList(listP)`.
-- [ ] Implement `PSInsertLinkDialogHandleEvent(EventType *eventP)`: if `ctlSelectEvent` for `InsertLinkCategoryTrigger`, get `formP = FrmGetFormPtr(InsertLinkForm)`, call `PSDBSelectCategory(formP, InsertLinkCategoryTrigger, InsertLinkCategoryList, true, &category, sInsertLinkCategoryName, 1, categoryDefaultEditCategoryString)`, normalize an invalid non-All category to `dmAllCategories`, and on edited/changed category call `PSModalListDialogReset(formP)`, `PSSetCategoryTriggerLabel(formP, InsertLinkCategoryTrigger, category, sInsertLinkCategoryName)`, and `PSInsertLinkRefresh(formP)`; return `true`. All other events return `PSModalListDialogHandleEvent(eventP)`.
+- [ ] Implement `PSInsertLinkDialogHandleEvent(EventType *eventP)`: if `ctlSelectEvent` for `InsertLinkCategoryTrigger`, get `formP = FrmGetFormPtr(InsertLinkForm)`, call `PSDBSelectCategory(formP, InsertLinkCategoryTrigger, InsertLinkCategoryList, true, &category, sInsertLinkCategoryName, 1, categoryDefaultEditCategoryString)`, normalize an invalid non-All category to `dmAllCategories`, and on edited/changed category store `sInsertLinkCategory = category;`, call `PSModalListDialogReset(formP)`, `PSSetCategoryTriggerLabel(formP, InsertLinkCategoryTrigger, category, sInsertLinkCategoryName)`, and `PSInsertLinkRefresh(formP)`; return `true`. All other events return `PSModalListDialogHandleEvent(eventP)`.
 - [ ] Rework `PSInsertLinkMenu` to:
+  - reset the static dialog state with `PSFreeInsertLinkChoices()` on open;
   - keep `PSDBCount() == 0` → `AlertNoNotes`;
   - allocate the static title/choice/index buffers for `total` notes and fail with `AlertSaveFailed` after freeing;
   - call `PSFillInsertLinkChoices(dmAllCategories)`; if 0, free and raise `AlertNoLinkableNotes`, returning before `FrmInitForm`;
-  - initialize `sInsertLinkCategory = PSDBCategoryOrUnfiled(gNoteCategory)`, set the trigger label, fill the list for that category, set choices/count, selection `-1`, top `0`;
+  - initialize `sInsertLinkCategory = PSDBCategoryOrUnfiled(gNoteCategory)`, set the trigger label with `PSSetCategoryTriggerLabel(dialogP, InsertLinkCategoryTrigger, sInsertLinkCategory, sInsertLinkCategoryName)`, then call `PSInsertLinkRefresh(dialogP)` to fill and initialize the list;
   - install `PSModalListDialogSetup(dialogP)` then `FrmSetEventHandler(dialogP, PSInsertLinkDialogHandleEvent)` before `FrmDoDialog`;
   - after the dialog, keep the existing acceptance condition shape `if (!(button == InsertLinkSelectButton || button == InsertLinkList) || selection < 0 || selection >= (Int16)sInsertLinkCount)`, build `link` from `sInsertLinkChoices[selection]`, free the static buffers before the existing fit/insert/focus logic, and free them on every early return.
 - [ ] Run: `python3 tools/test_insert_link_category_contract.py -v && python3 tools/test_wikilink_alias_contract.py -v && python3 tools/test_modallist_contract.py -v && python3 tools/test_link_lifecycle_contract.py -v`
 - Expected: PASS.
 
 #### REFACTOR
-- [ ] Check for duplicated cleanup paths: `PSInsertLinkMenu` should free the static buffers through `PSFreeInsertLinkChoices` on every exit after allocation, and `PSInsertLinkRefresh` should be the single list update/redraw path.
+- [ ] Check for duplicated cleanup paths: `PSInsertLinkMenu` should free the static buffers through `PSFreeInsertLinkChoices` on every exit after allocation, and confirm both open and category-change paths update the list only through `PSInsertLinkRefresh`.
 - [ ] Confirm no `FrmAlert` was added to refresh/filter/category-handler paths, and that the wrapper only intercepts the category `ctlSelectEvent`.
 - [ ] Commit:
 
@@ -588,9 +599,9 @@ STRING ID HelpInsertLinkTips "Insert Link\n\nChoose a note to link to, then tap 
 - [ ] Update `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`:
   - Add `InsertLinkCategoryTrigger` `1121` to the nav ID table.
   - Update the `InsertLinkForm` entry with `InsertLinkList` `(4,16,152,108)` `VISIBLEITEMS 9`, `POPUPTRIGGER "Unfiled" InsertLinkCategoryTrigger` `(86,128,72,13)`, hidden `NONUSABLE` `InsertLinkCategoryList` `(86,128,72,1)`, and `POPUPLIST InsertLinkCategoryTrigger InsertLinkCategoryList`.
-  - Update the `PSInsertLinkMenu` behavior bullets: default category `PSDBCategoryOrUnfiled(gNoteCategory)`, category filtering via `PSDBCollectTitles`, global alerts preserved before the dialog, empty category keeps the dialog open with an empty list, wrapper handler with `PSDBSelectCategory` and `PSModalListDialogReset`, stylus-only category control, unchanged 5-way.
+  - Update the `PSInsertLinkMenu` behavior bullets: default category `PSDBCategoryOrUnfiled(gNoteCategory)` described as "this note's category", category filtering via `PSDBCollectTitles`, global alerts preserved before the dialog, empty category keeps the dialog open with an empty list, wrapper handler with `PSDBSelectCategory` and `PSModalListDialogReset`, stylus-only category control, unchanged 5-way.
   - Update the modal-list section to document `PSModalListDialogReset`.
-  - Update help text byte counts/budget after the build.
+  - Update the §7 `fnav` table `InsertLinkForm` row to `InsertLinkList; InsertLinkCategoryTrigger; InsertLinkSelectButton InsertLinkCancelButton`.
 - [ ] Update `docs/releasing/physical-test-checklist.md`:
   - Add under the modal dialogs section:
 
@@ -616,9 +627,10 @@ git commit -m "docs: document insert link category selector"
 
 ### Task 6: Full verification
 
-**Requirement:** Verify layout, host/contract/sync tests, and device build before handoff (design Left to builder; Global Constraints).
+**Requirement:** Verify layout, host/contract/sync tests, and device build before handoff, and record the final help string sizes/budget in the system spec (design Left to builder and Help and documentation; Global Constraints).
 
-**Files:** none (verification only).
+**Files:**
+- Modify: `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md` (help string sizes/budget from the final build)
 
 #### RED
 - [ ] N/A: verification-only task; no new failing test.
@@ -633,7 +645,14 @@ make sync-test
 - Expected: layout OK; all host C tests, all Python contract tests, and all sync tests pass.
 - [ ] Run the device build: `make check-tools && make build` natively when the Palm OS SDK/PilRC toolchain is installed; otherwise run the pinned Docker build command from `RELEASING.md`. If a container build leaves root-owned `out/` files, return ownership per `AGENTS.md`.
 - Expected: `out/PalmSid.prc` builds with no PilRC warnings/errors.
+- [ ] Update the help string size/budget entries in `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md` (`HelpOverviewText`, `HelpInsertLinkTips`, total bytes, and built `out/PalmSid.prc` size) from the built resources, then run `python3 tools/test_docs_contract.py -v`.
+- Expected: docs contract tests pass and the recorded sizes match the built resources.
 
 #### REFACTOR
+- [ ] Commit the post-build spec size update:
+```bash
+git add docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md
+git commit -m "docs: record insert link category build sizes"
+```
 - [ ] Run `git status --short --branch` and confirm only intentional tracked changes are committed and untracked machine-local files are untouched.
 - [ ] Report the passed commands; leave physical-device verification to the release checklist.
