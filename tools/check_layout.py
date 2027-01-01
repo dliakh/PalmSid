@@ -524,10 +524,10 @@ def main():
     check_note(forms["NoteForm"], constants)
     insert_form = forms["InsertLinkForm"]
     insert_list = find_object(insert_form, "InsertLinkList")
-    require(insert_list["rect"] == (4, 16, 152, 108),
-            "InsertLinkList must be at 4,16,152,108")
-    require(insert_form["visible"].get("InsertLinkList") == 9,
-            "InsertLinkList must show 9 rows")
+    require(insert_list["rect"] == (4, 16, 152, 110),
+            "InsertLinkList must be at 4,16,152,110")
+    require(insert_form["visible"].get("InsertLinkList") == 10,
+            "InsertLinkList must show 10 rows")
     require(insert_list["rect"][1] >= TITLE_BAND_H,
             "InsertLinkList must start below the title band")
     trigger = find_object(insert_form, "InsertLinkCategoryTrigger")

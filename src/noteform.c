@@ -655,6 +655,7 @@ void PSInsertLinkMenu(void)
     FrmDeleteForm(dialogP);
     formP = FrmGetFormPtr(NoteForm);
     FrmSetActiveForm(formP);
+    FrmUpdateForm(FrmGetFormId(formP), frmRedrawUpdateCode);
     fieldP = (FieldType *)PSObject(formP, fieldID);
     if (!(button == InsertLinkSelectButton || button == InsertLinkList) ||
         selection < 0 || selection >= (Int16)sInsertLinkCount) {
@@ -777,6 +778,9 @@ static void PSHandleLinkButton(void)
     button = FrmDoDialog(formP);
     selection = LstGetSelection(listP);
     FrmDeleteForm(formP);
+    formP = FrmGetFormPtr(NoteForm);
+    FrmSetActiveForm(formP);
+    FrmUpdateForm(FrmGetFormId(formP), frmRedrawUpdateCode);
     if ((button == LinkOpenButton || button == LinkList) &&
         selection >= 0 && selection < (Int16)gLinkCount) {
         PSFollowLink(gLinkTargets[selection]);

@@ -72,7 +72,7 @@ MODAL
 HELPID HelpInsertLinkTips
 BEGIN
   TITLE "Insert Link"
-  LIST ID InsertLinkList AT (4 16 152 108) VISIBLEITEMS 9
+  LIST ID InsertLinkList AT (4 16 152 110) VISIBLEITEMS 10
   POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (86 128 72 13)
   LIST ID InsertLinkCategoryList AT (86 128 72 1) VISIBLEITEMS 1 NONUSABLE
   POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList

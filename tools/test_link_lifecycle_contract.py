@@ -242,6 +242,27 @@ class LinkLifecycleContractTests(unittest.TestCase):
                 "%s must keep its top item reset to 0" % form,
             )
 
+    def test_modal_link_dialogs_restore_and_redraw_note_form_after_close(self):
+        cases = (
+            ("PSInsertLinkMenu", "FrmDeleteForm(dialogP)"),
+            ("PSHandleLinkButton", "FrmDeleteForm(formP)"),
+        )
+        for name, delete_call in cases:
+            body = function_body(NOTEFORM, name)
+            delete = body.find(delete_call)
+            restore = body.find("FrmGetFormPtr(NoteForm)", delete)
+            set_active = body.find("FrmSetActiveForm(", restore)
+            update = body.find("FrmUpdateForm(FrmGetFormId(", set_active)
+            self.assertGreaterEqual(delete, 0,
+                                    name + " must delete its dialog")
+            self.assertGreater(restore, delete,
+                               name + " must look up NoteForm after deleting")
+            self.assertGreater(set_active, restore,
+                               name + " must restore NoteForm active")
+            self.assertGreater(update, set_active,
+                               name + " must redraw NoteForm after closing")
+            self.assertIn("frmRedrawUpdateCode", body[update:update + 120])
+
     def test_follow_link_cursor_clears_and_redraws_even_when_cancelled(self):
         body = function_body(NOTEFORM, "PSFollowLinkCursor")
         self.assertIn("PSLinkCursorReset(&sLinkCursor)", body)
