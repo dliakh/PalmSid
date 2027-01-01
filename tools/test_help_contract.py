@@ -39,6 +39,7 @@ OVERVIEW_TOKENS = (
     "[[Note Title]]", "[[Note Title|alternative text]]", "links to Note Title",
     "New Link [[]]", "Insert Link", "Up/Down",
     "Center", "Left", "Open or Insert", "i in the title bar",
+    "this note's category",
 )
 
 
@@ -183,6 +184,8 @@ class ModalTipsContractTests(unittest.TestCase):
             for token in (action, "With 5-way:", "Up/Down", "Center", "Left"):
                 self.assertIn(token, text)
             assert_plain_help_text(self, text)
+        self.assertIn("category below the list", strings["HelpInsertLinkTips"])
+        self.assertIn("this note's category", strings["HelpInsertLinkTips"])
         total = sum(len(text.encode("latin-1")) for text in strings.values())
         self.assertLessEqual(total, 4096)
 

@@ -30,6 +30,7 @@ EXPECTED_IDS = {
     "InsertLinkCancelButton": 1118,
     "AboutForm": 1119,
     "AboutBadgeBitmap": 1120,
+    "InsertLinkCategoryTrigger": 1121,
     "kFrmNavHeaderFlagsObjectFocusStartState": 0x00000001,
     "kFrmNavHeaderFlagsAppFocusStartState": 0x00000002,
 }
@@ -70,6 +71,7 @@ EXPECTED_FORMS = {
         "initial_object": "InsertLinkList",
         "order": [
             "InsertLinkList",
+            "InsertLinkCategoryTrigger",
             "InsertLinkSelectButton",
             "InsertLinkCancelButton",
         ],
