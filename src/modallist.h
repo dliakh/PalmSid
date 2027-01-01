@@ -4,6 +4,7 @@
 #include "app.h"
 
 void PSModalListDialogSetup(FormType *formP);
+void PSModalListDialogReset(FormType *formP);
 Boolean PSModalListDialogHandleEvent(EventType *eventP);
 
 #endif

@@ -427,6 +427,28 @@ class ModalListDialogContractTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, text)
 
+    def test_reset_helper_clears_selection_mode_and_top_and_releases_focus(self):
+        header = strip_comments(MODALLIST_H.read_text(encoding="utf-8"))
+        self.assertRegex(
+            header,
+            r"\bvoid\s+PSModalListDialogReset\s*\(\s*FormType\s*\*\s*formP\s*\)\s*;",
+        )
+        body = function_body(MODALLIST, "PSModalListDialogReset")
+        for token in (
+            "formP == NULL",
+            "PSModalListIDs(",
+            "PSNavReleaseFocus(formP, listID)",
+            "sSelectionMode = false",
+            "sTopItem = 0",
+        ):
+            self.assertIn(token, body)
+        release = body.find("if (sSelectionMode)")
+        clear = body.find("sSelectionMode = false")
+        top = body.find("sTopItem = 0")
+        self.assertGreaterEqual(release, 0)
+        self.assertLess(release, clear)
+        self.assertLess(clear, top)
+
 
 if __name__ == "__main__":
     unittest.main()

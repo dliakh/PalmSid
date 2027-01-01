@@ -165,6 +165,27 @@ void PSModalListDialogSetup(FormType *formP)
     FrmSetEventHandler(formP, PSModalListDialogHandleEvent);
 }
 
+void PSModalListDialogReset(FormType *formP)
+{
+    UInt16 formID;
+    UInt16 listID;
+    UInt16 acceptID;
+    UInt16 cancelID;
+
+    if (formP == NULL) {
+        return;
+    }
+    formID = FrmGetFormId(formP);
+    if (!PSModalListIDs(formID, &listID, &acceptID, &cancelID)) {
+        return;
+    }
+    if (sSelectionMode) {
+        PSNavReleaseFocus(formP, listID);
+    }
+    sSelectionMode = false;
+    sTopItem = 0;
+}
+
 Boolean PSModalListDialogHandleEvent(EventType *eventP)
 {
     FormType *formP;
