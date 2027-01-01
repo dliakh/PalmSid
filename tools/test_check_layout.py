@@ -166,6 +166,34 @@ class CheckLayoutSafetyNetTests(unittest.TestCase):
             check_layout.check_form(
                 "AboutForm", self.about_with(version_at="(50 20 70 12)"))
 
+    def test_check_form_allows_popup_trigger_overlap_with_paired_list(self):
+        rcp = "\n".join([
+            "FORM ID Sample AT (0 0 160 160)",
+            "BEGIN",
+            '  POPUPTRIGGER "Unfiled" ID SampleTrigger AT (86 128 72 13)',
+            "  LIST ID SampleList AT (86 128 72 1) VISIBLEITEMS 1 NONUSABLE",
+            "  POPUPLIST ID SampleTrigger SampleList",
+            '  BUTTON "OK" ID SampleOk AT (18 146 54 13)',
+            "END", "",
+        ])
+        form = check_layout.parse_forms(rcp)["Sample"]
+        form["name"] = "Sample"
+        check_layout.check_form("Sample", form)
+
+    def test_check_form_rejects_unpaired_popup_trigger_overlap(self):
+        rcp = "\n".join([
+            "FORM ID Sample AT (0 0 160 160)",
+            "BEGIN",
+            '  POPUPTRIGGER "Unfiled" ID SampleTrigger AT (86 128 72 13)',
+            "  LIST ID SampleList AT (86 128 72 1) VISIBLEITEMS 1 NONUSABLE",
+            '  BUTTON "OK" ID SampleOk AT (18 146 54 13)',
+            "END", "",
+        ])
+        form = check_layout.parse_forms(rcp)["Sample"]
+        form["name"] = "Sample"
+        with self.assertRaises(SystemExit):
+            check_layout.check_form("Sample", form)
+
     def test_parse_forms_rejects_unrecognized_object_line(self):
         rcp = "\n".join([
             "FORM ID Sample AT (0 0 160 160)",

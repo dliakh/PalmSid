@@ -360,6 +360,16 @@ def overlaps(first, second):
     return x1 < x2 + w2 and x2 < x1 + w1 and y1 < y2 + h2 and y2 < y1 + h1
 
 
+def paired_popup_overlap(form, first, second):
+    if first["kind"] == "POPUPTRIGGER" and second["kind"] == "LIST":
+        trigger, list_name = first["name"], second["name"]
+    elif second["kind"] == "POPUPTRIGGER" and first["kind"] == "LIST":
+        trigger, list_name = second["name"], first["name"]
+    else:
+        return False
+    return (trigger, list_name) in form.get("poplists", [])
+
+
 def find_object(form, name):
     for obj in form["objects"]:
         if obj["name"] == name:
@@ -402,6 +412,8 @@ def check_form(name, form):
                     name + " object " + obj["name"] + " must leave a 1px bottom margin")
         for other in form["objects"]:
             if obj is other or frozenset((obj["name"], other["name"])) in ALLOWED_OVERLAPS:
+                continue
+            if paired_popup_overlap(form, obj, other):
                 continue
             require(not overlaps(obj["rect"], other["rect"]),
                     name + " overlap: " + obj["name"] + " with " + other["name"])
