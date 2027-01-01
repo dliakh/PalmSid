@@ -23,6 +23,7 @@ static Boolean sObjectFocus = false;
 static UInt16 sFocusedObject = 0;
 static Char *sInsertLinkTitles = NULL;
 static Char **sInsertLinkChoices = NULL;
+/* Scratch-only record indices for PSDBCollectTitles; not used after fill. */
 static UInt16 *sInsertLinkIndices = NULL;
 static UInt16 sInsertLinkTotal = 0;
 static UInt16 sInsertLinkCount = 0;
@@ -553,11 +554,11 @@ static void PSInsertLinkRefresh(FormType *formP)
 {
     ListType *listP;
 
-    PSFillInsertLinkChoices(sInsertLinkCategory);
     listP = (ListType *)PSObject(formP, InsertLinkList);
     if (listP == NULL) {
         return;
     }
+    PSFillInsertLinkChoices(sInsertLinkCategory);
     LstSetListChoices(listP, sInsertLinkChoices, (Int16)sInsertLinkCount);
     LstSetSelection(listP, -1);
     LstSetTopItem(listP, 0);
@@ -577,7 +578,7 @@ static Boolean PSInsertLinkDialogHandleEvent(EventType *eventP)
         eventP->data.ctlSelect.controlID == InsertLinkCategoryTrigger) {
         formP = FrmGetFormPtr(InsertLinkForm);
         if (formP == NULL) {
-            return false;
+            return PSModalListDialogHandleEvent(eventP);
         }
         category = sInsertLinkCategory;
         categoryEdited = PSDBSelectCategory(formP, InsertLinkCategoryTrigger,

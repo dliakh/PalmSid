@@ -541,6 +541,9 @@ def main():
     require(trigger["rect"][1] + trigger["rect"][3] <= BOTTOM_BAR_Y,
             "InsertLinkCategoryTrigger must sit above the bottom bar")
     category_list = find_object(insert_form, "InsertLinkCategoryList")
+    require(category_list["kind"] == "LIST"
+            and category_list["rect"] == (86, 128, 72, 1),
+            "InsertLinkCategoryList must be a LIST at 86,128,72,1")
     require("InsertLinkCategoryList" in insert_form["nonusable"],
             "InsertLinkCategoryList must be NONUSABLE")
     require(("InsertLinkCategoryTrigger", "InsertLinkCategoryList")
