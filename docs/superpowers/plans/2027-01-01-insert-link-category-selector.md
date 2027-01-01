@@ -32,6 +32,8 @@
 
 ### Task 1: Layout checker POPUPLIST overlap exemption
 
+**Requirement:** The hidden `NONUSABLE` category list sits over its popup trigger; allow overlap only for a `POPUPTRIGGER` and the list named by its `POPUPLIST` pairing (design Constraints and Contracts).
+
 **Files:**
 - Modify: `tools/check_layout.py:375-407`
 - Modify: `tools/test_check_layout.py` (add tests near `test_check_form_rejects_formbitmap_overlap`)
@@ -40,9 +42,8 @@
 - Consumes: `parse_forms` already records `form["poplists"]` as `(triggerName, listName)` pairs and object `kind` values including `POPUPTRIGGER` and `LIST`.
 - Produces: `check_form` allows overlap only between a `POPUPTRIGGER` and the `LIST` named in its `form["poplists"]` pairing; all other overlaps remain fatal.
 
-- [ ] **Step 1: Write the failing layout tests**
-
-Add to `CheckLayoutSafetyNetTests` in `tools/test_check_layout.py`:
+#### RED
+- [ ] Write failing layout tests in `CheckLayoutSafetyNetTests`:
 
 ```python
     def test_check_form_allows_popup_trigger_overlap_with_paired_list(self):
@@ -74,14 +75,12 @@ Add to `CheckLayoutSafetyNetTests` in `tools/test_check_layout.py`:
             check_layout.check_form("Sample", form)
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [ ] Run: `python3 tools/test_check_layout.py -v`
+- Expected failure: the paired-overlap test raises `SystemExit` from the overlap check.
+- If it passes unexpectedly: the overlap loop is not checking these two objects (wrong coordinates or kinds), so fix the fixture before proceeding.
 
-Run: `python3 tools/test_check_layout.py -v`
-Expected: `test_check_form_allows_popup_trigger_overlap_with_paired_list` fails with `SystemExit` from the overlap check.
-
-- [ ] **Step 3: Implement the exemption in `check_layout.py`**
-
-Add a helper next to `overlaps`:
+#### GREEN
+- [ ] Add a helper next to `overlaps`:
 
 ```python
 def paired_popup_overlap(form, first, second):
@@ -94,14 +93,13 @@ def paired_popup_overlap(form, first, second):
     return (trigger, list_name) in form.get("poplists", [])
 ```
 
-In `check_form`'s object-pair loop, after the `ALLOWED_OVERLAPS` check, skip the pair when `paired_popup_overlap(form, obj, other)` is true; leave every other overlap check strict.
+- [ ] In `check_form`'s object-pair loop, after the `ALLOWED_OVERLAPS` check, skip the pair when `paired_popup_overlap(form, obj, other)` is true; leave every other overlap check strict.
+- [ ] Run: `python3 tools/test_check_layout.py -v && python3 tools/check_layout.py`
+- Expected: all tests pass and `layout: all forms within 160x160, no resource overlaps` prints.
 
-- [ ] **Step 4: Run the layout tests and repo layout check**
-
-Run: `python3 tools/test_check_layout.py -v && python3 tools/check_layout.py`
-Expected: all tests pass and `layout: all forms within 160x160, no resource overlaps` prints.
-
-- [ ] **Step 5: Commit**
+#### REFACTOR
+- [ ] Check that the helper handles either object order and rejects mismatched `POPUPLIST` pairs without weakening unrelated overlap checks.
+- [ ] Commit:
 
 ```bash
 git add tools/check_layout.py tools/test_check_layout.py
@@ -111,6 +109,8 @@ git commit -m "feat: allow paired popup trigger/list overlap in layout check"
 ---
 
 ### Task 2: Insert Link form category pop-up resources and navigation
+
+**Requirement:** Form geometry, `InsertLinkCategoryTrigger` ID `1121`, hidden category list, `POPUPLIST`, navigation row, and layout pins (design Form and resources).
 
 **Files:**
 - Modify: `src/nav_ids.h`
@@ -127,11 +127,10 @@ git commit -m "feat: allow paired popup trigger/list overlap in layout check"
   `POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList`;
   `NAVIGATION ID InsertLinkForm` rows: `InsertLinkList`, then `InsertLinkCategoryTrigger`, then `InsertLinkSelectButton InsertLinkCancelButton`.
 
-- [ ] **Step 1: Update the failing contract expectations**
-
-In `tools/test_fnav_contract.py`:
-- Add `"InsertLinkCategoryTrigger": 1121` to `EXPECTED_IDS`.
-- Change the `InsertLinkForm` `order` to:
+#### RED
+- [ ] Update `tools/test_fnav_contract.py`:
+  - Add `"InsertLinkCategoryTrigger": 1121` to `EXPECTED_IDS`.
+  - Change the `InsertLinkForm` `order` to:
 
 ```python
         "order": [
@@ -142,20 +141,18 @@ In `tools/test_fnav_contract.py`:
         ],
 ```
 
-- [ ] **Step 2: Run the fnav test to verify it fails**
+- [ ] Run: `python3 tools/test_fnav_contract.py -v`
+- Expected failure: FAIL because `nav_ids.h`/`app.rcp` lack `InsertLinkCategoryTrigger` and the new row.
+- If it passes unexpectedly: the expected-IDs/order fixture is not reading the edited file, so verify the test file before editing resources.
 
-Run: `python3 tools/test_fnav_contract.py -v`
-Expected: FAIL because `nav_ids.h`/`app.rcp` lack `InsertLinkCategoryTrigger` and the new row.
-
-- [ ] **Step 3: Add the resource ID, form objects, navigation row, and layout pins**
-
-In `src/nav_ids.h`, after `#define AboutBadgeBitmap 1120`, add:
+#### GREEN
+- [ ] In `src/nav_ids.h`, after `#define AboutBadgeBitmap 1120`, add:
 
 ```c
 #define InsertLinkCategoryTrigger 1121
 ```
 
-In `src/app.rcp`, replace the `InsertLinkForm` body with:
+- [ ] In `src/app.rcp`, replace the `InsertLinkForm` body with:
 
 ```
   LIST ID InsertLinkList AT (4 16 152 108) VISIBLEITEMS 9
@@ -166,7 +163,7 @@ In `src/app.rcp`, replace the `InsertLinkForm` body with:
   BUTTON "Cancel" ID InsertLinkCancelButton AT (88 146 54 13)
 ```
 
-In the `InsertLinkForm` `NAVIGATION` resource, add a row between the list and button rows:
+- [ ] In the `InsertLinkForm` `NAVIGATION` resource, add a row between the list and button rows:
 
 ```
     ROW InsertLinkList
@@ -174,7 +171,7 @@ In the `InsertLinkForm` `NAVIGATION` resource, add a row between the list and bu
     ROW InsertLinkSelectButton InsertLinkCancelButton
 ```
 
-In `tools/check_layout.py` `main`, replace the Insert Link pins with:
+- [ ] In `tools/check_layout.py` `main`, replace the Insert Link pins with:
 
 ```python
     insert_form = forms["InsertLinkForm"]
@@ -206,12 +203,12 @@ In `tools/check_layout.py` `main`, replace the Insert Link pins with:
                 name + " must be in the bottom bar")
 ```
 
-- [ ] **Step 4: Run contract and layout checks**
+- [ ] Run: `python3 tools/test_fnav_contract.py -v && python3 tools/check_layout.py && python3 tools/test_check_layout.py -v`
+- Expected: PASS and layout check prints OK.
 
-Run: `python3 tools/test_fnav_contract.py -v && python3 tools/check_layout.py && python3 tools/test_check_layout.py -v`
-Expected: PASS and layout check prints OK.
-
-- [ ] **Step 5: Commit**
+#### REFACTOR
+- [ ] Confirm the resource block still keeps `MODAL`, `HELPID HelpInsertLinkTips`, title, and button coordinates unchanged, and that `InsertLinkCategoryList` parsing relies on the Task 1 exemption.
+- [ ] Commit:
 
 ```bash
 git add src/nav_ids.h src/app.rcp tools/check_layout.py tools/test_fnav_contract.py
@@ -222,6 +219,8 @@ git commit -m "feat: add category popup resources to insert link form"
 
 ### Task 3: Shared modal-list reset helper
 
+**Requirement:** Category changes must clear shared modal-list selection mode/focus/top item without changing 5-way behavior (design Behavior and code structure).
+
 **Files:**
 - Modify: `src/modallist.h`
 - Modify: `src/modallist.c`
@@ -231,9 +230,8 @@ git commit -m "feat: add category popup resources to insert link form"
 - Consumes: existing static `sSelectionMode`, `sTopItem`, `PSModalListIDs`, and `PSNavReleaseFocus` in `modallist.c`.
 - Produces: `void PSModalListDialogReset(FormType *formP);` — for a known modal-list form, releases list focus if selection mode was active, sets `sSelectionMode = false`, and resets `sTopItem = 0`.
 
-- [ ] **Step 1: Write the failing modallist contract test**
-
-Add to `ModalListDialogContractTests` in `tools/test_modallist_contract.py`:
+#### RED
+- [ ] Add to `ModalListDialogContractTests` in `tools/test_modallist_contract.py`:
 
 ```python
     def test_reset_helper_clears_selection_mode_and_top_and_releases_focus(self):
@@ -259,20 +257,18 @@ Add to `ModalListDialogContractTests` in `tools/test_modallist_contract.py`:
         self.assertLess(clear, top)
 ```
 
-- [ ] **Step 2: Run the modallist test to verify it fails**
+- [ ] Run: `python3 tools/test_modallist_contract.py -v`
+- Expected failure: FAIL because `PSModalListDialogReset` does not exist.
+- If it passes unexpectedly: the test helper is not reading `src/modallist.c`, so verify the path before implementing.
 
-Run: `python3 tools/test_modallist_contract.py -v`
-Expected: FAIL because `PSModalListDialogReset` does not exist.
-
-- [ ] **Step 3: Implement the reset helper**
-
-In `src/modallist.h`, declare:
+#### GREEN
+- [ ] In `src/modallist.h`, declare:
 
 ```c
 void PSModalListDialogReset(FormType *formP);
 ```
 
-In `src/modallist.c`, add:
+- [ ] In `src/modallist.c`, add:
 
 ```c
 void PSModalListDialogReset(FormType *formP)
@@ -297,12 +293,12 @@ void PSModalListDialogReset(FormType *formP)
 }
 ```
 
-- [ ] **Step 4: Run the modallist tests**
+- [ ] Run: `python3 tools/test_modallist_contract.py -v`
+- Expected: PASS.
 
-Run: `python3 tools/test_modallist_contract.py -v`
-Expected: PASS.
-
-- [ ] **Step 5: Commit**
+#### REFACTOR
+- [ ] Check that the new helper reuses `PSModalListIDs` and does not duplicate setup/event-handler installation or touch form-specific state.
+- [ ] Commit:
 
 ```bash
 git add src/modallist.h src/modallist.c tools/test_modallist_contract.py
@@ -312,6 +308,8 @@ git commit -m "feat: add modal list dialog reset helper"
 ---
 
 ### Task 4: Insert Link category filtering and event wrapper
+
+**Requirement:** Default to the current note's category, filter by category with immediate refresh, preserve global alerts and empty-category dialog behavior, reset selection/top on category change, and delegate 5-way keys unchanged (design Behavior and code structure).
 
 **Files:**
 - Modify: `src/noteform.c` (`PSInsertLinkMenu`, new static state/helpers/handler)
@@ -327,9 +325,8 @@ git commit -m "feat: add modal list dialog reset helper"
   - `static void PSInsertLinkRefresh(FormType *formP)`
   - `static Boolean PSInsertLinkDialogHandleEvent(EventType *eventP)`
 
-- [ ] **Step 1: Write the failing Insert Link category contract tests**
-
-Create `tools/test_insert_link_category_contract.py` with the same `strip_comments`/`function_body` helpers used by `tools/test_modallist_contract.py`, pinning these in `InsertLinkCategoryContractTests`:
+#### RED
+- [ ] Create `tools/test_insert_link_category_contract.py` with the same `strip_comments`/`function_body` helpers used by `tools/test_modallist_contract.py`, pinning these in `InsertLinkCategoryContractTests`:
 
 ```python
     def test_wrapper_installed_after_shared_setup_and_before_dialog(self):
@@ -375,6 +372,16 @@ Create `tools/test_insert_link_category_contract.py` with the same `strip_commen
         self.assertLess(global_fill, no_linkable)
         self.assertLess(no_linkable, init)
         self.assertEqual(body.count("FrmAlert(AlertNoLinkableNotes)"), 1)
+
+    def test_empty_category_keeps_dialog_open_without_alert(self):
+        for name in (
+            "PSFillInsertLinkChoices",
+            "PSInsertLinkRefresh",
+            "PSInsertLinkDialogHandleEvent",
+        ):
+            body = function_body(NOTEFORM, name)
+            self.assertNotIn("FrmAlert(", body,
+                             "%s must not alert on an empty category" % name)
 
     def test_filter_helper_uses_category_aware_collection_and_skips_unsafe(self):
         body = function_body(NOTEFORM, "PSFillInsertLinkChoices")
@@ -437,7 +444,7 @@ Create `tools/test_insert_link_category_contract.py` with the same `strip_commen
         self.assertIn("sInsertLinkChoices[selection]", body)
 ```
 
-Update `tools/test_wikilink_alias_contract.py`'s `test_insert_link_skips_unaddressable_titles` to assert the filter in `PSFillInsertLinkChoices` and the global alerts in `PSInsertLinkMenu`:
+- [ ] Update `tools/test_wikilink_alias_contract.py`'s `test_insert_link_skips_unaddressable_titles`:
 
 ```python
     def test_insert_link_skips_unaddressable_titles(self):
@@ -456,33 +463,30 @@ Update `tools/test_wikilink_alias_contract.py`'s `test_insert_link_skips_unaddre
         self.assertLess(no_linkable, form_pos)
 ```
 
-- [ ] **Step 2: Run the contract tests to verify they fail**
+- [ ] Run: `python3 tools/test_insert_link_category_contract.py -v && python3 tools/test_wikilink_alias_contract.py -v`
+- Expected failure: FAIL because the new helper/wrapper do not exist.
+- If it passes unexpectedly: the new contract file is not locating `src/noteform.c`, so verify the path before implementing.
 
-Run: `python3 tools/test_insert_link_category_contract.py -v && python3 tools/test_wikilink_alias_contract.py -v`
-Expected: FAIL because the new helper/wrapper do not exist.
-
-- [ ] **Step 3: Implement Insert Link category state, helpers, and handler in `src/noteform.c`**
-
-Add the static state near the other static declarations. Implement:
-
-- `PSFillInsertLinkChoices(UInt16 category)`: call `PSDBCollectTitles(category, sInsertLinkTitles, PS_TITLE_MAX + 1, sInsertLinkIndices, sInsertLinkTotal, &skipped)`, then compact in DB order into `sInsertLinkTitles`/`sInsertLinkChoices`, skipping `PSWikilinkUnsafeTitle(title)`, store `sInsertLinkCount`, and return it.
-- `PSFreeInsertLinkChoices(void)`: free `sInsertLinkIndices`, `sInsertLinkChoices`, `sInsertLinkTitles` (null-check each), null them, and reset `sInsertLinkTotal`/`sInsertLinkCount` to 0.
-- `PSInsertLinkRefresh(FormType *formP)`: call `PSFillInsertLinkChoices(sInsertLinkCategory)`, set `InsertLinkList` choices to `sInsertLinkChoices`/`sInsertLinkCount`, selection `-1`, top `0`, and `LstDrawList(listP)`.
-- `PSInsertLinkDialogHandleEvent(EventType *eventP)`: if `ctlSelectEvent` for `InsertLinkCategoryTrigger`, get `formP = FrmGetFormPtr(InsertLinkForm)`, call `PSDBSelectCategory(formP, InsertLinkCategoryTrigger, InsertLinkCategoryList, true, &category, sInsertLinkCategoryName, 1, categoryDefaultEditCategoryString)`, normalize an invalid non-All category to `dmAllCategories`, and on edited/changed category call `PSModalListDialogReset(formP)`, `PSSetCategoryTriggerLabel(formP, InsertLinkCategoryTrigger, category, sInsertLinkCategoryName)`, and `PSInsertLinkRefresh(formP)`; return `true`. All other events return `PSModalListDialogHandleEvent(eventP)`.
-- Rework `PSInsertLinkMenu` to:
+#### GREEN
+- [ ] Add the static state near the other static declarations in `src/noteform.c`.
+- [ ] Implement `PSFillInsertLinkChoices(UInt16 category)`: call `PSDBCollectTitles(category, sInsertLinkTitles, PS_TITLE_MAX + 1, sInsertLinkIndices, sInsertLinkTotal, &skipped)`, then compact in DB order into `sInsertLinkTitles`/`sInsertLinkChoices`, skipping `PSWikilinkUnsafeTitle(title)`, store `sInsertLinkCount`, and return it.
+- [ ] Implement `PSFreeInsertLinkChoices(void)`: free `sInsertLinkIndices`, `sInsertLinkChoices`, `sInsertLinkTitles` (null-check each), null them, and reset `sInsertLinkTotal`/`sInsertLinkCount` to 0.
+- [ ] Implement `PSInsertLinkRefresh(FormType *formP)`: call `PSFillInsertLinkChoices(sInsertLinkCategory)`, set `InsertLinkList` choices to `sInsertLinkChoices`/`sInsertLinkCount`, selection `-1`, top `0`, and `LstDrawList(listP)`.
+- [ ] Implement `PSInsertLinkDialogHandleEvent(EventType *eventP)`: if `ctlSelectEvent` for `InsertLinkCategoryTrigger`, get `formP = FrmGetFormPtr(InsertLinkForm)`, call `PSDBSelectCategory(formP, InsertLinkCategoryTrigger, InsertLinkCategoryList, true, &category, sInsertLinkCategoryName, 1, categoryDefaultEditCategoryString)`, normalize an invalid non-All category to `dmAllCategories`, and on edited/changed category call `PSModalListDialogReset(formP)`, `PSSetCategoryTriggerLabel(formP, InsertLinkCategoryTrigger, category, sInsertLinkCategoryName)`, and `PSInsertLinkRefresh(formP)`; return `true`. All other events return `PSModalListDialogHandleEvent(eventP)`.
+- [ ] Rework `PSInsertLinkMenu` to:
   - keep `PSDBCount() == 0` → `AlertNoNotes`;
   - allocate the static title/choice/index buffers for `total` notes and fail with `AlertSaveFailed` after freeing;
   - call `PSFillInsertLinkChoices(dmAllCategories)`; if 0, free and raise `AlertNoLinkableNotes`, returning before `FrmInitForm`;
   - initialize `sInsertLinkCategory = PSDBCategoryOrUnfiled(gNoteCategory)`, set the trigger label, fill the list for that category, set choices/count, selection `-1`, top `0`;
   - install `PSModalListDialogSetup(dialogP)` then `FrmSetEventHandler(dialogP, PSInsertLinkDialogHandleEvent)` before `FrmDoDialog`;
   - after the dialog, keep the existing acceptance condition shape `if (!(button == InsertLinkSelectButton || button == InsertLinkList) || selection < 0 || selection >= (Int16)sInsertLinkCount)`, build `link` from `sInsertLinkChoices[selection]`, free the static buffers before the existing fit/insert/focus logic, and free them on every early return.
+- [ ] Run: `python3 tools/test_insert_link_category_contract.py -v && python3 tools/test_wikilink_alias_contract.py -v && python3 tools/test_modallist_contract.py -v && python3 tools/test_link_lifecycle_contract.py -v`
+- Expected: PASS.
 
-- [ ] **Step 4: Run the contract tests**
-
-Run: `python3 tools/test_insert_link_category_contract.py -v && python3 tools/test_wikilink_alias_contract.py -v && python3 tools/test_modallist_contract.py -v && python3 tools/test_link_lifecycle_contract.py -v`
-Expected: PASS.
-
-- [ ] **Step 5: Commit**
+#### REFACTOR
+- [ ] Check for duplicated cleanup paths: `PSInsertLinkMenu` should free the static buffers through `PSFreeInsertLinkChoices` on every exit after allocation, and `PSInsertLinkRefresh` should be the single list update/redraw path.
+- [ ] Confirm no `FrmAlert` was added to refresh/filter/category-handler paths, and that the wrapper only intercepts the category `ctlSelectEvent`.
+- [ ] Commit:
 
 ```bash
 git add src/noteform.c tools/test_insert_link_category_contract.py tools/test_wikilink_alias_contract.py
@@ -492,6 +496,8 @@ git commit -m "feat: filter insert link notes by selected category"
 ---
 
 ### Task 5: Help text, living docs, and checklist contracts
+
+**Requirement:** Update user-facing help and living docs/checklists for the category selector (design Help and documentation, Contracts and tests).
 
 **Files:**
 - Modify: `src/app.rcp` (`HelpOverviewText`, `HelpInsertLinkTips`)
@@ -505,19 +511,18 @@ git commit -m "feat: filter insert link notes by selected category"
 - Consumes: the implemented resources/behavior from Tasks 1–4.
 - Produces: user-facing help copy and documentation contracts covering the selector.
 
-- [ ] **Step 1: Write the failing help/docs contract assertions**
-
-In `tools/test_help_contract.py`:
-- Add `"this note's category"` to `OVERVIEW_TOKENS`.
-- In `ModalTipsContractTests.test_tip_strings_cover_actions_and_total_budget`, after the existing loop add:
+#### RED
+- [ ] In `tools/test_help_contract.py`:
+  - Add `"this note's category"` to `OVERVIEW_TOKENS`.
+  - In `ModalTipsContractTests.test_tip_strings_cover_actions_and_total_budget`, after the existing loop add:
 
 ```python
         self.assertIn("category below the list", strings["HelpInsertLinkTips"])
         self.assertIn("this note's category", strings["HelpInsertLinkTips"])
 ```
 
-In `tools/test_docs_contract.py`:
-- Add to `SystemSpecContractTests`:
+- [ ] In `tools/test_docs_contract.py`:
+  - Add to `SystemSpecContractTests`:
 
 ```python
     def test_system_spec_documents_insert_link_category_selector(self):
@@ -533,7 +538,7 @@ In `tools/test_docs_contract.py`:
             self.assertIn(phrase, text)
 ```
 
-- Add to `ChecklistDocsContractTests`:
+  - Add to `ChecklistDocsContractTests`:
 
 ```python
     def test_checklist_covers_insert_link_category_selector(self):
@@ -553,7 +558,7 @@ In `tools/test_docs_contract.py`:
             self.assertIn(phrase, text)
 ```
 
-- Add to `GuidelinesChecklistDocsContractTests`:
+  - Add to `GuidelinesChecklistDocsContractTests`:
 
 ```python
     def test_guidelines_checklist_records_insert_link_category_popup(self):
@@ -567,44 +572,40 @@ In `tools/test_docs_contract.py`:
             self.assertIn(phrase, text)
 ```
 
-- [ ] **Step 2: Run the help/docs tests to verify they fail**
+- [ ] Run: `python3 tools/test_help_contract.py -v && python3 tools/test_docs_contract.py -v`
+- Expected failure: FAIL on the new assertions.
+- If it passes unexpectedly: the doc test constants are pointing at the wrong file; verify them before editing copy.
 
-Run: `python3 tools/test_help_contract.py -v && python3 tools/test_docs_contract.py -v`
-Expected: FAIL on the new assertions.
-
-- [ ] **Step 3: Update the help strings**
-
-In `src/app.rcp`:
-- Update `HelpInsertLinkTips` to:
+#### GREEN
+- [ ] Update `HelpInsertLinkTips` in `src/app.rcp` to:
 
 ```
 STRING ID HelpInsertLinkTips "Insert Link\n\nChoose a note to link to, then tap Insert.\nTap the category below the list to show notes in another category. It starts on this note's category.\n\nWith 5-way: Up/Down page the list. Press Center, choose with Up/Down, press Center again to insert.\n\nLeft clears the selection; press Left again to cancel."
 ```
 
-- Update the LINKS section of `HelpOverviewText` so the Insert Link sentence reads:
+- [ ] Update the LINKS section of `HelpOverviewText` so the Insert Link sentence reads:
   `Note > Insert Link inserts a link to an existing note at the cursor. Tap the category below the list to filter notes; it starts on this note's category.`
-
-- [ ] **Step 4: Update the living docs**
-
-- `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`:
+- [ ] Update `docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md`:
   - Add `InsertLinkCategoryTrigger` `1121` to the nav ID table.
   - Update the `InsertLinkForm` entry with `InsertLinkList` `(4,16,152,108)` `VISIBLEITEMS 9`, `POPUPTRIGGER "Unfiled" InsertLinkCategoryTrigger` `(86,128,72,13)`, hidden `NONUSABLE` `InsertLinkCategoryList` `(86,128,72,1)`, and `POPUPLIST InsertLinkCategoryTrigger InsertLinkCategoryList`.
   - Update the `PSInsertLinkMenu` behavior bullets: default category `PSDBCategoryOrUnfiled(gNoteCategory)`, category filtering via `PSDBCollectTitles`, global alerts preserved before the dialog, empty category keeps the dialog open with an empty list, wrapper handler with `PSDBSelectCategory` and `PSModalListDialogReset`, stylus-only category control, unchanged 5-way.
   - Update the modal-list section to document `PSModalListDialogReset`.
   - Update help text byte counts/budget after the build.
-- `docs/releasing/physical-test-checklist.md`: add under the modal dialogs section:
+- [ ] Update `docs/releasing/physical-test-checklist.md`:
+  - Add under the modal dialogs section:
 
 ```
 - [ ] Insert Link starts on the current note's category; the category pop-up below the list switches the visible notes immediately (including All), an empty category keeps the dialog open with an empty list, Insert with no selection does nothing, and 5-way browse/selection behavior is unchanged (the category pop-up is stylus-only).
 ```
 
-  Clarify the existing "Insert Link lists no titles containing ..." wikilink item so "when no selectable titles remain it shows the explanatory alert" means when no note anywhere is linkable.
-- `docs/reviews/palmos-guidelines-checklist.md`: update C5/B7 evidence to record that `InsertLinkForm` uses `InsertLinkCategoryTrigger` as a `POPUPTRIGGER` with a hidden paired list below the list on the right; the modal title bar holds the system **i** tips button (per UI Guidelines ch. 3, title-bar controls should be informational and common controls belong near the bottom), and the category pop-up is stylus-only.
+  - Clarify the existing "Insert Link lists no titles containing ..." wikilink item so "when no selectable titles remain it shows the explanatory alert" means when no note anywhere is linkable.
+- [ ] Update `docs/reviews/palmos-guidelines-checklist.md`: update C5/B7 evidence to record that `InsertLinkForm` uses `InsertLinkCategoryTrigger` as a `POPUPTRIGGER` with a hidden paired list below the list on the right; the modal title bar holds the system **i** tips button (per UI Guidelines ch. 3, title-bar controls should be informational and common controls belong near the bottom), and the category pop-up is stylus-only.
+- [ ] Run: `python3 tools/test_help_contract.py -v && python3 tools/test_docs_contract.py -v && python3 tools/check_layout.py`
+- Expected: PASS.
 
-- [ ] **Step 5: Run help/docs/layout tests and commit**
-
-Run: `python3 tools/test_help_contract.py -v && python3 tools/test_docs_contract.py -v && python3 tools/check_layout.py`
-Expected: PASS.
+#### REFACTOR
+- [ ] Check help text stays plain ASCII/newline text within the 4,096-byte budget and matches both tips/overview contracts; confirm docs wording matches the implemented behavior and no version/changelog files changed.
+- [ ] Commit:
 
 ```bash
 git add src/app.rcp docs/superpowers/specs/2026-12-27-v0.6.0-system-specification.md docs/releasing/physical-test-checklist.md docs/reviews/palmos-guidelines-checklist.md tools/test_help_contract.py tools/test_docs_contract.py
@@ -615,23 +616,24 @@ git commit -m "docs: document insert link category selector"
 
 ### Task 6: Full verification
 
+**Requirement:** Verify layout, host/contract/sync tests, and device build before handoff (design Left to builder; Global Constraints).
+
 **Files:** none (verification only).
 
-- [ ] **Step 1: Run the full test and layout suite**
+#### RED
+- [ ] N/A: verification-only task; no new failing test.
 
-Run:
+#### GREEN
+- [ ] Run:
 ```bash
 python3 tools/check_layout.py
 make test
 make sync-test
 ```
-Expected: layout OK; all host C tests, all Python contract tests, and all sync tests pass.
+- Expected: layout OK; all host C tests, all Python contract tests, and all sync tests pass.
+- [ ] Run the device build: `make check-tools && make build` natively when the Palm OS SDK/PilRC toolchain is installed; otherwise run the pinned Docker build command from `RELEASING.md`. If a container build leaves root-owned `out/` files, return ownership per `AGENTS.md`.
+- Expected: `out/PalmSid.prc` builds with no PilRC warnings/errors.
 
-- [ ] **Step 2: Run the device build**
-
-Run `make check-tools && make build` natively when the Palm OS SDK/PilRC toolchain is installed; otherwise run the pinned Docker build command from `RELEASING.md`. Use `make check-tools` to confirm toolchain availability first; if a container build leaves root-owned `out/` files, return ownership per `AGENTS.md`.
-Expected: `out/PalmSid.prc` builds with no PilRC warnings/errors.
-
-- [ ] **Step 3: Verify the worktree and report**
-
-Run `git status --short --branch` and confirm only intentional tracked changes are committed and untracked machine-local files are untouched. Report the passed commands; leave physical-device verification to the release checklist.
+#### REFACTOR
+- [ ] Run `git status --short --branch` and confirm only intentional tracked changes are committed and untracked machine-local files are untouched.
+- [ ] Report the passed commands; leave physical-device verification to the release checklist.
