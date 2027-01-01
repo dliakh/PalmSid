@@ -21,6 +21,13 @@ static UInt16 sLinkSpanCount = 0;
 static PSNoteCursorSnapshot sBodySnapshot;
 static Boolean sObjectFocus = false;
 static UInt16 sFocusedObject = 0;
+static Char *sInsertLinkTitles = NULL;
+static Char **sInsertLinkChoices = NULL;
+static UInt16 *sInsertLinkIndices = NULL;
+static UInt16 sInsertLinkTotal = 0;
+static UInt16 sInsertLinkCount = 0;
+static UInt16 sInsertLinkCategory = dmUnfiledCategory;
+static Char sInsertLinkCategoryName[dmCategoryLength];
 
 static FormType *PSNoteFormIfActive(void)
 {
@@ -495,20 +502,111 @@ void PSInsertLinkPlaceholder(void)
     }
 }
 
+static UInt16 PSFillInsertLinkChoices(UInt16 category)
+{
+    UInt16 skipped;
+    UInt16 collected;
+    UInt16 source;
+    UInt16 count;
+    Char *title;
+
+    skipped = 0;
+    collected = PSDBCollectTitles(category, sInsertLinkTitles,
+        PS_TITLE_MAX + 1, sInsertLinkIndices, sInsertLinkTotal, &skipped);
+    count = 0;
+    for (source = 0; source < collected; source++) {
+        title = sInsertLinkTitles + (UInt32)source * (PS_TITLE_MAX + 1);
+        if (PSWikilinkUnsafeTitle(title)) {
+            continue;
+        }
+        if (count != source) {
+            StrCopy(sInsertLinkTitles + (UInt32)count * (PS_TITLE_MAX + 1),
+                title);
+        }
+        sInsertLinkChoices[count] =
+            sInsertLinkTitles + (UInt32)count * (PS_TITLE_MAX + 1);
+        count++;
+    }
+    sInsertLinkCount = count;
+    return count;
+}
+
+static void PSFreeInsertLinkChoices(void)
+{
+    if (sInsertLinkIndices != NULL) {
+        MemPtrFree(sInsertLinkIndices);
+        sInsertLinkIndices = NULL;
+    }
+    if (sInsertLinkChoices != NULL) {
+        MemPtrFree(sInsertLinkChoices);
+        sInsertLinkChoices = NULL;
+    }
+    if (sInsertLinkTitles != NULL) {
+        MemPtrFree(sInsertLinkTitles);
+        sInsertLinkTitles = NULL;
+    }
+    sInsertLinkTotal = 0;
+    sInsertLinkCount = 0;
+}
+
+static void PSInsertLinkRefresh(FormType *formP)
+{
+    ListType *listP;
+
+    PSFillInsertLinkChoices(sInsertLinkCategory);
+    listP = (ListType *)PSObject(formP, InsertLinkList);
+    if (listP == NULL) {
+        return;
+    }
+    LstSetListChoices(listP, sInsertLinkChoices, (Int16)sInsertLinkCount);
+    LstSetSelection(listP, -1);
+    LstSetTopItem(listP, 0);
+    LstDrawList(listP);
+}
+
+static Boolean PSInsertLinkDialogHandleEvent(EventType *eventP)
+{
+    FormType *formP;
+    UInt16 category;
+    Boolean categoryEdited;
+
+    if (eventP == NULL) {
+        return false;
+    }
+    if (eventP->eType == ctlSelectEvent &&
+        eventP->data.ctlSelect.controlID == InsertLinkCategoryTrigger) {
+        formP = FrmGetFormPtr(InsertLinkForm);
+        if (formP == NULL) {
+            return false;
+        }
+        category = sInsertLinkCategory;
+        categoryEdited = PSDBSelectCategory(formP, InsertLinkCategoryTrigger,
+            InsertLinkCategoryList, true, &category, sInsertLinkCategoryName,
+            1, categoryDefaultEditCategoryString);
+        if (category != dmAllCategories && !PSDBCategoryIsValid(category)) {
+            category = dmAllCategories;
+        }
+        if (categoryEdited || category != sInsertLinkCategory) {
+            sInsertLinkCategory = category;
+            PSModalListDialogReset(formP);
+            PSSetCategoryTriggerLabel(formP, InsertLinkCategoryTrigger,
+                category, sInsertLinkCategoryName);
+            PSInsertLinkRefresh(formP);
+        }
+        return true;
+    }
+    return PSModalListDialogHandleEvent(eventP);
+}
+
 void PSInsertLinkMenu(void)
 {
     FieldType *fieldP;
     FormType *formP;
     FormType *dialogP;
     ListType *listP;
-    Char title[PS_TITLE_MAX + 2];
     Char link[PS_TITLE_MAX + 5];
-    Char *titles;
-    Char **choices;
     UInt16 fieldID;
     UInt16 total;
-    UInt16 index;
-    UInt16 count;
     UInt16 button;
     UInt16 start;
     UInt16 end;
@@ -522,47 +620,35 @@ void PSInsertLinkMenu(void)
     if (sLinkCursor.active) {
         PSDeactivateLinkCursor(FrmGetFormPtr(NoteForm), true);
     }
+    PSFreeInsertLinkChoices();
     total = PSDBCount();
     if (total == 0) {
         FrmAlert(AlertNoNotes);
         return;
     }
-    titles = (Char *)MemPtrNew((UInt32)total * (PS_TITLE_MAX + 1));
-    choices = (Char **)MemPtrNew((UInt32)total * sizeof(Char *));
-    if (titles == NULL || choices == NULL) {
-        if (choices != NULL) {
-            MemPtrFree(choices);
-        }
-        if (titles != NULL) {
-            MemPtrFree(titles);
-        }
+    sInsertLinkTitles = (Char *)MemPtrNew((UInt32)total * (PS_TITLE_MAX + 1));
+    sInsertLinkChoices = (Char **)MemPtrNew((UInt32)total * sizeof(Char *));
+    sInsertLinkIndices = (UInt16 *)MemPtrNew((UInt32)total * sizeof(UInt16));
+    if (sInsertLinkTitles == NULL || sInsertLinkChoices == NULL ||
+        sInsertLinkIndices == NULL) {
+        PSFreeInsertLinkChoices();
         FrmAlert(AlertSaveFailed);
         return;
     }
-    count = 0;
-    for (index = 0; index < total; index++) {
-        if (PSDBGetTitle(index, title, sizeof(title)) != errNone) {
-            continue;
-        }
-        if (PSWikilinkUnsafeTitle(title)) {
-            continue;
-        }
-        StrCopy(titles + (UInt32)count * (PS_TITLE_MAX + 1), title);
-        choices[count] = titles + (UInt32)count * (PS_TITLE_MAX + 1);
-        count++;
-    }
-    if (count == 0) {
-        MemPtrFree(choices);
-        MemPtrFree(titles);
+    sInsertLinkTotal = total;
+    if (PSFillInsertLinkChoices(dmAllCategories) == 0) {
+        PSFreeInsertLinkChoices();
         FrmAlert(AlertNoLinkableNotes);
         return;
     }
     dialogP = FrmInitForm(InsertLinkForm);
     listP = (ListType *)PSObject(dialogP, InsertLinkList);
-    LstSetListChoices(listP, choices, (Int16)count);
-    LstSetSelection(listP, -1);
-    LstSetTopItem(listP, 0);
+    sInsertLinkCategory = PSDBCategoryOrUnfiled(gNoteCategory);
+    PSSetCategoryTriggerLabel(dialogP, InsertLinkCategoryTrigger,
+        sInsertLinkCategory, sInsertLinkCategoryName);
+    PSInsertLinkRefresh(dialogP);
     PSModalListDialogSetup(dialogP);
+    FrmSetEventHandler(dialogP, PSInsertLinkDialogHandleEvent);
     button = FrmDoDialog(dialogP);
     selection = LstGetSelection(listP);
     FrmDeleteForm(dialogP);
@@ -570,34 +656,28 @@ void PSInsertLinkMenu(void)
     FrmSetActiveForm(formP);
     fieldP = (FieldType *)PSObject(formP, fieldID);
     if (!(button == InsertLinkSelectButton || button == InsertLinkList) ||
-        selection < 0 || selection >= (Int16)count) {
-        MemPtrFree(choices);
-        MemPtrFree(titles);
+        selection < 0 || selection >= (Int16)sInsertLinkCount) {
+        PSFreeInsertLinkChoices();
         return;
     }
     link[0] = '[';
     link[1] = '[';
-    StrCopy(link + 2, choices[selection]);
+    StrCopy(link + 2, sInsertLinkChoices[selection]);
     StrCat(link, "]]");
+    PSFreeInsertLinkChoices();
     length = (UInt16)StrLen(link);
     FldGetSelection(fieldP, &start, &end);
     maxChars = FldGetMaxChars(fieldP);
     if ((UInt16)(FldGetTextLength(fieldP) - (end - start) + length) > maxChars) {
         FrmAlert(AlertInsertFailed);
-        MemPtrFree(choices);
-        MemPtrFree(titles);
         return;
     }
     if (!FldInsert(fieldP, link, length)) {
         FrmAlert(AlertInsertFailed);
-        MemPtrFree(choices);
-        MemPtrFree(titles);
         return;
     }
     PSSyncFieldAfterEdit(fieldP, fieldID);
     PSFocusFieldAt(fieldP, fieldID, (UInt16)(start + length));
-    MemPtrFree(choices);
-    MemPtrFree(titles);
 }
 
 void PSDeleteCurrent(void)

@@ -217,8 +217,12 @@ class LinkLifecycleContractTests(unittest.TestCase):
         )
 
     def test_modal_link_dialogs_start_browse_without_row_selection(self):
+        menu = function_body(NOTEFORM, "PSInsertLinkMenu")
+        self.assertIn("PSInsertLinkRefresh(dialogP)", menu,
+                      "Insert Link must initialize its list through "
+                      "PSInsertLinkRefresh")
         for name, form in (
-            ("PSInsertLinkMenu", "InsertLinkForm"),
+            ("PSInsertLinkRefresh", "InsertLinkForm"),
             ("PSHandleLinkButton", "LinkForm"),
         ):
             body = function_body(NOTEFORM, name)
