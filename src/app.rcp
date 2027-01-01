@@ -73,8 +73,8 @@ HELPID HelpInsertLinkTips
 BEGIN
   TITLE "Insert Link"
   LIST ID InsertLinkList AT (4 16 152 110) VISIBLEITEMS 10
-  POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (86 128 72 13)
-  LIST ID InsertLinkCategoryList AT (86 128 72 1) VISIBLEITEMS 1 NONUSABLE
+  POPUPTRIGGER "Unfiled" ID InsertLinkCategoryTrigger AT (160 128 0 13) RIGHTANCHOR
+  LIST ID InsertLinkCategoryList AT (88 128 72 1) VISIBLEITEMS 1 NONUSABLE
   POPUPLIST ID InsertLinkCategoryTrigger InsertLinkCategoryList
   BUTTON "Insert" ID InsertLinkSelectButton AT (18 146 54 13)
   BUTTON "Cancel" ID InsertLinkCancelButton AT (88 146 54 13)

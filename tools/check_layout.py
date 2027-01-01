@@ -405,7 +405,9 @@ def check_form(name, form):
             require(oy >= TITLE_BAND_H,
                     name + " object " + obj["name"]
                     + " must stay below the modal title bar")
-        require(oh > 0 and (ow > 0 or obj["name"] in ("MainCategoryTrigger", "NoteCategoryTrigger")),
+        require(oh > 0 and (ow > 0 or obj["name"] in
+                ("MainCategoryTrigger", "NoteCategoryTrigger",
+                 "InsertLinkCategoryTrigger")),
                 name + " object " + obj["name"] + " has an empty rectangle")
         if oy >= BOTTOM_BAR_Y:
             require(oy + oh <= SCREEN_H - BOTTOM_MARGIN,
@@ -532,18 +534,22 @@ def main():
             "InsertLinkList must start below the title band")
     trigger = find_object(insert_form, "InsertLinkCategoryTrigger")
     require(trigger["kind"] == "POPUPTRIGGER"
-            and trigger["rect"] == (86, 128, 72, 13),
-            "InsertLinkCategoryTrigger must be a POPUPTRIGGER at 86,128,72,13")
-    require(trigger["rect"][0] + trigger["rect"][2] == SCREEN_W - 2,
-            "InsertLinkCategoryTrigger must be right-aligned with a 2px margin")
+            and trigger["rect"] == (160, 128, 0, 13)
+            and "InsertLinkCategoryTrigger" in insert_form["rightanchored"],
+            "InsertLinkCategoryTrigger must be a 0-width right-anchored "
+            "POPUPTRIGGER at 160,128,0,13")
+    require(trigger["rect"][0] + trigger["rect"][2] == SCREEN_W,
+            "InsertLinkCategoryTrigger must be flush right")
     require(trigger["rect"][1] >= insert_list["rect"][1] + insert_list["rect"][3],
             "InsertLinkCategoryTrigger must sit below InsertLinkList")
     require(trigger["rect"][1] + trigger["rect"][3] <= BOTTOM_BAR_Y,
             "InsertLinkCategoryTrigger must sit above the bottom bar")
     category_list = find_object(insert_form, "InsertLinkCategoryList")
     require(category_list["kind"] == "LIST"
-            and category_list["rect"] == (86, 128, 72, 1),
-            "InsertLinkCategoryList must be a LIST at 86,128,72,1")
+            and category_list["rect"] == (88, 128, 72, 1),
+            "InsertLinkCategoryList must be a LIST at 88,128,72,1")
+    require(category_list["rect"][0] + category_list["rect"][2] == SCREEN_W,
+            "InsertLinkCategoryList must be right-aligned")
     require("InsertLinkCategoryList" in insert_form["nonusable"],
             "InsertLinkCategoryList must be NONUSABLE")
     require(("InsertLinkCategoryTrigger", "InsertLinkCategoryList")
