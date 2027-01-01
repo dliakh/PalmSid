@@ -159,6 +159,18 @@ class SystemSpecContractTests(unittest.TestCase):
         ):
             self.assertIn(phrase, text)
 
+    def test_system_spec_documents_insert_link_category_selector(self):
+        text = SYSTEM_SPEC.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "insertlinkcategorytrigger",
+            "insertlinkcategorylist",
+            "psmodallistdialogreset",
+            "this note's category",
+            "empty list",
+            "stylus-only",
+        ):
+            self.assertIn(phrase, text)
+
 
 class ChecklistDocsContractTests(unittest.TestCase):
     def setUp(self):
@@ -263,6 +275,22 @@ class ChecklistDocsContractTests(unittest.TestCase):
         ):
             self.assertIn(phrase, text)
 
+    def test_checklist_covers_insert_link_category_selector(self):
+        matching = [
+            line.lower()
+            for line in self.unchecked
+            if "insert link" in line.lower() and "category" in line.lower()
+        ]
+        text = "\n".join(matching)
+        for phrase in (
+            "current note's category",
+            "category pop-up below the list",
+            "empty category",
+            "all",
+            "stylus-only",
+        ):
+            self.assertIn(phrase, text)
+
 
 class GuidelinesChecklistDocsContractTests(unittest.TestCase):
     def test_guidelines_checklist_records_help_and_affected_rows(self):
@@ -270,6 +298,16 @@ class GuidelinesChecklistDocsContractTests(unittest.TestCase):
         for phrase in ("helpid", "frmhelp", "helpoverviewtext",
                        "tips dialog", "insertlinkform", "graffiti",
                        "menuhelp"):
+            self.assertIn(phrase, text)
+
+    def test_guidelines_checklist_records_insert_link_category_popup(self):
+        text = GUIDELINES.read_text(encoding="utf-8").lower()
+        for phrase in (
+            "insertlinkcategorytrigger",
+            "stylus-only",
+            "category pop-up",
+            "title bar",
+        ):
             self.assertIn(phrase, text)
 
 
